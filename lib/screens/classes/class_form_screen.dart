@@ -7,6 +7,7 @@ import '../../models/class_model.dart';
 import '../../models/hall_model.dart';
 import '../../providers/class_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../core/services/class_service.dart';
 
 class ClassFormScreen extends StatefulWidget {
   final int instituteId;
@@ -159,6 +160,12 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     });
   }
 
+  int _minutes(String time) {
+    final parts = time.split(':');
+
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+  }
+
   Future<void> _addSlot() async {
     if (_halls.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -253,16 +260,113 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                         '${time.minute.toString().padLeft(2, '0')}';
                   }
 
-                  Navigator.pop(
-                    dialogContext,
-                    ClassSlot(
-                      weekday: weekday,
-                      startTime: format(start),
-                      endTime: format(end),
-                      hallId: hall.id,
-                      hallName: hall.name,
-                    ),
+                  // Navigator.pop(
+                  //   dialogContext,
+                  //   ClassSlot(
+                  //     weekday: weekday,
+                  //     startTime: format(start),
+                  //     endTime: format(end),
+                  //     hallId: hall.id,
+                  //     hallName: hall.name,
+                  //   ),
+                  // );
+
+                  final newSlot = ClassSlot(
+                    weekday: weekday,
+                    startTime: format(start),
+                    endTime: format(end),
+                    hallId: hall.id,
+                    hallName: hall.name,
                   );
+
+                  final conflict = ClassService().checkHallConflict(
+                    instituteId: widget.instituteId,
+                    newSlot: newSlot,
+                    startDate: _startDate,
+                    endDate: _endDate,
+                  );
+
+                  String? warning = conflict;
+
+                  // Check slots already added to the new class.
+                  for (final existing in _slots) {
+                    if (existing.hallId != newSlot.hallId ||
+                        existing.weekday != newSlot.weekday) {
+                      continue;
+                    }
+
+                    final existingStart = _minutes(existing.startTime);
+                    final existingEnd = _minutes(existing.endTime);
+
+                    if (startMinutes < existingEnd &&
+                        endMinutes > existingStart) {
+                      warning =
+                          '${hall.name} is already allocated in this '
+                          'class schedule. Please choose another hall '
+                          'or change the time.';
+                      break;
+                    }
+                  }
+
+                  if (warning != null) {
+                    showDialog<void>(
+                      context: dialogContext,
+                      builder: (alertContext) {
+                        return AlertDialog(
+                          backgroundColor: AppColors.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          title: const Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                color: Colors.red,
+                                size: 26,
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Hall Schedule Conflict',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.authHeading,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          content: Text(
+                            warning!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.authHeading,
+                              height: 1.5,
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(alertContext);
+                              },
+                              child: const Text(
+                                'OK',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+
+                    return;
+                  }
+
+                  Navigator.pop(dialogContext, newSlot);
                 },
                 child: const Text('Add'),
               ),

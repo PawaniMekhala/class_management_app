@@ -131,12 +131,116 @@ class ClassService {
     return _classes.where((item) => item.instituteId == instituteId).toList();
   }
 
+  int _timeToMinutes(String time) {
+    final parts = time.split(':');
+
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+  }
+
+  bool _dateRangesOverlap(
+    DateTime startA,
+    DateTime? endA,
+    DateTime startB,
+    DateTime? endB,
+  ) {
+    final aStart = DateTime(startA.year, startA.month, startA.day);
+    final bStart = DateTime(startB.year, startB.month, startB.day);
+
+    final aEnd = endA == null
+        ? null
+        : DateTime(endA.year, endA.month, endA.day);
+
+    final bEnd = endB == null
+        ? null
+        : DateTime(endB.year, endB.month, endB.day);
+
+    return (aEnd == null || !aEnd.isBefore(bStart)) &&
+        (bEnd == null || !bEnd.isBefore(aStart));
+  }
+
+  String? checkHallConflict({
+    required int instituteId,
+    required ClassSlot newSlot,
+    required DateTime startDate,
+    DateTime? endDate,
+    int? excludeClassId,
+  }) {
+    for (final existingClass in _classes) {
+      if (existingClass.instituteId != instituteId) continue;
+      if (existingClass.id == excludeClassId) continue;
+      if (existingClass.status.toLowerCase() != 'active') continue;
+
+      if (!_dateRangesOverlap(
+        startDate,
+        endDate,
+        existingClass.startDate,
+        existingClass.endDate,
+      )) {
+        continue;
+      }
+
+      for (final existingSlot in existingClass.slots) {
+        if (existingSlot.hallId != newSlot.hallId) continue;
+        if (existingSlot.weekday != newSlot.weekday) continue;
+
+        final newStart = _timeToMinutes(newSlot.startTime);
+        final newEnd = _timeToMinutes(newSlot.endTime);
+        final existingStart = _timeToMinutes(existingSlot.startTime);
+        final existingEnd = _timeToMinutes(existingSlot.endTime);
+
+        if (newStart < existingEnd && newEnd > existingStart) {
+          return '${newSlot.hallName} is already allocated to '
+              '${existingClass.name} from '
+              '${existingSlot.startTime} to ${existingSlot.endTime}. '
+              'Please choose another hall or change the schedule.';
+        }
+      }
+    }
+
+    return null;
+  }
+
   Future<InstituteClass> createClass(InstituteClass item) async {
     // TO DO BACKEND:
     // POST /api/institutes/{item.instituteId}/classes
     // Backend must validate hall/teacher schedule conflicts.
 
     await Future.delayed(const Duration(milliseconds: 250));
+
+    if (item.endDate != null && item.endDate!.isBefore(item.startDate)) {
+      throw Exception('End date cannot be before start date.');
+    }
+
+    for (final slot in item.slots) {
+      final conflict = checkHallConflict(
+        instituteId: item.instituteId,
+        newSlot: slot,
+        startDate: item.startDate,
+        endDate: item.endDate,
+      );
+
+      if (conflict != null) {
+        throw Exception(conflict);
+      }
+    }
+
+    // Check conflicts between slots within the new class.
+    for (var i = 0; i < item.slots.length; i++) {
+      for (var j = i + 1; j < item.slots.length; j++) {
+        final first = item.slots[i];
+        final second = item.slots[j];
+
+        if (first.hallId == second.hallId &&
+            first.weekday == second.weekday &&
+            _timeToMinutes(first.startTime) < _timeToMinutes(second.endTime) &&
+            _timeToMinutes(first.endTime) > _timeToMinutes(second.startTime)) {
+          throw Exception(
+            '${first.hallName} has overlapping slots '
+            'in this class. Please change the schedule.',
+          );
+        }
+      }
+    }
 
     final id = _classes.isEmpty
         ? 1
