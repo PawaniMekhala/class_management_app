@@ -16,11 +16,13 @@ import '../../widgets/common/payment_plan_dropdown.dart';
 class EnrollStudentScreen extends StatefulWidget {
   final int instituteId;
   final int? studentId;
+  final int? classId;
 
   const EnrollStudentScreen({
     super.key,
     required this.instituteId,
     this.studentId,
+    this.classId,
   });
 
   @override
@@ -80,6 +82,26 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
           for (final student in students) {
             if (student.id == widget.studentId) {
               _student = student;
+              break;
+            }
+          }
+        }
+
+        // Automatically select the class when opened
+        // from Class Details.
+        if (widget.classId != null) {
+          for (final item in classes) {
+            if (item.id == widget.classId) {
+              _selectedClass = item;
+
+              for (final plan in paymentPlans) {
+                if (plan.name.trim().toLowerCase() ==
+                    item.paymentPlanName.trim().toLowerCase()) {
+                  _selectedPaymentPlan = plan;
+                  break;
+                }
+              }
+
               break;
             }
           }
@@ -369,7 +391,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                       title: 'Class',
                       value: _selectedClass?.name ?? 'Choose class',
                       icon: Icons.groups_outlined,
-                      onTap: _chooseClass,
+                      onTap: widget.classId != null ? () {} : _chooseClass,
                     ),
 
                     if (_student != null && _selectedClass != null) ...[

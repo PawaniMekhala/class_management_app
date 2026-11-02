@@ -4,11 +4,26 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/class_model.dart';
 import '../../providers/class_provider.dart';
+import '../../providers/enrollment_provider.dart';
+import '../enrollment/enroll_student_screen.dart';
 
-class ClassDetailsScreen extends StatelessWidget {
+class ClassDetailsScreen extends StatefulWidget {
   final InstituteClass item;
 
   const ClassDetailsScreen({super.key, required this.item});
+
+  @override
+  State<ClassDetailsScreen> createState() => _ClassDetailsScreenState();
+}
+
+class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
+  late InstituteClass _currentClass;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentClass = widget.item;
+  }
 
   String _formatTime(String value) {
     final parts = value.split(':');
@@ -35,6 +50,48 @@ class ClassDetailsScreen extends StatelessWidget {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
+  Future<void> _openEnrollment() async {
+    final classProvider = context.read<ClassProvider>();
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider(
+          create: (_) => EnrollmentProvider(),
+          child: EnrollStudentScreen(
+            instituteId: _currentClass.instituteId,
+            classId: _currentClass.id,
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || result != true) return;
+
+    await classProvider.loadClasses(_currentClass.instituteId);
+
+    if (!mounted) return;
+
+    //   final updatedClasses = classProvider.allClasses.where(
+    //     (item) => item.id == _currentClass.id,
+    //   );
+
+    //   if (updatedClasses.isNotEmpty) {
+    //     setState(() {
+    //       _currentClass = updatedClasses.first;
+    //     });
+    //   }
+    // }
+    for (final updated in classProvider.allClasses) {
+      if (updated.id == _currentClass.id) {
+        setState(() {
+          _currentClass = updated;
+        });
+        break;
+      }
+    }
+  }
+
   Widget _sectionTitle(String title, {String? action, VoidCallback? onTap}) {
     return Padding(
       padding: const EdgeInsets.only(top: 25, bottom: 12),
@@ -58,7 +115,9 @@ class ClassDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sessions = context.read<ClassProvider>().upcomingSessions(item);
+    final sessions = context.read<ClassProvider>().upcomingSessions(
+      _currentClass,
+    );
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Scaffold(
@@ -67,7 +126,7 @@ class ClassDetailsScreen extends StatelessWidget {
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
         title: Text(
-          item.name,
+          _currentClass.name,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 16),
         ),
@@ -105,7 +164,7 @@ class ClassDetailsScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        item.code,
+                        _currentClass.code,
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.authHeading,
@@ -114,14 +173,16 @@ class ClassDetailsScreen extends StatelessWidget {
                     ),
                     Chip(
                       label: Text(
-                        item.status == 'active' ? 'Active' : item.status,
+                        _currentClass.status == 'active'
+                            ? 'Active'
+                            : _currentClass.status,
                       ),
                       visualDensity: VisualDensity.compact,
                     ),
                   ],
                 ),
                 Text(
-                  '${item.subject} · ${item.grade}',
+                  '${_currentClass.subject} · ${_currentClass.grade}',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.authHeading,
@@ -129,25 +190,27 @@ class ClassDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${item.enrolledCount} / ${item.maxStudents} students',
+                  '${_currentClass.enrolledCount} / ${_currentClass.maxStudents} students',
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 5),
                 LinearProgressIndicator(
-                  value: item.maxStudents == 0
+                  value: _currentClass.maxStudents == 0
                       ? 0
-                      : (item.enrolledCount / item.maxStudents).clamp(0.0, 1.0),
+                      : (_currentClass.enrolledCount /
+                                _currentClass.maxStudents)
+                            .clamp(0.0, 1.0),
                   backgroundColor: AppColors.moduleIconBackground,
                   color: AppColors.primary,
                   minHeight: 4,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'From ${_formatDate(item.startDate)}',
+                  'From ${_formatDate(_currentClass.startDate)}',
                   style: const TextStyle(fontSize: 11),
                 ),
                 Text(
-                  'Payment plan: ${item.paymentPlanName}',
+                  'Payment plan: ${_currentClass.paymentPlanName}',
                   style: const TextStyle(fontSize: 11),
                 ),
               ],
@@ -155,14 +218,12 @@ class ClassDetailsScreen extends StatelessWidget {
           ),
 
           _sectionTitle(
-            'Students (${item.students.length})',
+            'Students (${_currentClass.students.length})',
             action: '+ Enroll',
-            onTap: () {
-              // TO DO: Search and enroll a student in this class.
-            },
+            onTap: _openEnrollment,
           ),
 
-          for (final student in item.students)
+          for (final student in _currentClass.students)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(
@@ -186,7 +247,7 @@ class ClassDetailsScreen extends StatelessWidget {
 
           _sectionTitle('Weekly schedule'),
 
-          for (final slot in item.slots)
+          for (final slot in _currentClass.slots)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(
@@ -217,7 +278,7 @@ class ClassDetailsScreen extends StatelessWidget {
             },
           ),
 
-          for (final teacher in item.teachers)
+          for (final teacher in _currentClass.teachers)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(

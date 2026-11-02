@@ -2,7 +2,7 @@ import '../../models/teacher_leave_model.dart';
 
 class TeacherLeaveService {
   // Dummy data stored in memory.
-  // TODO: Replace with backend API calls later.
+  // TO DO: Replace with backend API calls later.
   static final Map<int, TeacherLeaveModel> _leaveRequests = {
     1: TeacherLeaveModel(
       id: 1,
