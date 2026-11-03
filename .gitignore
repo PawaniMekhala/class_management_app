@@ -48,5 +48,5 @@ app.*.map.json
 .widget_preview/
 
 
-/lib/models/select_institute_response_model.dart
-/lib/core/services/select_institute_service.dart
+# /lib/models/select_institute_response_model.dart
+# /lib/core/services/select_institute_service.dart

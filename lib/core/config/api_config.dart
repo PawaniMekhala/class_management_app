@@ -10,5 +10,7 @@ class ApiConfig {
 
   static const String login = '${baseUrl}Auth/Login';
 
+  static const String myInstitutes = '${baseUrl}Auth/MyInstitutes';
+
   static const String selectInstitute = '${baseUrl}Auth/SelectInstitute';
 }

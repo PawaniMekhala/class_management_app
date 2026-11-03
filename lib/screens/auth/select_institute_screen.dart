@@ -9,27 +9,72 @@ import '../../providers/selected_institute_provider.dart';
 import '../../models/institute_model.dart';
 import '../../widgets/cards/institute_card.dart';
 import '../../providers/profile_provider.dart';
+import '../../core/services/select_institute_service.dart';
+import '../../core/theme/app_colors.dart';
 
-class SelectInstituteScreen extends StatelessWidget {
+class SelectInstituteScreen extends StatefulWidget {
   final String userName;
 
   const SelectInstituteScreen({super.key, required this.userName});
 
+  @override
+  State<SelectInstituteScreen> createState() => _SelectInstituteScreenState();
+}
+
+class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
+  final SelectInstituteService _service = SelectInstituteService();
+
+  List<InstituteModel> institutes = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInstitutes();
+  }
+
+  Future<void> _loadInstitutes() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final result = await _service.getMyInstitutes();
+
+      if (!mounted) return;
+
+      setState(() {
+        institutes = result;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = error.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
   // Temporary data until the backend is ready
-  static const List<InstituteModel> institutes = [
-    InstituteModel(
-      id: 1,
-      name: 'Sipsala Institute - Gampaha',
-      role: 'Institute Admin',
-      company: 'Sipsala Education (Pvt) Ltd',
-    ),
-    InstituteModel(
-      id: 2,
-      name: 'Sipsala Institute - Kandy',
-      role: 'Institute Admin',
-      company: 'Sipsala Education (Pvt) Ltd',
-    ),
-  ];
+  // static const List<InstituteModel> institutes = [
+  //   InstituteModel(
+  //     id: 1,
+  //     name: 'Sipsala Institute - Gampaha',
+  //     role: 'Institute Admin',
+  //     company: 'Sipsala Education (Pvt) Ltd',
+  //   ),
+  //   InstituteModel(
+  //     id: 2,
+  //     name: 'Sipsala Institute - Kandy',
+  //     role: 'Institute Admin',
+  //     company: 'Sipsala Education (Pvt) Ltd',
+  //   ),
+  // ];
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +114,7 @@ class SelectInstituteScreen extends StatelessWidget {
             children: [
               // Logged-in user's name
               Text(
-                'Hi $userName',
+                'Hi ${widget.userName}',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w500,
@@ -88,73 +133,50 @@ class SelectInstituteScreen extends StatelessWidget {
 
               // Institute list
               Expanded(
-                child: ListView.separated(
-                  itemCount: institutes.length,
-
-                  separatorBuilder: (context, index) {
-                    return const SizedBox(height: 8);
-                  },
-
-                  itemBuilder: (context, index) {
-                    final institute = institutes[index];
-
-                    return InstituteCard(
-                      institute: institute,
-                      onTap: () {
-                        // ScaffoldMessenger.of(context).showSnackBar(
-                        //   SnackBar(content: Text('Selected ${institute.name}')),
-                        // );
-
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => MultiProvider(
-                              providers: [
-                                ChangeNotifierProvider(
-                                  create: (_) => SelectedInstituteProvider(
-                                    institutes: institutes,
-                                    selectedInstitute: institute,
-                                  ),
-                                ),
-                                ChangeNotifierProvider(
-                                  create: (_) =>
-                                      DashboardProvider()
-                                        ..loadDashboard(institute.id),
-                                ),
-                                ChangeNotifierProvider(
-                                  create: (_) =>
-                                      NotificationProvider()
-                                        ..loadNotifications(institute.id),
-                                ),
-
-                                // Shared profile data for Dashboard, Modules, and Profile.
-                                ChangeNotifierProvider(
-                                  create: (_) =>
-                                      ProfileProvider()..loadProfile(),
-                                ),
-                              ],
-                              child: InstituteDashboardScreen(
-                                institute: institute,
-                                userName: userName,
-                                // builder: (context) => ChangeNotifierProvider(
-                                //   create: (_) =>
-                                //       DashboardProvider()
-                                //         ..loadDashboard(institute.id),
-                                //   child: InstituteDashboardScreen(
-                                //     institute: institute,
-                                //     userName: userName,
-                              ),
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : _errorMessage != null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_errorMessage!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            TextButton(
+                              onPressed: _loadInstitutes,
+                              child: const Text('Retry'),
                             ),
-                          ),
-                        );
+                          ],
+                        ),
+                      )
+                    : institutes.isEmpty
+                    ? const Center(child: Text('No institutes available.'))
+                    : ListView.separated(
+                        itemCount: institutes.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final institute = institutes[index];
 
-                        // Next:
-                        // Save selected institute ID
-                        // Navigate to Institute Dashboard
-                      },
-                    );
-                  },
-                ),
+                          return InstituteCard(
+                            institute: institute,
+                            onTap: () {
+                              // NEXT STEP:
+                              // Call POST Auth/SelectInstitute here.
+                              //
+                              // Do not navigate to the dashboard yet.
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Selected ${institute.name}'),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
               ),
             ],
           ),
