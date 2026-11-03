@@ -15,7 +15,8 @@ class SelectInstituteService {
 
   Future<List<InstituteModel>> getMyInstitutes() async {
     try {
-      final accessToken = await _tokenStorage.getAccessToken();
+      // final accessToken = await _tokenStorage.getAccessToken();
+      final accessToken = await _tokenStorage.getAccountAccessToken();
 
       if (accessToken == null || accessToken.isEmpty) {
         throw Exception('Login session missing. Please sign in again.');
@@ -79,7 +80,7 @@ class SelectInstituteService {
     required String accessType,
   }) async {
     try {
-      // Step 1: Get tokens saved during login
+      // Get tokens saved during login
       final accessToken = await _tokenStorage.getAccountAccessToken();
       final refreshToken = await _tokenStorage.getAccountRefreshToken();
 
@@ -87,7 +88,7 @@ class SelectInstituteService {
         throw Exception('Your login session is missing. Please sign in again.');
       }
 
-      // Step 2: Call Select Institute API
+      // Call Select Institute API
       final response = await http
           .post(
             Uri.parse(ApiConfig.selectInstitute),
@@ -108,7 +109,7 @@ class SelectInstituteService {
       debugPrint('========== SELECT INSTITUTE API ==========');
       debugPrint('HTTP Status: ${response.statusCode}');
 
-      // Step 3: Decode response
+      //Decode response
       final Map<String, dynamic> responseJson;
 
       try {
@@ -119,7 +120,7 @@ class SelectInstituteService {
         throw Exception('Unexpected server response.');
       }
 
-      // Step 4: Check API success
+      // Check API success
       if (response.statusCode < 200 ||
           response.statusCode >= 300 ||
           responseJson['isSuccess'] != true) {
@@ -132,7 +133,7 @@ class SelectInstituteService {
         throw Exception(message);
       }
 
-      // Step 5: Extract data
+      // Extract data
       final wrapper = responseJson['data'];
 
       if (wrapper is! Map<String, dynamic>) {
@@ -151,8 +152,7 @@ class SelectInstituteService {
         throw Exception('Institute authentication tokens are missing.');
       }
 
-      // Step 6: Replace account-level tokens
-      // with institute-level tokens
+      //Replace account-level tokens with institute-level tokens
       await _tokenStorage.saveTokens(
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,

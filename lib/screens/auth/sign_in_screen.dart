@@ -110,6 +110,7 @@ class _SignInScreenState extends State<SignInScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
+          settings: const RouteSettings(name: '/select-institute'),
           builder: (context) => SelectInstituteScreen(
             userName: result.fullName.isNotEmpty
                 ? result.fullName
@@ -195,23 +196,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
                       const SizedBox(height: 10),
 
-                      // Text(
-                      //   'THE CLASS',
-                      //   style: AppTextStyles.subHeading.copyWith(
-                      //     fontSize: 18,
-                      //     color: Theme.of(context).colorScheme.onSurface,
-                      //   ),
-                      // ),
-
-                      // const SizedBox(height: 2),
-
-                      // Text(
-                      //   'Institute Management System',
-                      //   textAlign: TextAlign.center,
-                      //   style: AppTextStyles.caption.copyWith(fontSize: 9),
-                      // ),
-                      // const SizedBox(height: 36),
-
                       // Username or NIC
                       CustomTextField(
                         hint: 'Username or NIC',
@@ -270,31 +254,6 @@ class _SignInScreenState extends State<SignInScreen> {
                       const SizedBox(height: 16),
 
                       // Sign in
-                      // PrimaryButton(
-                      //   text: 'Sign in',
-                      //   onPressed: () {
-                      //     if (usernameController.text.trim().isEmpty ||
-                      //         passwordController.text.isEmpty) {
-                      //       _showMessage(
-                      //         'Please enter your username and password.',
-                      //       );
-                      //       return;
-                      //     }
-
-                      //     // _showMessage(
-                      //     //   'Authentication will be connected later.',
-                      //     // );
-                      //     // Temporary navigation until login API is connected
-                      //     Navigator.push(
-                      //       context,
-                      //       MaterialPageRoute(
-                      //         builder: (context) => const SelectInstituteScreen(
-                      //           userName: 'Kamala',
-                      //         ),
-                      //       ),
-                      //     );
-                      //   },
-                      // ),
                       PrimaryButton(
                         text: 'Sign in',
                         isLoading: _isLoggingIn,

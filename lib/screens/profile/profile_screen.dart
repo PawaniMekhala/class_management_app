@@ -7,6 +7,8 @@ import '../../providers/profile_provider.dart';
 import '../../widgets/common/profile_avatar.dart';
 import '../../widgets/common/app_bottom_nav_bar.dart';
 import '../auth/change_password_screen.dart';
+import '../../core/navigation/logout_handler.dart';
+import '../../core/config/api_config.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -305,14 +307,14 @@ class ProfileScreen extends StatelessWidget {
 
                 const Divider(color: AppColors.profileDivider),
 
-                // TO DO: Show this only if the user can
                 // switch between multiple institutes.
                 _actionRow(
                   icon: Icons.swap_horiz,
                   title: 'Switch institute',
                   onTap: () {
-                    // TO DO: Connect to the existing
-                    // institute-selection flow.
+                    Navigator.of(context).popUntil(
+                      (route) => route.settings.name == '/select-institute',
+                    );
                   },
                 ),
 
@@ -355,10 +357,22 @@ class ProfileScreen extends StatelessWidget {
                   },
                 ),
 
+                const Divider(color: AppColors.profileDivider),
+
+                _actionRow(
+                  icon: Icons.logout_outlined,
+                  title: 'Logout',
+                  subtitle: 'Sign out of your account',
+                  onTap: () {
+                    LogoutHandler.confirmAndLogout(context);
+                  },
+                ),
+
                 _infoRow(
                   Icons.dns_outlined,
                   'Server',
-                  'https://localhost:7237/',
+                  // 'https://localhost:7237/',
+                  ApiConfig.baseUrl,
                 ),
               ],
             ),
