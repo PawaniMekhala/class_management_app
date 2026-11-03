@@ -74,11 +74,18 @@ class _SignInScreenState extends State<SignInScreen> {
       if (!mounted) return;
 
       // Save tokens securely
-      await _tokenStorageService.saveTokens(
+      await _tokenStorageService.clearTokens();
+
+      await _tokenStorageService.saveAccountTokens(
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
       );
 
+      // Keep the existing token methods working.
+      await _tokenStorageService.saveTokens(
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      );
       if (!mounted) return;
 
       // Password change must be handled before institute selection.

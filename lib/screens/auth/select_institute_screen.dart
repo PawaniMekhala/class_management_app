@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/dashboard_provider.dart';
-import '../dashboard/institute_dashboard_screen.dart';
+// import '../dashboard/institute_dashboard_screen.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/selected_institute_provider.dart';
-
+import '../../core/navigation/role_dashboard_router.dart';
 import '../../models/institute_model.dart';
 import '../../widgets/cards/institute_card.dart';
 import '../../providers/profile_provider.dart';
 import '../../core/services/select_institute_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/navigation/logout_handler.dart';
 
 class SelectInstituteScreen extends StatefulWidget {
   final String userName;
@@ -23,6 +24,7 @@ class SelectInstituteScreen extends StatefulWidget {
 
 class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
   final SelectInstituteService _service = SelectInstituteService();
+  bool _isSelectingInstitute = false;
 
   List<InstituteModel> institutes = [];
 
@@ -57,6 +59,109 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
         _errorMessage = error.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _selectInstitute(InstituteModel institute) async {
+    if (_isSelectingInstitute) return;
+
+    final instituteId = institute.apiInstituteId;
+    final accessType = institute.accessType;
+
+    if (instituteId == null ||
+        instituteId.isEmpty ||
+        accessType == null ||
+        accessType.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Institute information is incomplete.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSelectingInstitute = true;
+    });
+
+    try {
+      debugPrint('========== SELECT INSTITUTE START ==========');
+      debugPrint('Selected Institute: ${institute.name}');
+      debugPrint('Institute ID: $instituteId');
+      debugPrint('Access Type: $accessType');
+
+      final result = await _service.selectInstitute(
+        instituteId: instituteId,
+        accessType: accessType,
+      );
+
+      debugPrint('========== SELECT INSTITUTE SUCCESS ==========');
+      debugPrint('Institute: ${institute.name}');
+      debugPrint('New access token received: ${result.accessToken.isNotEmpty}');
+      debugPrint(
+        'New refresh token received: ${result.refreshToken.isNotEmpty}',
+      );
+      debugPrint('Must change password: ${result.mustChangePassword}');
+      debugPrint('==============================================');
+
+      if (!mounted) return;
+
+      if (result.mustChangePassword) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You must change your password before continuing.'),
+          ),
+        );
+
+        // TO DO: Connect the authenticated change-password flow.
+        return;
+      }
+
+      // Create providers for the selected institute.
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) => SelectedInstituteProvider(
+                  institutes: institutes,
+                  selectedInstitute: institute,
+                ),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => DashboardProvider()..loadDashboard(institute.id),
+              ),
+              ChangeNotifierProvider(
+                create: (_) =>
+                    NotificationProvider()..loadNotifications(institute.id),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => ProfileProvider()..loadProfile(),
+              ),
+            ],
+            child: RoleDashboardRouter.getDashboard(
+              institute: institute,
+              userName: widget.userName,
+            ),
+          ),
+        ),
+      );
+
+      // TO DO:
+      // Navigate to the appropriate role-based dashboard.
+      // We will connect this after verifying the API response.
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSelectingInstitute = false;
+        });
+      }
     }
   }
 
@@ -99,7 +204,7 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
           IconButton(
             icon: const Icon(Icons.logout_outlined, color: Color(0xFF293B78)),
             onPressed: () {
-              Navigator.of(context).popUntil((route) => route.isFirst);
+              LogoutHandler.confirmAndLogout(context);
             },
           ),
         ],
@@ -163,21 +268,18 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
 
                           return InstituteCard(
                             institute: institute,
-                            onTap: () {
-                              // NEXT STEP:
-                              // Call POST Auth/SelectInstitute here.
-                              //
-                              // Do not navigate to the dashboard yet.
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Selected ${institute.name}'),
-                                ),
-                              );
-                            },
+                            onTap: _isSelectingInstitute
+                                ? () {}
+                                : () => _selectInstitute(institute),
                           );
                         },
                       ),
               ),
+
+              if (_isSelectingInstitute) ...[
+                const LinearProgressIndicator(color: AppColors.primary),
+                const SizedBox(height: 12),
+              ],
             ],
           ),
         ),

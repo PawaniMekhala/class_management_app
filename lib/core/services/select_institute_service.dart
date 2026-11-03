@@ -80,8 +80,8 @@ class SelectInstituteService {
   }) async {
     try {
       // Step 1: Get tokens saved during login
-      final accessToken = await _tokenStorage.getAccessToken();
-      final refreshToken = await _tokenStorage.getRefreshToken();
+      final accessToken = await _tokenStorage.getAccountAccessToken();
+      final refreshToken = await _tokenStorage.getAccountRefreshToken();
 
       if (accessToken == null || refreshToken == null) {
         throw Exception('Your login session is missing. Please sign in again.');
