@@ -4,7 +4,7 @@ class TuteDistributionModel {
   final int tuteId;
   final int studentId;
   final DateTime receivedAt;
-  final int? issuedById;
+  final String? issuedById;
   final String? issuedByName;
 
   TuteDistributionModel({

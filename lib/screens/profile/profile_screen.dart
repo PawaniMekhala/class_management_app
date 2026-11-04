@@ -235,6 +235,9 @@ class ProfileScreen extends StatelessWidget {
                 Center(
                   child: ProfileAvatar(
                     photoUrl: profile.photoUrl,
+                    photoBytes: context
+                        .watch<ProfileProvider>()
+                        .profilePhotoBytes,
                     radius: 34,
                     showCameraIcon: true,
                     onTap: () => _changePhoto(context),

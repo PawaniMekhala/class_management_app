@@ -62,7 +62,7 @@ class TuteProvider extends ChangeNotifier {
     required int instituteId,
     required int tuteId,
     required List<int> studentIds,
-    int? issuedById,
+    String? issuedById,
     String? issuedByName,
   }) async {
     await _service.markAsReceived(

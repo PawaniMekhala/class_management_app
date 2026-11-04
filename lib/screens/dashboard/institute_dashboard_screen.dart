@@ -280,7 +280,7 @@ class InstituteDashboardScreen extends StatelessWidget {
         // Get the current user's profile picture.
         // If there is no picture, the default Profile icon appears.
         profilePhotoUrl: context.watch<ProfileProvider>().profile?.photoUrl,
-
+        profilePhotoBytes: context.watch<ProfileProvider>().profilePhotoBytes,
         onTabSelected: (index) {
           // DASHBOARD TAB
           // if (index == 1) {

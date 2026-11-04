@@ -3,18 +3,22 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import 'profile_avatar.dart';
 
+import 'dart:typed_data';
+
 class AppBottomNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
 
   // Optional profile picture for the Profile tab
   final String? profilePhotoUrl;
+  final Uint8List? profilePhotoBytes;
 
   const AppBottomNavBar({
     super.key,
     required this.selectedIndex,
     required this.onTabSelected,
     this.profilePhotoUrl,
+    this.profilePhotoBytes,
   });
 
   @override
@@ -46,8 +50,15 @@ class AppBottomNavBar extends StatelessWidget {
 
               // Show profile picture if available.
               // Otherwise show the default person icon.
-              customIcon: profilePhotoUrl != null && profilePhotoUrl!.isNotEmpty
-                  ? ProfileAvatar(photoUrl: profilePhotoUrl, radius: 12)
+              customIcon:
+                  (profilePhotoBytes != null &&
+                          profilePhotoBytes!.isNotEmpty) ||
+                      (profilePhotoUrl != null && profilePhotoUrl!.isNotEmpty)
+                  ? ProfileAvatar(
+                      photoUrl: profilePhotoUrl,
+                      photoBytes: profilePhotoBytes,
+                      radius: 12,
+                    )
                   : null,
             ),
           ],

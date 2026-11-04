@@ -104,7 +104,7 @@ class TuteService {
       tuteId: 101,
       studentId: 6,
       receivedAt: DateTime(2026, 10, 1),
-      issuedById: 3,
+      issuedById: '3',
       issuedByName: 'Dilani Wickramasinghe',
     ),
     TuteDistributionModel(
@@ -113,7 +113,7 @@ class TuteService {
       tuteId: 104,
       studentId: 6,
       receivedAt: DateTime(2026, 10, 8),
-      issuedById: 3,
+      issuedById: '3',
       issuedByName: 'Dilani Wickramasinghe',
     ),
     TuteDistributionModel(
@@ -122,7 +122,7 @@ class TuteService {
       tuteId: 104,
       studentId: 15,
       receivedAt: DateTime(2026, 10, 8),
-      issuedById: 1,
+      issuedById: '1',
       issuedByName: 'eshan kumara',
     ),
     TuteDistributionModel(
@@ -131,7 +131,7 @@ class TuteService {
       tuteId: 105,
       studentId: 6,
       receivedAt: DateTime(2026, 10, 8),
-      issuedById: 4,
+      issuedById: '4',
       issuedByName: 'madara ranasinghe',
     ),
   ];
@@ -154,7 +154,7 @@ class TuteService {
     required int instituteId,
     required int tuteId,
     required List<int> studentIds,
-    int? issuedById,
+    String? issuedById,
     String? issuedByName,
   }) async {
     final tute = _tutes.where(

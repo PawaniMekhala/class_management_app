@@ -15,4 +15,10 @@ class ApiConfig {
   static const String myInstitutes = '${baseUrl}Auth/MyInstitutes';
 
   static const String selectInstitute = '${baseUrl}Auth/SelectInstitute';
+
+  static const String session = '${baseUrl}Auth/Session';
+
+  static const String uploadMyPhoto = '${baseUrl}Photo/Mine';
+
+  static const String getPhoto = '${baseUrl}Photo/Get';
 }

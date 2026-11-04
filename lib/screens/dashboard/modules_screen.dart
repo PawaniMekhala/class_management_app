@@ -376,7 +376,10 @@ class ModulesScreen extends StatelessWidget {
                       ChangeNotifierProvider<HallProvider>(
                         create: (_) => HallProvider(),
                       ),
-                      ChangeNotifierProvider(create: (_) => ProfileProvider()),
+                      // ChangeNotifierProvider(create: (_) => ProfileProvider()),
+                      ChangeNotifierProvider<ProfileProvider>.value(
+                        value: context.read<ProfileProvider>(),
+                      ),
                     ],
                     child: const HallsScreen(),
                   ),
@@ -479,9 +482,11 @@ class ModulesScreen extends StatelessWidget {
 
       bottomNavigationBar: AppBottomNavBar(
         selectedIndex: 1,
-
-        // Display the same user's profile picture.
+        // Listen to the logged-in user's profile.
         profilePhotoUrl: context.watch<ProfileProvider>().profile?.photoUrl,
+
+        // Display the downloaded profile image.
+        profilePhotoBytes: context.watch<ProfileProvider>().profilePhotoBytes,
 
         onTabSelected: (index) {
           if (index == 0) {

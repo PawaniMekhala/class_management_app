@@ -1,5 +1,5 @@
 class UserProfileModel {
-  final int id;
+  final String id;
   final String name;
   final String role;
   final String username;
@@ -8,6 +8,28 @@ class UserProfileModel {
   final String instituteName;
   final String? googleEmail;
   final String? photoUrl;
+  final String? profileImagePath;
+
+  static String? _resolveProfileImageUrl(String? path) {
+    if (path == null || path.trim().isEmpty) {
+      return null;
+    }
+
+    final imagePath = path.trim();
+
+    // Already a complete URL.
+    final uri = Uri.tryParse(imagePath);
+
+    if (uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.hasAuthority) {
+      return imagePath;
+    }
+
+    // Relative image path.
+    // TO DO: Confirm the public image base URL with backend developer.
+    return null;
+  }
 
   const UserProfileModel({
     required this.id,
@@ -18,10 +40,11 @@ class UserProfileModel {
     required this.mobile,
     required this.instituteName,
     this.googleEmail,
-    required this.photoUrl,
+    this.photoUrl,
+    this.profileImagePath,
   });
 
-  bool get isStudent => role == 'student';
+  bool get isStudent => role.toLowerCase() == 'student';
 
   UserProfileModel copyWith({String? photoUrl}) {
     return UserProfileModel(
@@ -34,21 +57,31 @@ class UserProfileModel {
       instituteName: instituteName,
       googleEmail: googleEmail,
       photoUrl: photoUrl,
+      profileImagePath: profileImagePath,
     );
   }
 
-  //TO DO: need to Match these keys with actual backend response.
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
+    final account = Map<String, dynamic>.from(json['account'] as Map);
+
+    final access = Map<String, dynamic>.from(json['access'] as Map);
+
     return UserProfileModel(
-      id: json['id'] as int,
-      name: json['name'] as String,
-      role: json['role'] as String,
-      username: json['username'] as String,
-      email: json['email'] as String,
-      mobile: json['mobile'] as String,
-      instituteName: json['institute_name'] as String,
-      googleEmail: json['google_email'] as String?,
-      photoUrl: json['photo_url'] as String?,
+      id: account['id']?.toString() ?? '',
+      name: account['fullName']?.toString() ?? '',
+      username: account['username']?.toString() ?? '',
+      email: account['email']?.toString() ?? '',
+      mobile: account['mobile']?.toString() ?? '',
+      role:
+          access['roleName']?.toString() ??
+          access['accessType']?.toString() ??
+          '',
+      instituteName: access['instituteName']?.toString() ?? '',
+      googleEmail: null,
+      photoUrl: _resolveProfileImageUrl(
+        account['profileImagePath']?.toString(),
+      ),
+      profileImagePath: account['profileImagePath']?.toString(),
     );
   }
 }
