@@ -225,12 +225,11 @@ class InstituteDashboardScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // Attendance
-                  DashboardSection(
-                    title: 'Attendance',
-                    stats: dashboard.stats['Attendance'] ?? [],
-                  ),
-
-                  const SizedBox(height: 24),
+                  // DashboardSection(
+                  //   title: 'Attendance',
+                  //   stats: dashboard.stats['Attendance'] ?? [],
+                  // ),
+                  // const SizedBox(height: 24),
 
                   // Money
                   DashboardSection(
@@ -244,6 +243,12 @@ class InstituteDashboardScreen extends StatelessWidget {
                   DashboardSection(
                     title: 'Tutes',
                     stats: dashboard.stats['Tutes'] ?? [],
+                  ),
+
+                  // finance
+                  DashboardSection(
+                    title: 'Finance',
+                    stats: dashboard.stats['Finance'] ?? [],
                   ),
                 ],
               ),

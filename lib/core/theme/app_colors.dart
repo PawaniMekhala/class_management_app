@@ -34,6 +34,7 @@ class AppColors {
 
   static const Color error = Color(0xFFEF4444);
   static const Color success = Color(0xFF2E9E5B);
+  static const Color warning = Color(0xFFF59E0B);
 
   // Logo-style gradient (splash screen, headers, hero cards)
   static const LinearGradient brandGradient = LinearGradient(

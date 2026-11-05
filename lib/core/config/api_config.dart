@@ -21,4 +21,6 @@ class ApiConfig {
   static const String uploadMyPhoto = '${baseUrl}Photo/Mine';
 
   static const String getPhoto = '${baseUrl}Photo/Get';
+
+  static const String dashboard = '${baseUrl}Dashboard/Get';
 }
