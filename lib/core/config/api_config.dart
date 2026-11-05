@@ -19,8 +19,11 @@ class ApiConfig {
   static const String session = '${baseUrl}Auth/Session';
 
   static const String uploadMyPhoto = '${baseUrl}Photo/Mine';
+  //  static const String uploadProfilePhoto = '${baseUrl}Photo/Mine';
 
   static const String getPhoto = '${baseUrl}Photo/Get';
 
   static const String dashboard = '${baseUrl}Dashboard/Get';
+
+  static const String removeProfilePhoto = '${baseUrl}Photo/RemoveMine';
 }

@@ -9,6 +9,9 @@ import '../config/api_config.dart';
 import 'token_storage_service.dart';
 import '../../models/user_profile_model.dart';
 
+import 'package:image_picker/image_picker.dart';
+import 'package:http_parser/http_parser.dart';
+
 class ProfileService {
   // UserProfileModel _demoProfile = const UserProfileModel(
   //   id: 1,
@@ -119,7 +122,71 @@ class ProfileService {
     return response.bodyBytes;
   }
 
-  Future<UserProfileModel> updatePhoto(String filePath) async {
+  // Future<UserProfileModel> updatePhoto(String filePath) async {
+  //   final tokenStorage = TokenStorageService();
+
+  //   try {
+  //     final accessToken = await tokenStorage.getAccessToken();
+
+  //     if (accessToken == null || accessToken.isEmpty) {
+  //       throw Exception('Session missing. Please sign in again.');
+  //     }
+
+  //     final imageFile = File(filePath);
+
+  //     if (!await imageFile.exists()) {
+  //       throw Exception('Selected image file does not exist.');
+  //     }
+
+  //     final request = http.MultipartRequest(
+  //       'POST',
+  //       Uri.parse(ApiConfig.uploadMyPhoto),
+  //     );
+
+  //     request.headers['Authorization'] = 'Bearer $accessToken';
+  //     request.headers['Accept'] = 'application/json';
+
+  //     request.files.add(await http.MultipartFile.fromPath('file', filePath));
+
+  //     debugPrint('========== UPLOAD PROFILE PHOTO ==========');
+
+  //     final streamedResponse = await request.send().timeout(
+  //       const Duration(seconds: 60),
+  //     );
+
+  //     final response = await http.Response.fromStream(streamedResponse);
+
+  //     debugPrint('HTTP Status: ${response.statusCode}');
+
+  //     final decoded = jsonDecode(response.body);
+
+  //     if (decoded is! Map<String, dynamic>) {
+  //       throw Exception('Invalid upload response.');
+  //     }
+
+  //     if (response.statusCode < 200 ||
+  //         response.statusCode >= 300 ||
+  //         decoded['isSuccess'] != true) {
+  //       throw Exception(
+  //         decoded['message']?.toString() ?? 'Unable to upload profile photo.',
+  //       );
+  //     }
+
+  //     debugPrint('Profile photo uploaded successfully');
+
+  //     // Reload the authenticated user's profile.
+  //     // Auth/Session now contains the updated profileImagePath.
+  //     return await getProfile();
+  //   } on SocketException {
+  //     throw Exception('Unable to connect to the server.');
+  //   } on TimeoutException {
+  //     throw Exception('Photo upload timed out.');
+  //   } on FormatException {
+  //     throw Exception('Invalid server response.');
+  //   }
+  // }
+
+  Future<UserProfileModel> updatePhoto(XFile image) async {
     final tokenStorage = TokenStorageService();
 
     try {
@@ -129,12 +196,7 @@ class ProfileService {
         throw Exception('Session missing. Please sign in again.');
       }
 
-      final imageFile = File(filePath);
-
-      if (!await imageFile.exists()) {
-        throw Exception('Selected image file does not exist.');
-      }
-
+      // Create multipart request.
       final request = http.MultipartRequest(
         'POST',
         Uri.parse(ApiConfig.uploadMyPhoto),
@@ -143,7 +205,47 @@ class ProfileService {
       request.headers['Authorization'] = 'Bearer $accessToken';
       request.headers['Accept'] = 'application/json';
 
-      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+      // Read the selected image (Chrome, Android, iOS).
+      // final image = XFile(filePath);
+      final imageBytes = await image.readAsBytes();
+
+      debugPrint('Selected image: ${image.name}');
+      debugPrint('Image size: ${imageBytes.length} bytes');
+
+      // Determine the image MIME type.
+      final extension = image.name.split('.').last.toLowerCase();
+
+      final MediaType imageType;
+
+      switch (extension) {
+        case 'jpg':
+        case 'jpeg':
+          imageType = MediaType('image', 'jpeg');
+          break;
+
+        case 'png':
+          imageType = MediaType('image', 'png');
+          break;
+
+        case 'webp':
+          imageType = MediaType('image', 'webp');
+          break;
+
+        default:
+          throw Exception(
+            'Unsupported image format. Please select JPG, PNG, or WebP.',
+          );
+      }
+
+      // Attach the image using the backend's expected field name.
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          imageBytes,
+          filename: image.name,
+          contentType: imageType,
+        ),
+      );
 
       debugPrint('========== UPLOAD PROFILE PHOTO ==========');
 
@@ -153,12 +255,14 @@ class ProfileService {
 
       final response = await http.Response.fromStream(streamedResponse);
 
+      // TEMPORARY DEBUG LOGS
       debugPrint('HTTP Status: ${response.statusCode}');
+      debugPrint('Upload API response: ${response.body}');
 
       final decoded = jsonDecode(response.body);
 
       if (decoded is! Map<String, dynamic>) {
-        throw Exception('Invalid upload response.');
+        throw Exception('Invalid server response.');
       }
 
       if (response.statusCode < 200 ||
@@ -171,8 +275,7 @@ class ProfileService {
 
       debugPrint('Profile photo uploaded successfully');
 
-      // Reload the authenticated user's profile.
-      // Auth/Session now contains the updated profileImagePath.
+      // Refresh profile after successful upload.
       return await getProfile();
     } on SocketException {
       throw Exception('Unable to connect to the server.');
@@ -184,12 +287,63 @@ class ProfileService {
   }
 
   Future<UserProfileModel> removePhoto() async {
-    // TO DO: Connect the real photo removal API.
-    // Do not simulate deletion using demo data.
-    throw UnsupportedError(
-      'Profile photo removal is not connected to the backend yet.',
-    );
+    final tokenStorage = TokenStorageService();
+
+    try {
+      final accessToken = await tokenStorage.getAccessToken();
+
+      if (accessToken == null || accessToken.isEmpty) {
+        throw Exception('Session missing. Please sign in again.');
+      }
+
+      debugPrint('========== REMOVE PROFILE PHOTO ==========');
+
+      final response = await http
+          .post(
+            Uri.parse(ApiConfig.removeProfilePhoto),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+          )
+          .timeout(const Duration(seconds: 30));
+
+      debugPrint('HTTP Status: ${response.statusCode}');
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        throw Exception('Invalid server response.');
+      }
+
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          decoded['isSuccess'] != true) {
+        throw Exception(
+          decoded['message']?.toString() ?? 'Unable to remove profile photo.',
+        );
+      }
+
+      debugPrint('Profile photo removed successfully');
+
+      // Reload the profile to receive the updated image path.
+      return await getProfile();
+    } on SocketException {
+      throw Exception('Unable to connect to the server.');
+    } on TimeoutException {
+      throw Exception('Photo removal timed out.');
+    } on FormatException {
+      throw Exception('Invalid server response.');
+    }
   }
+
+  // Future<UserProfileModel> removePhoto() async {
+  //   // TO DO: Connect the real photo removal API.
+  //   // Do not simulate deletion using demo data.
+  //   throw UnsupportedError(
+  //     'Profile photo removal is not connected to the backend yet.',
+  //   );
+  // }
 
   Future<void> requestStudentPhotoChange(String filePath) async {
     // TO DO: Connect the student photo approval API.

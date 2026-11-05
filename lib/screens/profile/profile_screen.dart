@@ -82,7 +82,7 @@ class ProfileScreen extends StatelessWidget {
 
     final success = isStudent
         ? await provider.requestPhotoChange(image.path)
-        : await provider.savePhoto(image.path);
+        : await provider.savePhoto(image);
 
     if (!context.mounted) return;
 
@@ -94,7 +94,7 @@ class ProfileScreen extends StatelessWidget {
       success
           ? (isStudent
                 ? 'Your photo change request is waiting for admin approval.'
-                : 'Your profile photo has been updated in the demo.')
+                : 'Your profile photo has been updated successfully.')
           : (provider.errorMessage ?? 'Please try again.'),
     );
   }
@@ -232,15 +232,33 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 const SizedBox(height: 10),
 
+                // Center(
+                //   child: ProfileAvatar(
+                //     photoUrl: profile.photoUrl,
+                //     photoBytes: context
+                //         .watch<ProfileProvider>()
+                //         .profilePhotoBytes,
+                //     radius: 34,
+                //     showCameraIcon: true,
+                //     onTap: () => _changePhoto(context),
+                //   ),
+                // ),
                 Center(
-                  child: ProfileAvatar(
-                    photoUrl: profile.photoUrl,
-                    photoBytes: context
-                        .watch<ProfileProvider>()
-                        .profilePhotoBytes,
-                    radius: 34,
-                    showCameraIcon: true,
-                    onTap: () => _changePhoto(context),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      ProfileAvatar(
+                        photoUrl: profile.photoUrl,
+                        photoBytes: provider.profilePhotoBytes,
+                        radius: 34,
+                        showCameraIcon: !provider.isSaving,
+                        onTap: provider.isSaving
+                            ? null
+                            : () => _changePhoto(context),
+                      ),
+
+                      if (provider.isSaving) const CircularProgressIndicator(),
+                    ],
                   ),
                 ),
 
@@ -257,11 +275,16 @@ class ProfileScreen extends StatelessWidget {
                 ),
 
                 if (!profile.isStudent &&
-                    profile.photoUrl != null &&
-                    profile.photoUrl!.isNotEmpty)
+                    ((profile.profileImagePath != null &&
+                            profile.profileImagePath!.isNotEmpty) ||
+                        (provider.profilePhotoBytes != null &&
+                            provider.profilePhotoBytes!.isNotEmpty)))
                   Center(
                     child: TextButton(
-                      onPressed: () => _removePhoto(context),
+                      // onPressed: () => _removePhoto(context),
+                      onPressed: provider.isSaving
+                          ? null
+                          : () => _removePhoto(context),
                       child: const Text('Remove photo'),
                     ),
                   ),
@@ -385,6 +408,7 @@ class ProfileScreen extends StatelessWidget {
 
         // Show the user's profile photo in the Profile tab.
         profilePhotoUrl: profile?.photoUrl,
+        profilePhotoBytes: provider.profilePhotoBytes,
 
         onTabSelected: (index) {
           if (index == 2) return;
