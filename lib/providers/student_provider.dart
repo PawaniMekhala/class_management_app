@@ -52,7 +52,10 @@ class StudentProvider extends ChangeNotifier {
         });
     } catch (error) {
       if (_currentInstituteId != instituteId) return;
-      errorMessage = 'Unable to load students.';
+
+      debugPrint('Student loading error: $error');
+
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
     } finally {
       if (_currentInstituteId == instituteId) {
         isLoading = false;
