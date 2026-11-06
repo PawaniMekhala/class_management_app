@@ -44,15 +44,6 @@ class AuthService {
         throw Exception('The server returned an unexpected response.');
       }
 
-      // if (response.statusCode < 200 ||
-      //     response.statusCode >= 300 ||
-      //     responseJson['isSuccess'] != true) {
-      //   throw Exception(
-      //     responseJson['message']?.toString() ??
-      //         'Login failed. Please try again.',
-      //   );
-      // }
-
       if (response.statusCode < 200 ||
           response.statusCode >= 300 ||
           responseJson['isSuccess'] != true) {

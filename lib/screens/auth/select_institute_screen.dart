@@ -122,10 +122,21 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
           builder: (context) => MultiProvider(
             providers: [
               ChangeNotifierProvider(
-                create: (_) => SelectedInstituteProvider(
-                  institutes: institutes,
-                  selectedInstitute: institute,
-                ),
+                create: (_) {
+                  final provider = SelectedInstituteProvider(
+                    institutes: institutes,
+                    selectedInstitute: institute,
+                  );
+
+                  // Store permissions returned by Select Institute API.
+                  provider.setPermissions(result.permissions);
+
+                  debugPrint(
+                    'Module permissions loaded: ${result.permissions.length}',
+                  );
+
+                  return provider;
+                },
               ),
               ChangeNotifierProvider(
                 create: (_) => DashboardProvider()..loadDashboard(institute.id),
