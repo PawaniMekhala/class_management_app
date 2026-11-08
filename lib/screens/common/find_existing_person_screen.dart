@@ -37,40 +37,75 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
 
   bool _isSearching = false;
   bool _hasSearched = false;
+  int _searchVersion = 0;
 
   List<Map<String, dynamic>> _results = [];
 
   Future<void> _search(String query) async {
     final text = query.trim();
 
+    // Identify the latest search request.
+    final requestVersion = ++_searchVersion;
+
+    // Empty input: clear previous results.
     if (text.isEmpty) {
       setState(() {
+        _isSearching = false;
         _hasSearched = false;
         _results = [];
       });
       return;
     }
 
-    setState(() => _isSearching = true);
+    // Student search requires at least 2 characters.
+    if (widget.enableQrScanner && text.length < 2) {
+      setState(() {
+        _isSearching = false;
+        _hasSearched = false;
+        _results = [];
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter at least 2 characters to search.')),
+      );
+      return;
+    }
+
+    // Start loading.
+    setState(() {
+      _isSearching = true;
+      _hasSearched = false;
+      _results = [];
+    });
 
     try {
+      // Call the API only once.
       final results = await widget.onSearch(text);
 
-      if (!mounted) return;
+      // Ignore old responses.
+      if (!mounted || requestVersion != _searchVersion) {
+        return;
+      }
 
       setState(() {
         _results = results;
         _hasSearched = true;
       });
-    } catch (_) {
-      if (!mounted) return;
+    } catch (error) {
+      if (!mounted || requestVersion != _searchVersion) {
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to search. Please try again.')),
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
       );
     } finally {
-      if (mounted) {
-        setState(() => _isSearching = false);
+      if (mounted && requestVersion == _searchVersion) {
+        setState(() {
+          _isSearching = false;
+        });
       }
     }
   }

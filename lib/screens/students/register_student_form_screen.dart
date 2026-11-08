@@ -9,6 +9,11 @@ import '../../core/services/student_registration_service.dart';
 import '../../models/student_registration_model.dart';
 import '../../widgets/common/registration_form_field.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../core/services/reference_data_service.dart';
+import '../../core/services/location_service.dart';
+import '../../models/district_model.dart';
+import '../../models/city_model.dart';
+import '../../models/student_registration_result.dart';
 
 class RegisterStudentFormScreen extends StatefulWidget {
   final int instituteId;
@@ -35,6 +40,28 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _service = StudentRegistrationService();
 
+  final _referenceDataService = ReferenceDataService();
+
+  List<Map<String, dynamic>> _apiGrades = [];
+
+  bool _isLoadingGrades = false;
+  String? _gradeId;
+  int _gradeRequestVersion = 0;
+
+  final _locationService = LocationService();
+
+  List<DistrictModel> _apiDistricts = [];
+  List<CityModel> _apiCities = [];
+
+  String? _districtId;
+  String? _cityId;
+  String? _city;
+
+  bool _isLoadingDistricts = false;
+  bool _isLoadingCities = false;
+
+  int _cityRequestVersion = 0;
+
   final _name = TextEditingController();
   final _school = TextEditingController();
   final _mobile = TextEditingController();
@@ -59,56 +86,106 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
   bool _isSubmitting = false;
   XFile? _profilePhoto;
 
-  final _districts = const [
-    'Ampara',
-    'Anuradhapura',
-    'Badulla',
-    'Batticaloa',
-    'Colombo',
-    'Galle',
-    'Gampaha',
-    'Hambantota',
-    'Jaffna',
-    'Kalutara',
-    'Kandy',
-    'Kegalle',
-    'Kilinochchi',
-    'Kurunegala',
-    'Mannar',
-    'Matale',
-    'Matara',
-    'Monaragala',
-    'Mullaitivu',
-    'Nuwara Eliya',
-    'Polonnaruwa',
-    'Puttalam',
-    'Ratnapura',
-    'Trincomalee',
-    'Vavuniya',
-  ];
+  Future<void> _loadGrades() async {
+    final requestVersion = ++_gradeRequestVersion;
+    final category = _getEducationCategory(_educationLevel);
 
-  List<String> get _grades {
-    switch (_educationLevel) {
-      case 'Early Childhood (Nursery)':
-        return ['Nursery', 'Kindergarten'];
-      case 'Primary (Grade 1–5)':
-        return ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
-      case 'Secondary (Grade 6–11)':
-        return [
-          'Grade 6',
-          'Grade 7',
-          'Grade 8',
-          'Grade 9',
-          'Grade 10',
-          'Grade 11',
-        ];
-      case 'Advanced Level (Grade 12–13)':
-        return ['Grade 12', 'Grade 13'];
-      case 'Higher Education (University / College)':
-        return ['Certificate', 'Diploma', 'Degree', 'Postgraduate'];
-      default:
-        return ['Other'];
+    setState(() {
+      _grade = null;
+      _gradeId = null;
+      _apiGrades = [];
+      _isLoadingGrades = category != null;
+    });
+
+    if (category == null) return;
+
+    try {
+      final grades = await _referenceDataService.getGrades(category);
+
+      if (!mounted || requestVersion != _gradeRequestVersion) return;
+
+      setState(() {
+        _apiGrades = grades;
+      });
+    } catch (error) {
+      if (!mounted || requestVersion != _gradeRequestVersion) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted && requestVersion == _gradeRequestVersion) {
+        setState(() => _isLoadingGrades = false);
+      }
     }
+  }
+
+  Future<void> _loadDistricts() async {
+    setState(() => _isLoadingDistricts = true);
+
+    try {
+      final districts = await _locationService.getDistricts();
+
+      if (!mounted) return;
+
+      setState(() {
+        _apiDistricts = districts;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingDistricts = false);
+      }
+    }
+  }
+
+  Future<void> _loadCities(String districtId) async {
+    final requestVersion = ++_cityRequestVersion;
+
+    setState(() {
+      _city = null;
+      _cityId = null;
+      _apiCities = [];
+      _isLoadingCities = true;
+    });
+
+    try {
+      final cities = await _locationService.getCities(districtId);
+
+      if (!mounted || requestVersion != _cityRequestVersion) return;
+
+      setState(() {
+        _apiCities = cities;
+      });
+    } catch (error) {
+      if (!mounted || requestVersion != _cityRequestVersion) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted && requestVersion == _cityRequestVersion) {
+        setState(() => _isLoadingCities = false);
+      }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGrades();
+    _loadDistricts();
   }
 
   @override
@@ -121,7 +198,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
       _email,
       _address,
       _fee,
-      _cityController,
     ]) {
       controller.dispose();
     }
@@ -131,6 +207,28 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
     }
 
     super.dispose();
+  }
+
+  String? _getEducationCategory(String? level) {
+    switch (level) {
+      case 'Early Childhood (Nursery)':
+        return 'Nursery';
+
+      case 'Primary (Grade 1–5)':
+        return 'Primary';
+
+      case 'Secondary (Grade 6–11)':
+        return 'Secondary';
+
+      case 'Advanced Level (Grade 12–13)':
+        return 'AdvancedLevel';
+
+      case 'Higher Education (University / College)':
+        return 'Higher';
+
+      default:
+        return null;
+    }
   }
 
   Future<void> _pickPhoto() async {
@@ -315,6 +413,8 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
   }
 
   Future<void> _registerStudent() async {
+    if (_isSubmitting) return;
+
     if (!_formKey.currentState!.validate()) return;
 
     if (_dateOfBirth == null) {
@@ -324,10 +424,22 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
       return;
     }
 
-    if (_gender == null || _grade == null || _district == null) {
+    if (_gender == null ||
+        _gradeId == null ||
+        _districtId == null ||
+        _cityId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please complete the required selections.'),
+        ),
+      );
+      return;
+    }
+
+    if (_getEducationCategory(_educationLevel) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a supported education level.'),
         ),
       );
       return;
@@ -342,16 +454,15 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
         educationLevel: _educationLevel!,
         dateOfBirth: _dateOfBirth!,
         gender: _gender!,
-        grade: _grade!,
+        gradeId: _gradeId!,
         medium: _medium!,
         schoolName: _school.text.trim(),
         mobile: _mobile.text.trim(),
         whatsapp: _whatsapp.text.trim(),
         email: _email.text.trim(),
         address: _address.text.trim(),
-        district: _district!,
-        // city: _city ?? '',
-        city: _cityController.text.trim(),
+        districtId: _districtId!,
+        cityId: _cityId!,
         admissionDate: _admissionDate,
         registrationFee: _fee.text.trim().isEmpty
             ? null
@@ -369,32 +480,25 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
         ],
       );
 
-      // TO DO: Upload _profilePhoto with the registration request
-      // once the backend is connected.
-      await _service.registerStudent(input);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Demo registration completed. '
-            'Student is not yet saved to a database.',
-          ),
-        ),
+      final StudentRegistrationResult result = await _service.registerStudent(
+        input,
       );
 
-      // Return to the Students screen after successful submission.
-      // Navigator.of(context).popUntil((route) => route.isFirst);
+      if (!mounted) return;
 
-      // TO DO: Replace with navigation to the Students screen
-      // and refresh StudentProvider after real API success.
-    } catch (_) {
+      await _showRegistrationSuccess(result);
+
+      if (!mounted) return;
+
+      // Return true to indicate a student was successfully created.
+      Navigator.of(context).pop(true);
+    } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to register student. Please try again.'),
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          duration: const Duration(seconds: 5),
         ),
       );
     } finally {
@@ -402,6 +506,103 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
         setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  Future<void> _showRegistrationSuccess(
+    StudentRegistrationResult result,
+  ) async {
+    bool passwordVisible = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final password = result.temporaryPassword;
+
+            return AlertDialog(
+              title: const Text('Student registered successfully'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(result.message),
+                    const SizedBox(height: 16),
+
+                    const Text(
+                      'Username',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    SelectableText(result.username),
+
+                    if (password != null && password.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Temporary password',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SelectableText(
+                              passwordVisible ? password : '••••••••••',
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              passwordVisible
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () {
+                              setDialogState(() {
+                                passwordVisible = !passwordVisible;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'This password may only be shown once. '
+                        'Make sure the student receives it securely.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+
+                    const SizedBox(height: 12),
+
+                    Text(
+                      result.smsQueued
+                          ? 'SMS queued for delivery.'
+                          : 'SMS was not queued.',
+                    ),
+
+                    if (result.isExistingAccount)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'This student already has an existing account.',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                  },
+                  child: const Text('Done'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -503,8 +704,9 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
               onChanged: (value) {
                 setState(() {
                   _educationLevel = value;
-                  _grade = null;
                 });
+
+                _loadGrades();
               },
             ),
 
@@ -535,14 +737,37 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
 
             const SizedBox(height: 8),
 
-            RegistrationDropdown(
-              hint: 'Grade',
-              value: _grade,
-              items: _grades,
-              onChanged: (value) {
-                setState(() => _grade = value);
-              },
-            ),
+            // RegistrationDropdown(
+            //   hint: 'Grade',
+            //   value: _grade,
+            //   items: _grades,
+            //   onChanged: (value) {
+            //     setState(() => _grade = value);
+            //   },
+            // ),
+            if (_isLoadingGrades)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else
+              RegistrationDropdown(
+                hint: 'Grade',
+                value: _grade,
+                items: _apiGrades
+                    .map((grade) => grade['name'].toString())
+                    .toList(),
+                onChanged: (value) {
+                  final selectedGrade = _apiGrades.firstWhere(
+                    (grade) => grade['name'] == value,
+                  );
+
+                  setState(() {
+                    _grade = value;
+                    _gradeId = selectedGrade['id'].toString();
+                  });
+                },
+              ),
 
             const Padding(
               padding: EdgeInsets.fromLTRB(12, 5, 0, 0),
@@ -616,28 +841,80 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
 
             const SizedBox(height: 8),
 
-            RegistrationDropdown(
-              hint: 'District',
-              value: _district,
-              items: _districts,
-              icon: Icons.map_outlined,
-              onChanged: (value) {
-                setState(() {
-                  _district = value;
-                  // _city = null;
-                });
-              },
-            ),
+            // RegistrationDropdown(
+            //   hint: 'District',
+            //   value: _district,
+            //   items: _districts,
+            //   icon: Icons.map_outlined,
+            //   onChanged: (value) {
+            //     setState(() {
+            //       _district = value;
+            //       // _city = null;
+            //     });
+            //   },
+            // ),
+            if (_isLoadingDistricts)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else
+              RegistrationDropdown(
+                hint: 'District',
+                value: _district,
+                items: _apiDistricts.map((district) => district.name).toList(),
+                icon: Icons.map_outlined,
+                onChanged: (value) {
+                  final selectedDistrict = _apiDistricts.firstWhere(
+                    (district) => district.name == value,
+                  );
+
+                  setState(() {
+                    _district = selectedDistrict.name;
+                    _districtId = selectedDistrict.id;
+                  });
+
+                  _loadCities(selectedDistrict.id);
+                },
+              ),
 
             const SizedBox(height: 8),
 
             // Temporary city selection. Replace with district-based
             // cities from backend/reference data later.
-            RegistrationTextField(
-              hint: 'City / town',
-              icon: Icons.location_city_outlined,
-              controller: _cityController,
-            ),
+            // RegistrationTextField(
+            //   hint: 'City / town',
+            //   icon: Icons.location_city_outlined,
+            //   controller: _cityController,
+            // ),
+            if (_isLoadingCities)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else
+              RegistrationDropdown(
+                hint: 'City / town',
+                value: _city,
+                items: _apiCities.map((city) => city.name).toList(),
+                icon: Icons.location_city_outlined,
+                onChanged: (value) {
+                  if (_districtId == null || value == null) return;
+
+                  final selectedCity = _apiCities.firstWhere(
+                    (city) => city.name == value,
+                  );
+
+                  setState(() {
+                    _city = selectedCity.name;
+                    _cityId = selectedCity.id;
+                  });
+                },
+              ),
 
             _sectionHeading('Parents / guardians'),
 
@@ -729,6 +1006,4 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
       ),
     );
   }
-
-  final TextEditingController _cityController = TextEditingController();
 }

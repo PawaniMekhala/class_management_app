@@ -273,42 +273,25 @@ class _StudentsScreenState extends State<StudentsScreen>
             return const SizedBox.shrink();
           }
 
-          // return FloatingActionButton.extended(
-          //   backgroundColor: AppColors.primary,
-          //   foregroundColor: AppColors.surface,
-          //   elevation: 4,
-          //   icon: const Icon(Icons.add, size: 19),
-          //   label: const Text(
-          //     'Register student',
-          //     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          //   ),
-          //   onPressed: () {
-          //     final instituteId = context
-          //         .read<SelectedInstituteProvider>()
-          //         .selectedInstituteId;
-
-          //     Navigator.push(
-          //       context,
-          //       MaterialPageRoute(
-          //         builder: (_) => FindStudentScreen(instituteId: instituteId),
-          //       ),
-          //     );
-          //   },
-          // );
-
           return RegisterFab(
             label: 'Register student',
-            onPressed: () {
+            onPressed: () async {
               final instituteId = context
                   .read<SelectedInstituteProvider>()
                   .selectedInstituteId;
 
-              Navigator.push(
+              final created = await Navigator.push<bool>(
                 context,
                 MaterialPageRoute(
                   builder: (_) => FindStudentScreen(instituteId: instituteId),
                 ),
               );
+
+              if (!context.mounted) return;
+
+              if (created == true) {
+                await context.read<StudentProvider>().loadStudents(instituteId);
+              }
             },
           );
         },

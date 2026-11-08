@@ -39,6 +39,16 @@ class SelectedInstituteProvider extends ChangeNotifier {
     );
   }
 
+  bool canCreateModule(String moduleName) {
+    if (!_hasLoadedPermissions) return false;
+
+    return _permissions.any(
+      (permission) =>
+          permission.module.toLowerCase() == moduleName.toLowerCase() &&
+          permission.canCreate,
+    );
+  }
+
   SelectedInstituteProvider({
     required this.institutes,
     required this.selectedInstitute,

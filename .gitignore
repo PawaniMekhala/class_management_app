@@ -50,3 +50,4 @@ app.*.map.json
 
 # /lib/models/select_institute_response_model.dart
 # /lib/core/services/select_institute_service.dart
+/lib/test_data.dart
