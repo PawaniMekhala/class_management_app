@@ -62,6 +62,65 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
   bool _isSharing = false;
 
+  Future<void> _showQrDownloadDialog({
+    required bool isSuccess,
+    required String message,
+  }) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Column(
+            children: [
+              Icon(
+                isSuccess ? Icons.check_circle_outline : Icons.error_outline,
+                color: isSuccess ? const Color(0xFF2EAD67) : Colors.red,
+                size: 55,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                isSuccess ? 'Download Successful' : 'Download Failed',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.authHeading,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: AppColors.authIcon),
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            SizedBox(
+              width: 120,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text('OK'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _openClassEnrollment(StudentDetailModel student) async {
     final enrollmentProvider = EnrollmentProvider();
 
@@ -152,8 +211,9 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('QR code downloaded successfully.')),
+      await _showQrDownloadDialog(
+        isSuccess: true,
+        message: 'Student QR code has been downloaded successfully.',
       );
     } catch (e, stackTrace) {
       debugPrint('QR download error: $e');
@@ -161,9 +221,10 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Unable to download QR code: $e')));
+      await _showQrDownloadDialog(
+        isSuccess: false,
+        message: 'Unable to download the QR code. Please try again.',
+      );
     } finally {
       if (mounted) {
         setState(() => _isSharing = false);
