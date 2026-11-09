@@ -1,12 +1,13 @@
-import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:file_saver/file_saver.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
@@ -103,35 +104,66 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
   Future<void> _downloadQrCard(StudentDetailModel student) async {
     if (_isSharing) return;
 
+    if (student.qrValue.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('QR code is not available.')),
+      );
+      return;
+    }
+
     setState(() => _isSharing = true);
 
     try {
-      final bytes = await _screenshotController.capture(pixelRatio: 3);
+      // Generate a QR image using only the backend QR value.
+      final qrPainter = QrPainter(
+        data: student.qrValue,
+        version: QrVersions.auto,
+        errorCorrectionLevel: QrErrorCorrectLevel.M,
+        color: Colors.black,
+        emptyColor: Colors.white,
+      );
 
-      if (bytes == null) {
-        throw Exception('Could not capture QR card');
+      // Create a high-resolution QR PNG with a white border.
+      final ui.Image qrImage = await qrPainter.toImage(1024);
+
+      final byteData = await qrImage.toByteData(format: ui.ImageByteFormat.png);
+
+      qrImage.dispose();
+
+      if (byteData == null) {
+        throw Exception('Failed to generate QR image.');
       }
 
-      final directory = await getTemporaryDirectory();
+      final Uint8List bytes = byteData.buffer.asUint8List();
 
-      final file = File('${directory.path}/student_qr_${student.id}.png');
-
-      await file.writeAsBytes(bytes);
-
-      if (!mounted) return;
-
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path)],
-          text: 'Student QR card - ${student.name}',
-        ),
+      // Create a safe file name.
+      final safeCode = student.studentCode.replaceAll(
+        RegExp(r'[^a-zA-Z0-9_-]'),
+        '_',
       );
-    } catch (e) {
+
+      // Download only the QR code.
+      await FileSaver.instance.saveFile(
+        name: 'student_qr_$safeCode',
+        bytes: bytes,
+        fileExtension: 'png',
+        mimeType: MimeType.png,
+      );
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to export QR card.')),
+        const SnackBar(content: Text('QR code downloaded successfully.')),
       );
+    } catch (e, stackTrace) {
+      debugPrint('QR download error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to download QR code: $e')));
     } finally {
       if (mounted) {
         setState(() => _isSharing = false);
