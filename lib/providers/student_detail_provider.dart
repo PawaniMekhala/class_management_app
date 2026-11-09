@@ -12,10 +12,8 @@ class StudentDetailProvider extends ChangeNotifier {
 
   Future<void> loadStudent({
     required int instituteId,
-    required int studentId,
-    required String studentName,
-    required String studentCode,
-    required String grade,
+    required int localId,
+    required String studentId,
   }) async {
     isLoading = true;
     errorMessage = null;
@@ -25,13 +23,11 @@ class StudentDetailProvider extends ChangeNotifier {
     try {
       student = await _service.getStudentDetails(
         instituteId: instituteId,
+        localId: localId,
         studentId: studentId,
-        studentName: studentName,
-        studentCode: studentCode,
-        grade: grade,
       );
-    } catch (e) {
-      errorMessage = 'Unable to load student details.';
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
     } finally {
       isLoading = false;
       notifyListeners();

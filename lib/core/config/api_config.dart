@@ -28,4 +28,6 @@ class ApiConfig {
   static const String removeProfilePhoto = '${baseUrl}Photo/RemoveMine';
 
   static const String createStudent = '${baseUrl}Student/Create';
+
+  static const String studentGetById = '${baseUrl}Student/GetById';
 }

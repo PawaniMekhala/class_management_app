@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
@@ -28,14 +29,20 @@ class StudentDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final studentUuid = student.studentId;
+
+    if (studentUuid == null || studentUuid.isEmpty) {
+      return const Scaffold(
+        body: Center(child: Text('Student ID is unavailable.')),
+      );
+    }
+
     return ChangeNotifierProvider(
       create: (_) => StudentDetailProvider()
         ..loadStudent(
           instituteId: instituteId,
-          studentId: student.id,
-          studentName: student.name,
-          studentCode: student.studentCode,
-          grade: student.grade,
+          localId: student.id,
+          studentId: studentUuid,
         ),
       child: const _StudentDetailsView(),
     );
@@ -78,10 +85,8 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
         await detailProvider.loadStudent(
           instituteId: student.instituteId,
-          studentId: student.id,
-          studentName: student.name,
-          studentCode: student.studentCode,
-          grade: student.grade,
+          localId: student.id,
+          studentId: student.studentUuid,
         );
 
         if (!mounted) return;
@@ -233,9 +238,16 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // STUDENT QR CARD
-          Screenshot(
-            controller: _screenshotController,
-            child: StudentQrCard(student: student),
+          // Screenshot(
+          //   controller: _screenshotController,
+          //   child: StudentQrCard(student: student),
+          // ),
+          GestureDetector(
+            onTap: () => _showLargeQrCode(student),
+            child: Screenshot(
+              controller: _screenshotController,
+              child: StudentQrCard(student: student),
+            ),
           ),
 
           const SizedBox(height: 2),
@@ -332,7 +344,8 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             children: [
               Expanded(
                 child: Text(
-                  'Classes (${student.classes.length})',
+                  // 'Classes (${student.classes.length})',
+                  'Classes',
                   style: const TextStyle(
                     color: AppColors.authHeading,
                     fontSize: 12,
@@ -354,7 +367,7 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             const Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'No classes enrolled yet.',
+                'Enrolled classes are not loaded yet.',
                 style: TextStyle(fontSize: 11, color: AppColors.authIcon),
               ),
             )
@@ -370,6 +383,71 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             ),
         ],
       ),
+    );
+  }
+
+  void _showLargeQrCode(StudentDetailModel student) {
+    if (student.qrValue.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('QR code is not available for this student.'),
+        ),
+      );
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  student.name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(student.studentCode, style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 20),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final qrSize = (MediaQuery.sizeOf(context).width - 100)
+                        .clamp(160.0, 300.0);
+
+                    return QrImageView(
+                      data: student.qrValue,
+                      version: QrVersions.auto,
+                      size: qrSize,
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.all(12),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Present this QR code for scanning',
+                  style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

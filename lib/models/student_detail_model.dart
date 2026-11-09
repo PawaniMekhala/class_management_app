@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 class StudentDetailModel {
   final int id;
   final int instituteId;
@@ -8,6 +10,7 @@ class StudentDetailModel {
   final String qrValue;
   // final bool isActive;
   final int instituteCount;
+  final String studentUuid;
 
   final String dateOfBirth;
   final String gender;
@@ -41,34 +44,70 @@ class StudentDetailModel {
     required this.guardians,
     required this.classes,
     required this.instituteRegistration,
+    required this.studentUuid,
   });
 
-  factory StudentDetailModel.fromJson(Map<String, dynamic> json) {
+  factory StudentDetailModel.fromApiJson(
+    Map<String, dynamic> json, {
+    required int localId,
+    required int instituteId,
+  }) {
+    final admissionText = json['admissionDate']?.toString() ?? '';
+
+    DateTime admissionDate;
+    try {
+      admissionDate = DateFormat(
+        'dd MMM yyyy',
+        'en_US',
+      ).parseStrict(admissionText);
+    } catch (_) {
+      admissionDate = DateTime(1970);
+    }
+
+    final guardianData = json['guardians'];
+
     return StudentDetailModel(
-      id: json['id'] as int,
-      instituteId: json['institute_id'] as int,
-      name: json['name'] as String,
-      studentCode: json['student_code'] as String,
-      username: json['username'] as String,
-      grade: json['grade'] as String,
-      qrValue: json['qr_value'] as String,
-      // isActive: json['is_active'] as bool,
-      instituteCount: json['institute_count'] as int,
-      dateOfBirth: json['date_of_birth'] as String,
-      gender: json['gender'] as String,
-      school: json['school'] as String,
-      mobile: json['mobile'] as String,
-      whatsapp: json['whatsapp'] as String,
-      address: json['address'] as String,
-      // admission: json['admission'] as String,
-      guardians: (json['guardians'] as List)
-          .map((item) => StudentGuardianModel.fromJson(item))
-          .toList(),
-      classes: (json['classes'] as List)
-          .map((item) => StudentEnrolledClassModel.fromJson(item))
-          .toList(),
-      instituteRegistration: StudentInstituteRegistration.fromJson(
-        json['institute_registration'] as Map<String, dynamic>,
+      studentUuid: json['studentId']?.toString() ?? '',
+      id: localId,
+      instituteId: instituteId,
+      name: json['fullName']?.toString() ?? '',
+      studentCode: json['studentCode']?.toString() ?? '',
+      username: json['username']?.toString() ?? '',
+      grade: json['gradeName']?.toString() ?? '',
+      qrValue: json['qrCode']?.toString() ?? '',
+      instituteCount: (json['instituteCount'] as num?)?.toInt() ?? 1,
+      dateOfBirth: json['dateOfBirth']?.toString() ?? '',
+      gender: json['gender']?.toString() ?? '',
+      school: json['schoolName']?.toString() ?? '',
+      mobile: json['mobile']?.toString() ?? '',
+      whatsapp: json['whatsAppNo']?.toString() ?? '',
+      address: [
+        json['address']?.toString() ?? '',
+        json['cityName']?.toString() ?? '',
+        json['districtName']?.toString() ?? '',
+      ].where((value) => value.isNotEmpty).join('\n'),
+      guardians: guardianData is List
+          ? guardianData
+                .whereType<Map<String, dynamic>>()
+                .map(
+                  (item) => StudentGuardianModel(
+                    name: item['fullName']?.toString() ?? '',
+                    relationship: item['relationship']?.toString() ?? '',
+                    mobile: item['mobile']?.toString() ?? '',
+                    isPrimary: item['isPrimaryContact'] == true,
+                    isEmergency: item['isEmergencyContact'] == true,
+                  ),
+                )
+                .toList()
+          : [],
+      classes: const [],
+      instituteRegistration: StudentInstituteRegistration(
+        instituteId: instituteId,
+        grade: json['gradeName']?.toString() ?? '',
+        status: json['status']?.toString() ?? '',
+        admissionDate: admissionDate,
+        registrationFeePaid: (json['registrationFee'] as num?)?.toDouble() ?? 0,
+        currency: 'LKR',
       ),
     );
   }

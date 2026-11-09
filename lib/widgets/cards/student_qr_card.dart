@@ -25,8 +25,9 @@ class StudentQrCard extends StatelessWidget {
             data: student.qrValue,
             version: QrVersions.auto,
             size: 115,
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.all(6),
             backgroundColor: Colors.white,
+            errorCorrectionLevel: QrErrorCorrectLevel.M,
           ),
 
           const SizedBox(width: 12),
