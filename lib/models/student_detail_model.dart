@@ -21,6 +21,24 @@ class StudentDetailModel {
   // final String admission;
   final StudentInstituteRegistration instituteRegistration;
 
+  // Additional backend fields needed for Edit Student Profile.
+  final String educationCategory;
+  final String gradeId;
+  final String medium;
+  final String email;
+  final String postalCode;
+  final String districtId;
+  final String cityId;
+  final String districtName;
+  final String cityName;
+  final String rawAddress;
+  final String? profileImagePath;
+  final String? bloodGroup;
+  final String? allergies;
+  final String? medicalConditions;
+  final String? specialCareNotes;
+  final bool canEditProfile;
+
   final List<StudentGuardianModel> guardians;
   final List<StudentEnrolledClassModel> classes;
 
@@ -45,6 +63,23 @@ class StudentDetailModel {
     required this.classes,
     required this.instituteRegistration,
     required this.studentUuid,
+
+    this.educationCategory = '',
+    this.gradeId = '',
+    this.medium = '',
+    this.email = '',
+    this.postalCode = '',
+    this.districtId = '',
+    this.cityId = '',
+    this.districtName = '',
+    this.cityName = '',
+    this.rawAddress = '',
+    this.profileImagePath,
+    this.bloodGroup,
+    this.allergies,
+    this.medicalConditions,
+    this.specialCareNotes,
+    this.canEditProfile = false,
   });
 
   factory StudentDetailModel.fromApiJson(
@@ -109,6 +144,23 @@ class StudentDetailModel {
         registrationFeePaid: (json['registrationFee'] as num?)?.toDouble() ?? 0,
         currency: 'LKR',
       ),
+
+      educationCategory: json['educationCategory']?.toString() ?? '',
+      gradeId: json['gradeId']?.toString() ?? '',
+      medium: json['medium']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      postalCode: json['postalCode']?.toString() ?? '',
+      districtId: json['districtId']?.toString() ?? '',
+      cityId: json['cityId']?.toString() ?? '',
+      districtName: json['districtName']?.toString() ?? '',
+      cityName: json['cityName']?.toString() ?? '',
+      rawAddress: json['address']?.toString() ?? '',
+      profileImagePath: json['profileImagePath']?.toString(),
+      bloodGroup: json['bloodGroup']?.toString(),
+      allergies: json['allergies']?.toString(),
+      medicalConditions: json['medicalConditions']?.toString(),
+      specialCareNotes: json['specialCareNotes']?.toString(),
+      canEditProfile: json['canEditProfile'] == true,
     );
   }
 }

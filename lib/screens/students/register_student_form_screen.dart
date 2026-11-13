@@ -841,18 +841,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
 
             const SizedBox(height: 8),
 
-            // RegistrationDropdown(
-            //   hint: 'District',
-            //   value: _district,
-            //   items: _districts,
-            //   icon: Icons.map_outlined,
-            //   onChanged: (value) {
-            //     setState(() {
-            //       _district = value;
-            //       // _city = null;
-            //     });
-            //   },
-            // ),
             if (_isLoadingDistricts)
               const Center(
                 child: Padding(
@@ -882,13 +870,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
 
             const SizedBox(height: 8),
 
-            // Temporary city selection. Replace with district-based
-            // cities from backend/reference data later.
-            // RegistrationTextField(
-            //   hint: 'City / town',
-            //   icon: Icons.location_city_outlined,
-            //   controller: _cityController,
-            // ),
             if (_isLoadingCities)
               const Center(
                 child: Padding(
