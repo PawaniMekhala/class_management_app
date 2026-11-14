@@ -30,4 +30,6 @@ class ApiConfig {
   static const String createStudent = '${baseUrl}Student/Create';
 
   static const String studentGetById = '${baseUrl}Student/GetById';
+
+  static const String studentUpdate = '${baseUrl}Student/Update';
 }

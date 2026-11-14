@@ -16,6 +16,7 @@ import '../../widgets/cards/student_enrolled_class_tile.dart';
 import '../../widgets/cards/student_qr_card.dart';
 import '../../providers/enrollment_provider.dart';
 import '../enrollment/enroll_student_screen.dart';
+import 'edit_student_profile_screen.dart';
 
 class StudentDetailsScreen extends StatelessWidget {
   final StudentModel student;
@@ -60,6 +61,31 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
   final ScreenshotController _screenshotController = ScreenshotController();
 
   bool _isSharing = false;
+
+  Future<void> _openEditStudent(StudentDetailModel student) async {
+    if (!student.canEditProfile) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to edit this student.'),
+        ),
+      );
+      return;
+    }
+
+    final wasUpdated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EditStudentProfileScreen(student: student),
+      ),
+    );
+
+    if (!mounted || wasUpdated != true) return;
+
+    await context.read<StudentDetailProvider>().loadStudent(
+      instituteId: student.instituteId,
+      localId: student.id,
+      studentId: student.studentUuid,
+    );
+  }
 
   Future<void> _showQrDownloadDialog({
     required bool isSuccess,
@@ -177,8 +203,16 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
         data: student.qrValue,
         version: QrVersions.auto,
         errorCorrectionLevel: QrErrorCorrectLevel.M,
-        color: Colors.black,
-        emptyColor: Colors.white,
+        // color: Colors.black,
+        // emptyColor: Colors.white,
+        eyeStyle: const QrEyeStyle(
+          eyeShape: QrEyeShape.square,
+          color: Colors.black,
+        ),
+        dataModuleStyle: const QrDataModuleStyle(
+          dataModuleShape: QrDataModuleShape.square,
+          color: Colors.black,
+        ),
       );
 
       // Create a high-resolution QR PNG with a white border.
@@ -566,22 +600,13 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
             actions: [
               // ADMIN: EDIT STUDENT
+
               IconButton(
                 tooltip: 'Edit student',
                 icon: const Icon(Icons.edit_outlined, size: 20),
-                onPressed: student == null
+                onPressed: student == null || !student.canEditProfile
                     ? null
-                    : () {
-                        // TO DO: Open Edit Student screen.
-                        // Pass student.id and student.instituteId.
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Edit Student screen will be added later.',
-                            ),
-                          ),
-                        );
-                      },
+                    : () => _openEditStudent(student),
               ),
 
               // ADMIN: MORE OPTIONS

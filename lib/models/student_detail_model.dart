@@ -131,6 +131,12 @@ class StudentDetailModel {
                     mobile: item['mobile']?.toString() ?? '',
                     isPrimary: item['isPrimaryContact'] == true,
                     isEmergency: item['isEmergencyContact'] == true,
+                    guardianId: item['guardianId']?.toString() ?? '',
+                    whatsapp: item['whatsAppNo']?.toString() ?? '',
+                    email: item['email']?.toString() ?? '',
+                    nic: item['nic']?.toString() ?? '',
+                    occupation: item['occupation']?.toString() ?? '',
+                    isPickupAuthorized: item['isPickupAuthorized'] == true,
                   ),
                 )
                 .toList()
@@ -172,12 +178,26 @@ class StudentGuardianModel {
   final bool isPrimary;
   final bool isEmergency;
 
+  final String guardianId;
+  final String whatsapp;
+  final String email;
+  final String nic;
+  final String occupation;
+  final bool isPickupAuthorized;
+
   const StudentGuardianModel({
     required this.name,
     required this.relationship,
     required this.mobile,
     required this.isPrimary,
     required this.isEmergency,
+
+    this.guardianId = '',
+    this.whatsapp = '',
+    this.email = '',
+    this.nic = '',
+    this.occupation = '',
+    this.isPickupAuthorized = false,
   });
 
   factory StudentGuardianModel.fromJson(Map<String, dynamic> json) {

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
 import '../../widgets/common/registration_form_field.dart';
@@ -9,6 +13,8 @@ import '../../core/services/reference_data_service.dart';
 import '../../core/services/location_service.dart';
 import '../../models/district_model.dart';
 import '../../models/city_model.dart';
+import '../../core/services/student_photo_service.dart';
+import '../../core/services/student_update_service.dart';
 
 class _EditGuardianFields {
   final name = TextEditingController();
@@ -51,6 +57,11 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   final _referenceDataService = ReferenceDataService();
   final _locationService = LocationService();
 
+  final _studentPhotoService = StudentPhotoService();
+
+  Uint8List? _existingPhotoBytes;
+  bool _isLoadingExistingPhoto = false;
+
   List<Map<String, dynamic>> _apiGrades = [];
   List<DistrictModel> _apiDistricts = [];
   List<CityModel> _apiCities = [];
@@ -83,11 +94,30 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
 
   DateTime? _dateOfBirth;
 
+  bool _isUploadingPhoto = false;
+
+  XFile? _selectedPhoto;
+  Uint8List? _selectedPhotoBytes;
+
+  bool _isPickingPhoto = false;
+
+  final _studentUpdateService = StudentUpdateService();
+
+  bool _isSaving = false;
+
+  String? _formatApiDate(DateTime? date) {
+    if (date == null) return null;
+
+    return DateFormat('yyyy-MM-dd').format(date);
+  }
+
   @override
   void initState() {
     super.initState();
 
     final student = widget.student;
+
+    _loadExistingPhoto();
 
     _name.text = student.name;
     _school.text = student.school;
@@ -133,6 +163,10 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
 
       fields.name.text = guardian.name;
       fields.mobile.text = guardian.mobile;
+      fields.whatsapp.text = guardian.whatsapp;
+      fields.email.text = guardian.email;
+      fields.nic.text = guardian.nic;
+      fields.occupation.text = guardian.occupation;
       fields.relationship = guardian.relationship;
 
       _guardians.add(fields);
@@ -154,6 +188,295 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
       guardian.dispose();
     }
     super.dispose();
+  }
+
+  bool _validateStudentUpdate() {
+    if (!_formKey.currentState!.validate()) {
+      return false;
+    }
+
+    if (widget.student.canEditProfile != true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to edit this student.'),
+        ),
+      );
+      return false;
+    }
+
+    if (_dateOfBirth == null || _admissionDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please complete the required dates.')),
+      );
+      return false;
+    }
+
+    if (_educationCategory == null ||
+        _educationCategory!.isEmpty ||
+        _gender == null ||
+        _gradeId == null ||
+        _districtId == null ||
+        _cityId == null ||
+        _medium == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please complete all required selections.'),
+        ),
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  Map<String, dynamic> _buildStudentUpdateData() {
+    final student = widget.student;
+
+    return {
+      'studentId': student.studentUuid,
+      'fullName': _name.text.trim(),
+      'educationCategory': _educationCategory,
+      'dateOfBirth': _formatApiDate(_dateOfBirth),
+      'gender': _gender,
+      'gradeId': _gradeId,
+      'medium': _medium,
+      'schoolName': _school.text.trim(),
+
+      // Education-specific fields.
+      // Preserve existing values when they become available
+      // in the StudentDetailModel.
+      'stream': null,
+      'higherCourseType': null,
+      'ageGroup': null,
+
+      // Medical information.
+      'bloodGroup': student.bloodGroup,
+      'allergies': student.allergies,
+      'medicalConditions': student.medicalConditions,
+      'specialCareNotes': student.specialCareNotes,
+
+      // Contact details.
+      'mobile': _mobile.text.trim(),
+      'whatsAppNo': _whatsapp.text.trim(),
+      'email': _email.text.trim(),
+      'nic': null,
+      'address': _address.text.trim(),
+      'postalCode': _postalCode.text.trim(),
+      'districtId': _districtId,
+      'cityId': _cityId,
+
+      // Admission details.
+      'admissionDate': _formatApiDate(_admissionDate),
+      'registrationFee': double.tryParse(_fee.text.trim()),
+
+      // Guardian information is intentionally excluded for now.
+      // We must confirm how the backend handles existing guardians.
+      'sendCredentialsBySms': false,
+    };
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    if (_isPickingPhoto) return;
+
+    setState(() => _isPickingPhoto = true);
+
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 75,
+        maxWidth: 1000,
+      );
+
+      if (photo == null) return;
+
+      final bytes = await photo.readAsBytes();
+
+      if (bytes.length > 5 * 1024 * 1024) {
+        throw Exception('Photo must be smaller than 5 MB.');
+      }
+
+      final extension = photo.name.split('.').last.toLowerCase();
+
+      if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        throw Exception('Select a JPG, PNG, or WebP image.');
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _selectedPhoto = photo;
+        _selectedPhotoBytes = bytes;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingPhoto = false);
+      }
+    }
+  }
+
+  Widget _buildProfilePhoto() {
+    return Column(
+      children: [
+        Center(
+          child: InkWell(
+            onTap: _isPickingPhoto ? null : _pickProfilePhoto,
+            borderRadius: BorderRadius.circular(50),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CircleAvatar(
+                  radius: 42,
+                  backgroundColor: AppColors.moduleIconBackground,
+                  backgroundImage: _selectedPhotoBytes != null
+                      ? MemoryImage(_selectedPhotoBytes!)
+                      : _existingPhotoBytes != null
+                      ? MemoryImage(_existingPhotoBytes!)
+                      : null,
+                  child:
+                      _selectedPhotoBytes == null && _existingPhotoBytes == null
+                      ? _isLoadingExistingPhoto
+                            ? const CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primary,
+                              )
+                            : const Icon(
+                                Icons.person_outline,
+                                size: 40,
+                                color: AppColors.authHeading,
+                              )
+                      : null,
+                ),
+
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: CircleAvatar(
+                    radius: 13,
+                    backgroundColor: AppColors.primary,
+                    child: _isPickingPhoto
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.camera_alt,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Tap to change profile photo',
+          style: TextStyle(fontSize: 11, color: AppColors.authIcon),
+        ),
+
+        const SizedBox(height: 10),
+
+        if (_selectedPhoto != null)
+          TextButton.icon(
+            onPressed: _isUploadingPhoto ? null : _uploadSelectedPhoto,
+            icon: _isUploadingPhoto
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.cloud_upload_outlined),
+            label: Text(_isUploadingPhoto ? 'Uploading...' : 'Upload Photo'),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _loadExistingPhoto() async {
+    final photoPath = widget.student.profileImagePath;
+
+    if (photoPath == null || photoPath.trim().isEmpty) {
+      return;
+    }
+
+    setState(() => _isLoadingExistingPhoto = true);
+
+    try {
+      final bytes = await _studentPhotoService.getStudentPhoto(photoPath);
+
+      if (!mounted) return;
+
+      setState(() {
+        _existingPhotoBytes = bytes;
+      });
+    } catch (error) {
+      debugPrint('Unable to load student photo: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingExistingPhoto = false);
+      }
+    }
+  }
+
+  Future<void> _uploadSelectedPhoto() async {
+    debugPrint('UPLOAD PHOTO BUTTON CLICKED');
+
+    if (_selectedPhoto == null || _isUploadingPhoto) {
+      debugPrint('Upload stopped: no photo selected or upload in progress.');
+      return;
+    }
+
+    debugPrint('Starting student photo upload API...');
+
+    setState(() => _isUploadingPhoto = true);
+
+    try {
+      final newPhotoPath = await _studentPhotoService.uploadStudentPhoto(
+        studentId: widget.student.studentUuid,
+        photo: _selectedPhoto!,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _existingPhotoBytes = _selectedPhotoBytes;
+        _selectedPhoto = null;
+        _selectedPhotoBytes = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Student profile photo updated successfully.'),
+        ),
+      );
+
+      debugPrint('New student photo path: $newPhotoPath');
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+      }
+    }
   }
 
   Future<void> _loadGrades({bool preserveSelection = false}) async {
@@ -431,6 +754,97 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
     );
   }
 
+  Future<void> _saveStudentChanges() async {
+    if (_isSaving || _isUploadingPhoto) return;
+
+    // Validate the form before saving.
+    if (!_validateStudentUpdate()) return;
+
+    setState(() => _isSaving = true);
+
+    try {
+      // Build the update request.
+      final studentData = _buildStudentUpdateData();
+
+      // Send the request to Student/Update API.
+      await _studentUpdateService.updateStudent(studentData: studentData);
+
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.check_circle_outline,
+                  color: Color(0xFF2EAD67),
+                  size: 55,
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Update Successful',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.authHeading,
+                  ),
+                ),
+              ],
+            ),
+            content: const Text(
+              'Student details have been updated successfully.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.authIcon),
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              SizedBox(
+                width: 120,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text('OK'),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted) return;
+
+      // Return to Student Details and refresh.
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -450,6 +864,10 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
           children: [
             _sectionTitle('Student Information'),
+
+            _buildProfilePhoto(),
+
+            const SizedBox(height: 16),
 
             RegistrationTextField(
               hint: 'Full name',
@@ -738,9 +1156,11 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
 
             PrimaryButton(
               text: 'Save Changes',
-              onPressed: () {
-                // Integrate Student/Update API.
-              },
+              icon: Icons.save_outlined,
+              isLoading: _isSaving,
+              onPressed: _isSaving || _isUploadingPhoto
+                  ? null
+                  : _saveStudentChanges,
             ),
           ],
         ),
