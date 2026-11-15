@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/student_model.dart';
+import '../common/profile_avatar.dart';
 
 class StudentListTile extends StatelessWidget {
   final StudentModel student;
@@ -43,17 +44,11 @@ class StudentListTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
-              CircleAvatar(
+              ProfileAvatar(
+                photoPath: student.photoUrl,
+                studentName: student.name,
                 radius: 19,
-                backgroundColor: AppColors.moduleIconBackground,
-                child: Text(
-                  initials,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.authHeading,
-                  ),
-                ),
+                showInitials: true,
               ),
               const SizedBox(width: 10),
               Expanded(

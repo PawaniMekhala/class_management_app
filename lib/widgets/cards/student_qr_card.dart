@@ -3,6 +3,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
+import '../common/profile_avatar.dart';
 
 class StudentQrCard extends StatelessWidget {
   final StudentDetailModel student;
@@ -38,14 +39,10 @@ class StudentQrCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const CircleAvatar(
+                    ProfileAvatar(
+                      photoPath: student.profileImagePath,
+                      studentName: student.name,
                       radius: 13,
-                      backgroundColor: AppColors.moduleIconBackground,
-                      child: Icon(
-                        Icons.person,
-                        color: AppColors.primary,
-                        size: 17,
-                      ),
                     ),
                     const SizedBox(width: 6),
                     Expanded(

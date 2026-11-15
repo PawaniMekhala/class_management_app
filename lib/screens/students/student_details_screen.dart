@@ -17,6 +17,7 @@ import '../../widgets/cards/student_qr_card.dart';
 import '../../providers/enrollment_provider.dart';
 import '../enrollment/enroll_student_screen.dart';
 import 'edit_student_profile_screen.dart';
+import '../../widgets/dialogs/manage_student_status_dialog.dart';
 
 class StudentDetailsScreen extends StatelessWidget {
   final StudentModel student;
@@ -61,6 +62,51 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
   final ScreenshotController _screenshotController = ScreenshotController();
 
   bool _isSharing = false;
+
+  Future<void> _openManageStatus(StudentDetailModel student) async {
+    if (!student.canEditProfile) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to manage this student.'),
+        ),
+      );
+      return;
+    }
+
+    final message = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ManageStudentStatusDialog(student: student),
+    );
+
+    if (!mounted || message == null) return;
+
+    await context.read<StudentDetailProvider>().loadStudent(
+      instituteId: student.instituteId,
+      localId: student.id,
+      studentId: student.studentUuid,
+    );
+
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Status Updated Successfully'),
+        content: Text(message),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _openEditStudent(StudentDetailModel student) async {
     if (!student.canEditProfile) {
@@ -613,7 +659,13 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
                 onSelected: (value) {
-                  // TO DO: Connect admin actions to backend.
+                  if (value == 'Manage status') {
+                    if (student != null) {
+                      _openManageStatus(student);
+                    }
+                    return;
+                  }
+
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('$value action will be added later.'),
