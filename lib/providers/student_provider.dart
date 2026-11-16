@@ -19,19 +19,6 @@ class StudentProvider extends ChangeNotifier {
 
   int? _currentInstituteId;
 
-  // List<StudentModel> get students {
-  //   final query = _searchQuery.trim().toLowerCase();
-
-  //   return _students.where((student) {
-  //     return student.name.toLowerCase().contains(query) ||
-  //         student.studentCode.toLowerCase().contains(query) ||
-  //         student.grade.toLowerCase().contains(query) ||
-  //         (student.mobile?.contains(query) ?? false) ||
-  //         (student.nic?.toLowerCase().contains(query) ?? false) ||
-  //         (student.qrCode?.toLowerCase().contains(query) ?? false);
-  //   }).toList();
-  // }
-
   List<StudentModel> get students => List.unmodifiable(_students);
 
   void searchStudents(String query) {

@@ -7,11 +7,11 @@ import 'package:http/http.dart' as http;
 
 import '../../models/student_model.dart';
 import 'token_storage_service.dart';
+import '../config/api_config.dart';
 
 class StudentService {
   final TokenStorageService _tokenStorage = TokenStorageService();
 
-  // Future<List<StudentModel>> getStudents(int instituteId) async {
   Future<List<StudentModel>> getStudents(
     int instituteId, {
     String? search,
@@ -26,11 +26,12 @@ class StudentService {
         );
       }
 
-      // final uri = Uri.parse('https://mcleapi.dtl.lk/api/IMS/Student/GetAll');
       final query = search?.trim() ?? '';
 
-      final uri = Uri.parse('https://mcleapi.dtl.lk/api/IMS/Student/GetAll')
-          .replace(queryParameters: query.isEmpty ? null : {'search': query});
+      final uri = Uri.parse(
+        ApiConfig.studentGetAll,
+        // 'https://mcleapi.dtl.lk/api/IMS/Student/GetAll'
+      ).replace(queryParameters: query.isEmpty ? null : {'search': query});
 
       final response = await http
           .get(

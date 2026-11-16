@@ -13,6 +13,8 @@ class TeacherDetailProvider extends ChangeNotifier {
 
   Future<void> loadTeacher({
     required int instituteId,
+    // required int localId,
+    // required String studentId,
     required TeacherModel selectedTeacher,
   }) async {
     isLoading = true;
@@ -21,10 +23,21 @@ class TeacherDetailProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      debugPrint('========== LOAD TEACHER DETAILS ==========');
+      debugPrint('Institute ID: $instituteId');
+      debugPrint('Teacher ID: ${selectedTeacher.id}');
+      debugPrint('Teacher Name: ${selectedTeacher.name}');
+
       teacher = await _service.getTeacherDetails(
         instituteId: instituteId,
+        // localId: localId,
         teacher: selectedTeacher,
       );
+
+      debugPrint('Teacher loaded successfully');
+      debugPrint('Name: ${teacher!.name}');
+      debugPrint('Email: ${teacher!.email}');
+      debugPrint('=========================================');
     } catch (_) {
       errorMessage = 'Unable to load teacher details.';
     } finally {

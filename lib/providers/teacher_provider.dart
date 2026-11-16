@@ -15,25 +15,17 @@ class TeacherProvider extends ChangeNotifier {
 
   List<TeacherModel> get allTeachers => List.unmodifiable(_teachers);
 
-  List<TeacherModel> get teachers {
-    final query = _searchQuery.trim().toLowerCase();
+  List<TeacherModel> get teachers => List.unmodifiable(_teachers);
 
-    if (query.isEmpty) return List.unmodifiable(_teachers);
-
-    return _teachers.where((teacher) {
-      return teacher.name.toLowerCase().contains(query) ||
-          teacher.teacherCode.toLowerCase().contains(query) ||
-          (teacher.nic?.toLowerCase().contains(query) ?? false) ||
-          (teacher.mobile?.contains(query) ?? false);
-    }).toList();
-  }
-
-  void searchTeachers(String query) {
+  Future<void> searchTeachers(String query) async {
     _searchQuery = query;
-    notifyListeners();
+
+    if (_currentInstituteId != null) {
+      await loadTeachers(_currentInstituteId!);
+    }
   }
 
-  Future<void> loadTeachers(int instituteId) async {
+  Future<void> loadTeachers(int instituteId, {String? search}) async {
     _currentInstituteId = instituteId;
     _teachers = [];
     _searchQuery = '';
@@ -42,7 +34,11 @@ class TeacherProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _service.getTeachers(instituteId);
+      final result = await _service.getTeachers(
+        instituteId,
+        // search: search
+        search: _searchQuery.isEmpty ? null : _searchQuery,
+      );
 
       // Ignore old responses if the admin switched institutes.
       if (_currentInstituteId != instituteId) return;

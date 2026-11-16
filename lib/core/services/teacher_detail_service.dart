@@ -1,45 +1,79 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import 'token_storage_service.dart';
+
 import '../../models/teacher_detail_model.dart';
 import '../../models/teacher_model.dart';
 
 class TeacherDetailService {
+  final TokenStorageService _tokenStorage = TokenStorageService();
+
   Future<TeacherDetailModel> getTeacherDetails({
     required int instituteId,
     required TeacherModel teacher,
   }) async {
-    // TO DO: BACKEND INTEGRATION
-    //
-    // GET /api/institutes/{instituteId}/teachers/{teacher.id}
-    //
-    // Replace demo data with:
-    // TeacherDetailModel.fromJson(response.data)
-    //
-    // The backend must return institute-specific teacher code,
-    // subjects and institute count, along with global profile details.
+    try {
+      final token = await _tokenStorage.getAccessToken();
 
-    await Future.delayed(const Duration(milliseconds: 350));
+      if (token == null || token.isEmpty) {
+        throw Exception('Institute session missing.');
+      }
 
-    // Temporary details matching the supplied screenshot.
-    // Other teachers use their list information with demo defaults.
-    final isPrasad = teacher.name == 'Prasad Wejesinghe';
+      final uri = Uri.parse(ApiConfig.teacherGetById)
+          .replace(queryParameters: {'teacherId': teacher.teacherId});
+      debugPrint('teacher.id = ${teacher.id}');
+      debugPrint('teacher.teacherId = ${teacher.teacherId}');
 
-    return TeacherDetailModel(
-      id: teacher.id,
-      instituteId: instituteId,
-      name: teacher.name,
-      teacherId: isPrasad ? 'TC26000001' : 'TC2600000${teacher.id}',
-      teacherCode: teacher.teacherCode,
-      nic: isPrasad ? '197501230011' : teacher.nic,
-      mobile: isPrasad ? '0712000001' : teacher.mobile,
-      publishMobile: false,
-      email: isPrasad ? 'prasad.w@teacher.demo.ims.lk' : null,
-      qualifications: isPrasad ? 'BSc (Physical Science), Colombo' : null,
-      about: isPrasad
-          ? '15 years teaching A/L Combined Maths and Physics.'
-          : null,
-      address: isPrasad ? 'Gampaha, Sri Lanka' : null,
-      photoUrl: teacher.photoUrl,
-      instituteCount: teacher.instituteCount,
-      subjects: teacher.subjects,
-    );
+      final response = await http
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 30));
+
+      debugPrint('========== GET TEACHER DETAILS API ==========');
+      debugPrint('URL: $uri');
+      debugPrint('Status Code: ${response.statusCode}');
+      debugPrint('Response: ${response.body}');
+
+      final decoded = jsonDecode(response.body);
+
+      // if (decoded['isSuccess'] != true) {
+      //   throw Exception(decoded['message']);
+      // }
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          decoded['isSuccess'] != true) {
+        throw Exception(
+          decoded['message']?.toString() ?? 'Unable to load teacher details.',
+        );
+      }
+
+      final json = Map<String, dynamic>.from(decoded['data']['data']);
+      debugPrint('Teacher JSON:');
+      debugPrint(jsonEncode(json));
+
+      return TeacherDetailModel.fromApiJson(
+        json,
+        localId: teacher.id,
+        localInstituteId: instituteId,
+      );
+    } on SocketException {
+      throw Exception('Unable to connect to server.');
+    } on TimeoutException {
+      throw Exception('Request timeout.');
+    } on FormatException {
+      throw Exception('Invalid server response.');
+    }
   }
 }

@@ -20,17 +20,25 @@ class TeacherDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) =>
-          TeacherDetailProvider()
-            ..loadTeacher(instituteId: instituteId, selectedTeacher: teacher),
+      create: (_) => TeacherDetailProvider()
+        ..loadTeacher(
+          instituteId: instituteId,
+          // localId: teacher.id,
+          selectedTeacher: teacher,
+        ),
       child: const _TeacherDetailsView(),
     );
   }
 }
 
-class _TeacherDetailsView extends StatelessWidget {
+class _TeacherDetailsView extends StatefulWidget {
   const _TeacherDetailsView();
 
+  @override
+  State<_TeacherDetailsView> createState() => _TeacherDetailsViewState();
+}
+
+class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
   Widget _buildProfilePhoto(TeacherDetailModel teacher) {
     return Column(
       children: [
@@ -227,6 +235,39 @@ class _TeacherDetailsView extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Publish address',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.authHeading,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      "Show address on teacher profile",
+                      style: TextStyle(fontSize: 10, color: AppColors.authIcon),
+                    ),
+                  ],
+                ),
+              ),
+
+              IgnorePointer(
+                child: Switch(
+                  value: teacher.publishAddress,
+                  onChanged: (_) {},
+                  activeThumbColor: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
 
           const SizedBox(height: 8),
 
@@ -240,11 +281,11 @@ class _TeacherDetailsView extends StatelessWidget {
             label: 'Qualifications',
             value: teacher.qualifications,
             icon: Icons.workspace_premium_outlined,
-            maxLines: 2,
+            maxLines: 1,
           ),
 
           ReadOnlyProfileField(
-            label: 'About (optional)',
+            label: 'Bio (optional)',
             value: teacher.about,
             icon: Icons.info_outline,
             maxLines: 3,
@@ -254,7 +295,37 @@ class _TeacherDetailsView extends StatelessWidget {
             label: 'Address',
             value: teacher.address,
             icon: Icons.home_work_outlined,
-            maxLines: 2,
+            maxLines: 1,
+          ),
+
+          ReadOnlyProfileField(
+            label: 'Postal Code',
+            value: teacher.postalCode,
+            icon: Icons.markunread_mailbox_outlined,
+          ),
+
+          ReadOnlyProfileField(
+            label: 'District',
+            value: teacher.districtName,
+            icon: Icons.location_city_outlined,
+          ),
+
+          ReadOnlyProfileField(
+            label: 'City',
+            value: teacher.cityName,
+            icon: Icons.location_on_outlined,
+          ),
+
+          ReadOnlyProfileField(
+            label: 'Status',
+            value: teacher.status,
+            icon: Icons.verified_outlined,
+          ),
+
+          ReadOnlyProfileField(
+            label: 'Joined Date',
+            value: teacher.joinedDate,
+            icon: Icons.calendar_today_outlined,
           ),
 
           _buildSubjects(teacher),

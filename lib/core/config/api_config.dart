@@ -32,4 +32,12 @@ class ApiConfig {
   static const String studentGetById = '${baseUrl}Student/GetById';
 
   static const String studentUpdate = '${baseUrl}Student/Update';
+
+  static const String studentGetAll = '${baseUrl}Student/GetAll';
+
+  static const String teacherGetAll = '${baseUrl}Teacher/GetAll';
+
+  static const String teacherGetById = '${baseUrl}Teacher/GetById';
+
+  static const String teacherSearch = '${baseUrl}Teacher/Search';
 }

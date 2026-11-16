@@ -30,6 +30,12 @@ class _TeachersScreenState extends State<TeachersScreen>
   void initState() {
     super.initState();
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<TeacherProvider>().loadTeachers(
+        context.read<SelectedInstituteProvider>().selectedInstitute.id,
+      );
+    });
+
     _tabController = TabController(length: 2, vsync: this);
 
     _tabController.addListener(() {
@@ -99,7 +105,10 @@ class _TeachersScreenState extends State<TeachersScreen>
             builder: (context, provider, child) {
               return TextField(
                 controller: _searchController,
-                onChanged: provider.searchTeachers,
+                // onChanged: provider.searchTeachers,
+                onChanged: (value) {
+                  provider.searchTeachers(value);
+                },
                 textInputAction: TextInputAction.search,
                 style: const TextStyle(
                   fontSize: 12,
@@ -191,6 +200,13 @@ class _TeachersScreenState extends State<TeachersScreen>
                         final instituteId = context
                             .read<SelectedInstituteProvider>()
                             .selectedInstituteId;
+
+                        debugPrint('========== TEACHER SELECTED ==========');
+                        debugPrint('ID: ${teacher.id}');
+                        debugPrint('Teacher ID: ${teacher.teacherId}');
+                        debugPrint('Name: ${teacher.name}');
+                        debugPrint('Code: ${teacher.teacherCode}');
+                        debugPrint('=====================================');
 
                         Navigator.push(
                           context,
