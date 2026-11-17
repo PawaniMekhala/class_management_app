@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/services/teacher_registration_service.dart';
 import '../common/find_existing_person_screen.dart';
 import 'register_teacher_form_screen.dart';
+// import '../../models/master_subject_model.dart';
+import '../../providers/master_subject_provider.dart';
 
 class FindTeacherScreen extends StatelessWidget {
   final int instituteId;
@@ -26,7 +29,10 @@ class FindTeacherScreen extends StatelessWidget {
         final registered = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
-            builder: (_) => RegisterTeacherFormScreen(instituteId: instituteId),
+            builder: (_) => ChangeNotifierProvider(
+              create: (_) => MasterSubjectProvider(),
+              child: RegisterTeacherFormScreen(instituteId: instituteId),
+            ),
           ),
         );
 

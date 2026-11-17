@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/teacher_registration_service.dart';
 import '../../models/teacher_registration_model.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/common/privacy_setting_tile.dart';
+import '../../core/services/location_service.dart';
+import '../../models/district_model.dart';
+import '../../models/city_model.dart';
+import '../../models/master_subject_model.dart';
+import '../../providers/master_subject_provider.dart';
 
 class RegisterTeacherFormScreen extends StatefulWidget {
   final int instituteId;
@@ -30,47 +36,36 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   final _qualificationsController = TextEditingController();
   final _aboutController = TextEditingController();
   final _addressController = TextEditingController();
-  final _cityController = TextEditingController();
   final _postalCodeController = TextEditingController();
+  final _locationService = LocationService();
 
-  // Demo options. Later load these from the backend.
-  final List<String> _districts = [
-    'Colombo',
-    'Gampaha',
-    'Kalutara',
-    'Kandy',
-    'Galle',
-    'Matara',
-    'Kurunegala',
-    'Ratnapura',
-    'Kegalle',
-    'Anuradhapura',
-  ];
+  List<DistrictModel> _apiDistricts = [];
+  List<CityModel> _apiCities = [];
 
-  final List<String> _availableSubjects = [
-    'Accounting',
-    'Biology',
-    'Business Studies',
-    'Chemistry',
-    'Combined Mathematics',
-    'Economics',
-    'English Language',
-    'General English',
-    'ICT',
-    'Mathematics',
-    'Physics',
-    'Science',
-  ];
+  String? _districtId;
+  String? _cityId;
 
-  final List<String> _selectedSubjects = [];
-
-  String? _district;
+  final List<MasterSubjectModel> _selectedSubjects = [];
   XFile? _photo;
 
   bool _publishMobile = false;
   bool _publishAddress = false;
   bool _sendLoginSms = true;
   bool _isSubmitting = false;
+  bool _isLoadingDistricts = false;
+  bool _isLoadingCities = false;
+  int _cityRequestVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _loadDistricts();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<MasterSubjectProvider>().loadSubjects();
+    });
+  }
 
   @override
   void dispose() {
@@ -81,9 +76,56 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     _qualificationsController.dispose();
     _aboutController.dispose();
     _addressController.dispose();
-    _cityController.dispose();
     _postalCodeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _showSuccessDialog() async {
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          icon: const Icon(Icons.check_circle, color: Colors.green, size: 60),
+          title: const Text('Teacher Registered'),
+          content: const Text('The teacher has been registered successfully.'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context); // close dialog
+                Navigator.pop(context, true); // go back to teacher list
+              },
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showErrorDialog(String message) async {
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          icon: const Icon(Icons.error_outline, color: Colors.red, size: 60),
+          title: const Text('Registration Failed'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _pickPhoto() async {
@@ -106,11 +148,13 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   }
 
   Future<void> _addSubject() async {
-    final remaining = _availableSubjects
-        .where((s) => !_selectedSubjects.contains(s))
-        .toList();
+    final provider = context.read<MasterSubjectProvider>();
 
-    final selected = await showModalBottomSheet<String>(
+    final remaining = provider.subjects.where((subject) {
+      return !_selectedSubjects.any((e) => e.id == subject.id);
+    }).toList();
+
+    final selected = await showModalBottomSheet<MasterSubjectModel>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
@@ -121,7 +165,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
             final filtered = remaining
                 .where(
                   (subject) =>
-                      subject.toLowerCase().contains(query.toLowerCase()),
+                      subject.name.toLowerCase().contains(query.toLowerCase()),
                 )
                 .toList();
 
@@ -167,7 +211,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                                   final subject = filtered[index];
 
                                   return ListTile(
-                                    title: Text(subject),
+                                    title: Text(subject.name),
                                     onTap: () {
                                       Navigator.pop(sheetContext, subject);
                                     },
@@ -188,10 +232,84 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     if (!mounted || selected == null) return;
 
     setState(() {
-      if (!_selectedSubjects.contains(selected)) {
+      if (!_selectedSubjects.any((e) => e.id == selected.id)) {
         _selectedSubjects.add(selected);
       }
     });
+  }
+
+  Future<void> _loadDistricts() async {
+    setState(() => _isLoadingDistricts = true);
+
+    try {
+      final districts = await _locationService.getDistricts();
+
+      if (!mounted) return;
+
+      setState(() {
+        _apiDistricts = districts;
+
+        final selected = districts.where(
+          (district) => district.id == _districtId,
+        );
+
+        // if (selected.isNotEmpty) {
+        //   _district = selected.first.name;
+        // } else {
+        //   _district = null;
+        // }
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      debugPrint('Unable to load districts: $error');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to load districts.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingDistricts = false);
+      }
+    }
+  }
+
+  Future<void> _loadCities(
+    String districtId, {
+    bool preserveSelection = false,
+  }) async {
+    final requestVersion = ++_cityRequestVersion;
+
+    if (!preserveSelection) {
+      _cityId = null;
+    }
+
+    setState(() {
+      _apiCities = [];
+      _isLoadingCities = true;
+    });
+
+    try {
+      final cities = await _locationService.getCities(districtId);
+
+      if (!mounted || requestVersion != _cityRequestVersion) return;
+
+      setState(() {
+        _apiCities = cities;
+      });
+    } catch (error) {
+      debugPrint('Unable to load cities: $error');
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to load cities.')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingCities = false;
+        });
+      }
+    }
   }
 
   Future<void> _registerTeacher() async {
@@ -208,20 +326,35 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
 
     final input = TeacherRegistrationModel(
       instituteId: widget.instituteId,
+
       fullName: _nameController.text.trim(),
+
       nic: _nicController.text.trim(),
+
       mobile: _mobileController.text.trim(),
-      publishMobile: _publishMobile,
+
       email: _emailController.text.trim(),
+
       qualifications: _qualificationsController.text.trim(),
-      about: _aboutController.text.trim(),
+
+      bio: _aboutController.text.trim(),
+
       address: _addressController.text.trim(),
-      district: _district!,
-      city: _cityController.text.trim(),
+
       postalCode: _postalCodeController.text.trim(),
+
+      districtId: _districtId!,
+
+      cityId: _cityId!,
+
+      publishMobile: _publishMobile,
+
       publishAddress: _publishAddress,
-      subjects: List.of(_selectedSubjects),
-      sendLoginSms: _sendLoginSms,
+
+      masterSubjectIds: _selectedSubjects.map((e) => e.id).toList(),
+
+      sendCredentialsBySms: _sendLoginSms,
+
       photoPath: _photo?.path,
     );
 
@@ -232,19 +365,11 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Demo registration completed. No data saved yet.'),
-        ),
-      );
-
-      Navigator.pop(context, true);
+      await _showSuccessDialog();
     } catch (_) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to register teacher.')),
-      );
+      await _showErrorDialog('Unable to register teacher. Please try again.');
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -467,7 +592,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 13),
                 child: DropdownButtonFormField<String>(
-                  initialValue: _district,
+                  initialValue: _districtId,
                   decoration: InputDecoration(
                     labelText: 'District',
                     prefixIcon: const Icon(
@@ -480,27 +605,63 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  items: _districts
-                      .map(
-                        (district) => DropdownMenuItem(
-                          value: district,
-                          child: Text(district),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _district = value);
+                  //  value: _districtId,
+
+                  items: _apiDistricts.map((district) {
+                    return DropdownMenuItem<String>(
+                      value: district.id,
+                      child: Text(district.name),
+                    );
+                  }).toList(),
+
+                  onChanged: (value) async {
+                    if (value == null) return;
+
+                    setState(() {
+                      _districtId = value;
+                      _cityId = null;
+                    });
+
+                    await _loadCities(value);
                   },
-                  validator: (value) =>
-                      value == null ? 'Select a district' : null,
+                  validator: (value) {
+                    if (value == null) {
+                      return 'Select a district';
+                    }
+                    return null;
+                  },
                 ),
               ),
 
-              _field(
-                controller: _cityController,
-                label: 'City / town',
-                icon: Icons.location_city_outlined,
-                requiredField: true,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 13),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _cityId,
+                  decoration: InputDecoration(
+                    labelText: 'City / Town',
+                    prefixIcon: const Icon(Icons.location_city_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  items: _apiCities.map((city) {
+                    return DropdownMenuItem<String>(
+                      value: city.id,
+                      child: Text(city.name),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      _cityId = value;
+                    });
+                  },
+                  validator: (value) {
+                    if (value == null) {
+                      return 'Select a city';
+                    }
+                    return null;
+                  },
+                ),
               ),
               _field(
                 controller: _postalCodeController,
@@ -557,7 +718,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                   children: _selectedSubjects.map((subject) {
                     return InputChip(
                       label: Text(
-                        subject,
+                        subject.name,
                         style: const TextStyle(fontSize: 11),
                       ),
                       onDeleted: () {

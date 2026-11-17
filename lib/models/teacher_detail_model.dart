@@ -1,3 +1,5 @@
+import 'master_subject_model.dart';
+
 class TeacherDetailModel {
   final int id;
   final int instituteId;
@@ -13,7 +15,7 @@ class TeacherDetailModel {
   final String? address;
   final String? photoUrl;
   final int instituteCount;
-  final List<String> subjects;
+  final List<MasterSubjectModel> subjects;
 
   bool publishAddress;
 
@@ -106,7 +108,13 @@ class TeacherDetailModel {
       photoUrl: null,
       instituteCount: json['instituteCount'] ?? 1,
       subjects: (json['subjects'] as List? ?? [])
-          .map((e) => e['name'].toString())
+          .map(
+            (e) => MasterSubjectModel(
+              id: e['id']?.toString() ?? '',
+              name: e['name']?.toString() ?? '',
+              educationCategory: e['educationCategory']?.toString() ?? '',
+            ),
+          )
           .toList(),
     );
   }

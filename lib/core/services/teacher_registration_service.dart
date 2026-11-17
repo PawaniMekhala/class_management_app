@@ -1,6 +1,14 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
 import '../../models/teacher_registration_model.dart';
+import 'token_storage_service.dart';
 
 class TeacherRegistrationService {
+  final TokenStorageService _tokenStorage = TokenStorageService();
+
   Future<List<Map<String, dynamic>>> searchExistingTeachers(
     String query,
   ) async {
@@ -20,24 +28,23 @@ class TeacherRegistrationService {
     return [];
   }
 
-  Future<void> registerTeacher(TeacherRegistrationModel teacher) async {
-    // TO DO: BACKEND INTEGRATION
-    //
-    // POST /api/institutes/{instituteId}/teachers
-    //
-    // Send teacher.toJson() with authenticated API request.
-    // Upload the profile photo if teacher.photoPath != null.
-    //
-    // The backend must:
-    // 1. Validate the teacher's details.
-    // 2. Check for an existing IMS teacher.
-    // 3. Create the teacher and institute registration.
-    // 4. Assign selected subjects.
-    // 5. Save privacy preferences.
-    // 6. Queue login SMS if requested.
+  Future<void> registerTeacher(TeacherRegistrationModel model) async {
+    final token = await _tokenStorage.getAccessToken();
 
-    await Future.delayed(const Duration(milliseconds: 700));
+    final response = await http.post(
+      Uri.parse((ApiConfig.createTeacher)),
 
-    // Demo only: no data is saved.
+      headers: {
+        'Accept': 'application/json',
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+
+      body: jsonEncode(model.toJson()),
+    );
+
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception("Teacher registration failed");
+    }
   }
 }

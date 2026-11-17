@@ -40,4 +40,10 @@ class ApiConfig {
   static const String teacherGetById = '${baseUrl}Teacher/GetById';
 
   static const String teacherSearch = '${baseUrl}Teacher/Search';
+
+  static const String teacherUpdate = '${baseUrl}Teacher/Update';
+
+  static const String masterSubjects = '${baseUrl}ReferenceData/MasterSubjects';
+
+  static const String createTeacher = '${baseUrl}Teacher/Create';
 }

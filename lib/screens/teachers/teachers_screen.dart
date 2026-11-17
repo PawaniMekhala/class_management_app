@@ -11,6 +11,9 @@ import 'find_teacher_screen.dart';
 import '../../providers/teacher_leave_provider.dart';
 import 'teacher_leave_tab.dart';
 import '../../providers/hall_provider.dart';
+// import '../../screens/teachers/edit_teacher_screen.dart';
+import '../../models/teacher_model.dart';
+import '../../providers/teacher_update_provider.dart';
 
 class TeachersScreen extends StatefulWidget {
   const TeachersScreen({super.key});
@@ -75,14 +78,34 @@ class _TeachersScreenState extends State<TeachersScreen>
     super.dispose();
   }
 
-  void _handleTeacherMenu(String action, int teacherId) {
+  // void _handleTeacherMenu(String action, int teacherId)
+  void _handleTeacherMenu(String action, TeacherModel teacher) {
     switch (action) {
       case 'view':
         // TO DO: Navigate to Teacher Details screen.
         break;
 
       case 'edit':
-        // TO DO: Navigate to Edit Teacher screen.
+        // Navigate to Edit Teacher screen.
+        Navigator.push(
+          context,
+          // MaterialPageRoute(
+          //   builder: (_) => EditTeacherScreen(
+          //     teacher: teacher,
+          //     instituteId: context
+          //         .read<SelectedInstituteProvider>()
+          //         .selectedInstituteId,
+          //   ),
+          // ),
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider(
+              create: (_) => TeacherUpdateProvider(),
+              // child: EditTeacherScreen(
+              //   teacher: teacher!,
+              // ),
+            ),
+          ),
+        );
         break;
 
       case 'classes':
@@ -219,7 +242,7 @@ class _TeachersScreenState extends State<TeachersScreen>
                         );
                       },
                       onMenuSelected: (action) {
-                        _handleTeacherMenu(action, teacher.id);
+                        _handleTeacherMenu(action, teacher);
                       },
                     );
                   },
@@ -280,12 +303,23 @@ class _TeachersScreenState extends State<TeachersScreen>
                     .read<SelectedInstituteProvider>()
                     .selectedInstituteId;
 
-                Navigator.push(
+                // Navigator.push(
+                //   context,
+                //   MaterialPageRoute(
+                //     builder: (_) => FindTeacherScreen(instituteId: instituteId),
+                //   ),
+                // );
+                Navigator.push<bool>(
                   context,
                   MaterialPageRoute(
                     builder: (_) => FindTeacherScreen(instituteId: instituteId),
                   ),
-                );
+                ).then((registered) {
+                  if (registered == true && mounted) {
+                    context.read<TeacherProvider>().loadTeachers(instituteId);
+                    // await context.read<TeacherProvider>().loadTeachers(instituteId);
+                  }
+                });
               },
             )
           : null,

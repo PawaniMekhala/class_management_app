@@ -139,7 +139,7 @@ class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
-                  subject,
+                  subject.name,
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.primary,
