@@ -9,6 +9,7 @@ class TeacherModel {
   final List<String> subjects;
   final int instituteCount;
   final String teacherId;
+  final String? profileImagePath;
 
   const TeacherModel({
     required this.teacherId,
@@ -20,6 +21,7 @@ class TeacherModel {
     this.nic,
     this.mobile,
     this.photoUrl,
+    this.profileImagePath,
     this.instituteCount = 1,
   });
 
@@ -53,6 +55,8 @@ class TeacherModel {
       nic: json['nic'],
       mobile: json['mobile'],
       photoUrl: null,
+      // profileImagePath: json['profileImagePath'] as String?,
+      profileImagePath: json['profileImagePath'],
       instituteCount: json['instituteCount'] ?? 1,
       subjects: (json['subjects'] as List? ?? [])
           .map((e) => e['name'].toString())

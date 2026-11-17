@@ -6,6 +6,7 @@ import '../../models/teacher_model.dart';
 import '../../models/teacher_detail_model.dart';
 import '../../providers/teacher_detail_provider.dart';
 import '../../widgets/common/read_only_profile_field.dart';
+import '../../widgets/common/authenticated_photo.dart';
 
 class TeacherDetailsScreen extends StatelessWidget {
   final TeacherModel teacher;
@@ -42,16 +43,25 @@ class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
   Widget _buildProfilePhoto(TeacherDetailModel teacher) {
     return Column(
       children: [
-        CircleAvatar(
+        // CircleAvatar(
+        //   radius: 39,
+        //   backgroundColor: AppColors.moduleIconBackground,
+        //   backgroundImage:
+        //       teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
+        //       ? NetworkImage(teacher.photoUrl!)
+        //       : null,
+        //   child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
+        //       ? const Icon(Icons.person, size: 45, color: AppColors.primary)
+        //       : null,
+        // ),
+        AuthenticatedPhoto(
           radius: 39,
-          backgroundColor: AppColors.moduleIconBackground,
-          backgroundImage:
-              teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
-              ? NetworkImage(teacher.photoUrl!)
-              : null,
-          child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
-              ? const Icon(Icons.person, size: 45, color: AppColors.primary)
-              : null,
+          imagePath: teacher.profileImagePath,
+          placeholder: const Icon(
+            Icons.person,
+            size: 45,
+            color: AppColors.primary,
+          ),
         ),
         const SizedBox(height: 8),
         const Text(

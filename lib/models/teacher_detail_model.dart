@@ -14,6 +14,7 @@ class TeacherDetailModel {
   final String? about;
   final String? address;
   final String? photoUrl;
+  final String? profileImagePath;
   final int instituteCount;
   final List<MasterSubjectModel> subjects;
 
@@ -47,6 +48,7 @@ class TeacherDetailModel {
     this.about,
     this.address,
     this.photoUrl,
+    this.profileImagePath,
 
     this.postalCode = '',
     this.districtId = '',
@@ -106,6 +108,8 @@ class TeacherDetailModel {
       status: json['status'] ?? '',
       joinedDate: json['joinedDate'] ?? '',
       photoUrl: null,
+      // profileImagePath: json['profileImagePath'] as String?,
+      profileImagePath: json['profileImagePath'],
       instituteCount: json['instituteCount'] ?? 1,
       subjects: (json['subjects'] as List? ?? [])
           .map(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/teacher_model.dart';
+import '../common/authenticated_photo.dart';
 
 class TeacherListTile extends StatelessWidget {
   final TeacherModel teacher;
@@ -43,23 +44,35 @@ class TeacherListTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            CircleAvatar(
+            // CircleAvatar(
+            //   radius: 19,
+            //   backgroundColor: AppColors.moduleIconBackground,
+            //   backgroundImage:
+            //       teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
+            //       ? NetworkImage(teacher.photoUrl!)
+            //       : null,
+            //   child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
+            //       ? Text(
+            //           _initials,
+            //           style: const TextStyle(
+            //             fontSize: 11,
+            //             fontWeight: FontWeight.w600,
+            //             color: AppColors.authHeading,
+            //           ),
+            //         )
+            //       : null,
+            // ),
+            AuthenticatedPhoto(
               radius: 19,
-              backgroundColor: AppColors.moduleIconBackground,
-              backgroundImage:
-                  teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
-                  ? NetworkImage(teacher.photoUrl!)
-                  : null,
-              child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
-                  ? Text(
-                      _initials,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.authHeading,
-                      ),
-                    )
-                  : null,
+              imagePath: teacher.profileImagePath,
+              placeholder: Text(
+                _initials,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.authHeading,
+                ),
+              ),
             ),
 
             const SizedBox(width: 10),
