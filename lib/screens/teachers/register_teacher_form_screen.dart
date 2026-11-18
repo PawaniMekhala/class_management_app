@@ -28,7 +28,6 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _service = TeacherRegistrationService();
   final _imagePicker = ImagePicker();
-
   final _nameController = TextEditingController();
   final _nicController = TextEditingController();
   final _mobileController = TextEditingController();
@@ -38,16 +37,13 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   final _addressController = TextEditingController();
   final _postalCodeController = TextEditingController();
   final _locationService = LocationService();
+  final List<MasterSubjectModel> _selectedSubjects = [];
 
   List<DistrictModel> _apiDistricts = [];
   List<CityModel> _apiCities = [];
-
   String? _districtId;
   String? _cityId;
-
-  final List<MasterSubjectModel> _selectedSubjects = [];
   XFile? _photo;
-
   bool _publishMobile = false;
   bool _publishAddress = false;
   bool _sendLoginSms = true;
@@ -248,16 +244,6 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
 
       setState(() {
         _apiDistricts = districts;
-
-        final selected = districts.where(
-          (district) => district.id == _districtId,
-        );
-
-        // if (selected.isNotEmpty) {
-        //   _district = selected.first.name;
-        // } else {
-        //   _district = null;
-        // }
       });
     } catch (error) {
       if (!mounted) return;
@@ -298,6 +284,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
         _apiCities = cities;
       });
     } catch (error) {
+      if (!mounted || requestVersion != _cityRequestVersion) return;
       debugPrint('Unable to load cities: $error');
 
       ScaffoldMessenger.of(
@@ -614,6 +601,12 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                     );
                   }).toList(),
 
+                  hint: Text(
+                    _isLoadingDistricts
+                        ? 'Loading districts...'
+                        : 'Select district',
+                  ),
+
                   onChanged: (value) async {
                     if (value == null) return;
 
@@ -650,6 +643,13 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                       child: Text(city.name),
                     );
                   }).toList(),
+
+                  hint: Text(
+                    _isLoadingCities
+                        ? 'Loading cities...'
+                        : 'Select city / town',
+                  ),
+
                   onChanged: (value) {
                     setState(() {
                       _cityId = value;

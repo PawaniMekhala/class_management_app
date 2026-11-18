@@ -28,6 +28,7 @@ class TeacherDetailModel {
   final String cityId;
   final String districtName;
   final String cityName;
+  final String teacherNo;
 
   TeacherDetailModel({
     required this.id,
@@ -55,31 +56,10 @@ class TeacherDetailModel {
     this.cityId = '',
     this.districtName = '',
     this.cityName = '',
+    required this.teacherNo,
   });
 
   bool get isSharedProfile => instituteCount > 1;
-
-  // factory TeacherDetailModel.fromJson(Map<String, dynamic> json) {
-  //   return TeacherDetailModel(
-  //     id: (json['id'] as num).toInt(),
-  //     instituteId: (json['institute_id'] as num).toInt(),
-  //     name: json['name'] as String,
-  //     teacherId: json['teacher_id'] as String,
-  //     teacherCode: json['teacher_code'] as String,
-  //     nic: json['nic'] as String?,
-  //     mobile: json['mobile'] as String?,
-  //     publishMobile: json['publish_mobile'] as bool? ?? false,
-  //     email: json['email'] as String?,
-  //     qualifications: json['qualifications'] as String?,
-  //     about: json['about'] as String?,
-  //     address: json['address'] as String?,
-  //     photoUrl: json['photo_url'] as String?,
-  //     instituteCount: (json['institute_count'] as num?)?.toInt() ?? 1,
-  //     subjects: (json['subjects'] as List<dynamic>? ?? [])
-  //         .map((item) => item.toString())
-  //         .toList(),
-  //   );
-  // }
 
   factory TeacherDetailModel.fromApiJson(
     Map<String, dynamic> json, {
@@ -90,7 +70,8 @@ class TeacherDetailModel {
       id: localId,
       instituteId: localInstituteId,
       name: json['fullName'] ?? '',
-      teacherId: json['teacherNo'] ?? '',
+      teacherId: json['teacherId'] ?? '',
+      teacherNo: json['teacherNo'] ?? '',
       teacherCode: json['teacherCode'] ?? '',
       nic: json['nic'],
       mobile: json['mobile'],
@@ -108,7 +89,6 @@ class TeacherDetailModel {
       status: json['status'] ?? '',
       joinedDate: json['joinedDate'] ?? '',
       photoUrl: null,
-      // profileImagePath: json['profileImagePath'] as String?,
       profileImagePath: json['profileImagePath'],
       instituteCount: json['instituteCount'] ?? 1,
       subjects: (json['subjects'] as List? ?? [])

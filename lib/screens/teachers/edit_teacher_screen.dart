@@ -4,9 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-
-import '../../models/teacher_detail_model.dart';
-import '../../providers/teacher_update_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/common/privacy_setting_tile.dart';
 import '../../core/services/location_service.dart';
@@ -14,6 +11,9 @@ import '../../models/district_model.dart';
 import '../../models/city_model.dart';
 import '../../models/master_subject_model.dart';
 import '../../providers/master_subject_provider.dart';
+import '../../providers/teacher_update_provider.dart';
+import '../../core/services/profile_service.dart';
+import '../../models/teacher_detail_model.dart';
 
 class EditTeacherScreen extends StatefulWidget {
   final TeacherDetailModel teacher;
@@ -26,9 +26,8 @@ class EditTeacherScreen extends StatefulWidget {
 
 class _EditTeacherScreenState extends State<EditTeacherScreen> {
   final _formKey = GlobalKey<FormState>();
-  // final _service = TeacherRegistrationService();
   final _imagePicker = ImagePicker();
-
+  final _profileService = ProfileService();
   final _nameController = TextEditingController();
   final _nicController = TextEditingController();
   final _mobileController = TextEditingController();
@@ -36,158 +35,62 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
   final _qualificationsController = TextEditingController();
   final _aboutController = TextEditingController();
   final _addressController = TextEditingController();
-  // final _cityController = TextEditingController();
   final _postalCodeController = TextEditingController();
-
   final _locationService = LocationService();
+  final List<MasterSubjectModel> _selectedSubjects = [];
 
   List<DistrictModel> _apiDistricts = [];
   List<CityModel> _apiCities = [];
+  Uint8List? _profileImageBytes;
+  Uint8List? _selectedImageBytes;
 
   String? _districtId;
-  String? _district;
   String? _cityId;
-  String? _city;
 
   bool _isLoadingDistricts = false;
   bool _isLoadingCities = false;
-
-  int _cityRequestVersion = 0;
-  final List<MasterSubjectModel> _selectedSubjects = [];
-
-  XFile? _photo;
-
+  bool _isLoadingPhoto = false;
   bool _publishMobile = false;
   bool _publishAddress = false;
   bool _isSubmitting = false;
-
-  Future<void> _loadDistricts() async {
-    setState(() => _isLoadingDistricts = true);
-
-    try {
-      final districts = await _locationService.getDistricts();
-
-      if (!mounted) return;
-
-      setState(() {
-        _apiDistricts = districts;
-
-        final selected = districts.where(
-          (district) => district.id == _districtId,
-        );
-
-        if (selected.isNotEmpty) {
-          _district = selected.first.name;
-        } else {
-          _district = null;
-        }
-      });
-    } catch (error) {
-      if (!mounted) return;
-
-      debugPrint('Unable to load districts: $error');
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to load districts.')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingDistricts = false);
-      }
-    }
-  }
-
-  Future<void> _loadCities(
-    String districtId, {
-    bool preserveSelection = false,
-  }) async {
-    final requestVersion = ++_cityRequestVersion;
-
-    if (!preserveSelection) {
-      _cityId = null;
-      _city = null;
-    }
-
-    setState(() {
-      _apiCities = [];
-      _isLoadingCities = true;
-    });
-
-    try {
-      final cities = await _locationService.getCities(districtId);
-
-      if (!mounted || requestVersion != _cityRequestVersion) return;
-
-      setState(() {
-        _apiCities = cities;
-
-        final selected = cities.where((city) => city.id == _cityId);
-
-        if (selected.isNotEmpty) {
-          _city = selected.first.name;
-        } else {
-          _city = null;
-          _cityId = null;
-        }
-      });
-    } catch (error) {
-      if (!mounted || requestVersion != _cityRequestVersion) return;
-
-      debugPrint('Unable to load cities: $error');
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to load cities.')));
-    } finally {
-      if (mounted && requestVersion == _cityRequestVersion) {
-        setState(() => _isLoadingCities = false);
-      }
-    }
-  }
+  int _cityRequestVersion = 0;
+  XFile? _photo;
 
   @override
   void initState() {
     super.initState();
 
-    _districtId = widget.teacher.districtId;
-    _cityId = widget.teacher.cityId;
-
-    _loadDistricts();
-
-    // if (_districtId != null && _districtId!.isNotEmpty) {
-    if ((_districtId ?? '').isNotEmpty) {
-      _loadCities(_districtId!, preserveSelection: true);
-    }
-
     _nameController.text = widget.teacher.name;
-
     _nicController.text = widget.teacher.nic ?? '';
-
     _mobileController.text = widget.teacher.mobile ?? '';
-
     _emailController.text = widget.teacher.email ?? '';
-
     _qualificationsController.text = widget.teacher.qualifications ?? '';
-
     _aboutController.text = widget.teacher.about ?? '';
-
     _addressController.text = widget.teacher.address ?? '';
-
     _postalCodeController.text = widget.teacher.postalCode;
 
-    _publishMobile = widget.teacher.publishMobile;
+    _districtId = widget.teacher.districtId.isEmpty
+        ? null
+        : widget.teacher.districtId;
 
+    _cityId = widget.teacher.cityId.isEmpty ? null : widget.teacher.cityId;
+
+    _publishMobile = widget.teacher.publishMobile;
     _publishAddress = widget.teacher.publishAddress;
 
     _selectedSubjects.addAll(widget.teacher.subjects);
 
-    //   _cityController.text =
-    //     widget.teacher.city ?? '';
-
-    // _district = widget.teacher.district;
+    _loadDistricts();
+    _loadProfilePhoto();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
       context.read<MasterSubjectProvider>().loadSubjects();
+
+      if (_districtId != null) {
+        _loadCities(_districtId!, preserveSelection: true);
+      }
     });
   }
 
@@ -205,6 +108,80 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
     super.dispose();
   }
 
+  Future<void> _showSuccessDialog() async {
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          icon: const Icon(Icons.check_circle, color: Colors.green, size: 60),
+          title: const Text('Teacher Updated'),
+          content: const Text('The teacher has been updated successfully.'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context); // close dialog
+                Navigator.pop(context, true); // go back to teacher list
+              },
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showErrorDialog(String message) async {
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          icon: const Icon(Icons.error_outline, color: Colors.red, size: 60),
+          title: const Text('Update Failed'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _loadProfilePhoto() async {
+    final path = widget.teacher.profileImagePath;
+
+    if (path == null || path.isEmpty) return;
+
+    if (!mounted) return;
+
+    setState(() => _isLoadingPhoto = true);
+
+    try {
+      final bytes = await _profileService.getProfilePhoto(path);
+
+      if (!mounted) return;
+
+      setState(() {
+        _profileImageBytes = bytes;
+      });
+    } catch (error) {
+      debugPrint('Unable to load teacher photo: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingPhoto = false);
+      }
+    }
+  }
+
   Future<void> _pickPhoto() async {
     try {
       final photo = await _imagePicker.pickImage(
@@ -213,11 +190,19 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
         maxWidth: 1000,
       );
 
-      if (photo != null && mounted) {
-        setState(() => _photo = photo);
-      }
-    } catch (_) {
+      if (photo == null) return;
+
+      final bytes = await photo.readAsBytes();
+
       if (!mounted) return;
+
+      setState(() {
+        _photo = photo;
+        _selectedImageBytes = bytes;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unable to select profile photo.')),
       );
@@ -315,6 +300,91 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
     });
   }
 
+  Future<void> _loadDistricts() async {
+    if (!mounted) return;
+
+    setState(() => _isLoadingDistricts = true);
+
+    try {
+      final districts = await _locationService.getDistricts();
+
+      if (!mounted) return;
+
+      setState(() {
+        _apiDistricts = districts;
+
+        final selected = districts.where(
+          (district) => district.id == _districtId,
+        );
+
+        // Keep only a valid selected district.
+        if (selected.isEmpty) {
+          _districtId = null;
+          _cityId = null;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to load districts.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingDistricts = false);
+      }
+    }
+  }
+
+  Future<void> _loadCities(
+    String districtId, {
+    bool preserveSelection = false,
+  }) async {
+    final requestVersion = ++_cityRequestVersion;
+
+    if (!preserveSelection) {
+      _cityId = null;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _apiCities = [];
+      _isLoadingCities = true;
+    });
+
+    try {
+      final cities = await _locationService.getCities(districtId);
+
+      if (!mounted || requestVersion != _cityRequestVersion) {
+        return;
+      }
+
+      setState(() {
+        _apiCities = cities;
+
+        final selected = cities.where((city) => city.id == _cityId);
+
+        if (selected.isNotEmpty) {
+        } else {
+          _cityId = null;
+        }
+      });
+    } catch (error) {
+      if (!mounted || requestVersion != _cityRequestVersion) {
+        return;
+      }
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to load cities.')));
+    } finally {
+      if (mounted && requestVersion == _cityRequestVersion) {
+        setState(() => _isLoadingCities = false);
+      }
+    }
+  }
+
   Future<void> _updateTeacher() async {
     if (_isSubmitting) return;
 
@@ -332,32 +402,18 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
     try {
       final body = {
         "teacherId": widget.teacher.teacherId,
-
         "fullName": _nameController.text.trim(),
-
         "nic": _nicController.text.trim(),
-
         "mobile": _mobileController.text.trim(),
-
         "email": _emailController.text.trim(),
-
         "qualifications": _qualificationsController.text.trim(),
-
         "bio": _aboutController.text.trim(),
-
         "address": _addressController.text.trim(),
-
         "postalCode": _postalCodeController.text.trim(),
-
         "districtId": _districtId,
-
         "cityId": _cityId,
-
         "publishMobile": _publishMobile,
-
         "publishAddress": _publishAddress,
-
-        // Subject IDs must be supplied here.
         "masterSubjectIds": _selectedSubjects.map((e) => e.id).toList(),
       };
 
@@ -365,25 +421,24 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
 
       final success = await provider.updateTeacher(body);
 
-      if (!mounted) return;
-
       if (success) {
-        Navigator.pop(context, true);
+        await _showSuccessDialog();
+        return;
+      }
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Teacher updated successfully')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to update teacher.')),
+      if (_photo != null) {
+        await _profileService.uploadTeacherPhoto(
+          teacherId: widget.teacher.teacherId,
+          image: _photo!,
         );
       }
-    } catch (e) {
+
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Something went wrong while updating.')),
-      );
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      await _showErrorDialog('Unable to update teacher. Please try again.');
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -493,23 +548,31 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
                         clipBehavior: Clip.none,
                         children: [
                           CircleAvatar(
-                            radius: 42,
+                            radius: 45,
                             backgroundColor: AppColors.moduleIconBackground,
-                            child: _photo == null
-                                ? const Text(
-                                    '?',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.authHeading,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.check,
-                                    color: AppColors.primary,
-                                    size: 32,
-                                  ),
+                            backgroundImage: _selectedImageBytes != null
+                                ? MemoryImage(_selectedImageBytes!)
+                                : _profileImageBytes != null
+                                ? MemoryImage(_profileImageBytes!)
+                                : null,
+                            child:
+                                _selectedImageBytes == null &&
+                                    _profileImageBytes == null
+                                ? _isLoadingPhoto
+                                      ? const CircularProgressIndicator()
+                                      : Text(
+                                          widget.teacher.name.isNotEmpty
+                                              ? widget.teacher.name[0]
+                                                    .toUpperCase()
+                                              : '?',
+                                          style: const TextStyle(
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        )
+                                : null,
                           ),
+
                           Positioned(
                             bottom: 0,
                             right: -3,
@@ -606,61 +669,88 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 13),
                 child: DropdownButtonFormField<String>(
-                  initialValue: _districtId,
-                  decoration: InputDecoration(
+                  initialValue:
+                      _apiDistricts.any(
+                        (district) => district.id == _districtId,
+                      )
+                      ? _districtId
+                      : null,
+
+                  decoration: const InputDecoration(
                     labelText: 'District',
-                    prefixIcon: const Icon(
-                      Icons.map_outlined,
-                      color: AppColors.authIcon,
-                    ),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    prefixIcon: Icon(Icons.map_outlined),
+                    border: OutlineInputBorder(),
                   ),
+
+                  hint: Text(
+                    _isLoadingDistricts
+                        ? 'Loading districts...'
+                        : 'Select district',
+                  ),
+
                   items: _apiDistricts.map((district) {
                     return DropdownMenuItem<String>(
                       value: district.id,
                       child: Text(district.name),
                     );
                   }).toList(),
-                  onChanged: (value) async {
-                    if (value == null) return;
 
-                    setState(() {
-                      _districtId = value;
-                      _cityId = null;
-                    });
+                  onChanged: _isLoadingDistricts
+                      ? null
+                      : (value) async {
+                          if (value == null) return;
 
-                    await _loadCities(value);
+                          setState(() {
+                            _districtId = value;
+                            _cityId = null;
+                            // _city = null;
+                          });
+
+                          await _loadCities(value);
+                        },
+
+                  validator: (value) {
+                    if (value == null) return 'Select a district';
+                    return null;
                   },
-                  validator: (value) =>
-                      value == null ? 'Select a district' : null,
                 ),
               ),
 
               Padding(
                 padding: const EdgeInsets.only(bottom: 13),
                 child: DropdownButtonFormField<String>(
-                  value: _cityId,
-                  decoration: InputDecoration(
+                  initialValue: _apiCities.any((city) => city.id == _cityId)
+                      ? _cityId
+                      : null,
+
+                  decoration: const InputDecoration(
                     labelText: 'City / Town',
-                    prefixIcon: const Icon(Icons.location_city_outlined),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    prefixIcon: Icon(Icons.location_city_outlined),
+                    border: OutlineInputBorder(),
                   ),
+
+                  hint: Text(
+                    _isLoadingCities
+                        ? 'Loading cities...'
+                        : 'Select city / town',
+                  ),
+
                   items: _apiCities.map((city) {
-                    return DropdownMenuItem(
+                    return DropdownMenuItem<String>(
                       value: city.id,
                       child: Text(city.name),
                     );
                   }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _cityId = value;
-                    });
+
+                  onChanged: _isLoadingCities || _apiCities.isEmpty
+                      ? null
+                      : (value) {
+                          setState(() => _cityId = value);
+                        },
+
+                  validator: (value) {
+                    if (value == null) return 'Select a city';
+                    return null;
                   },
                 ),
               ),
@@ -735,12 +825,9 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
 
               const SizedBox(height: 22),
 
-              const SizedBox(height: 16),
-
               PrimaryButton(
                 text: 'Update teacher',
-                // icon: Icons.person_add_alt_1,
-                icon: Icons.save,
+                icon: Icons.save_outlined,
                 isLoading: _isSubmitting,
                 onPressed: _updateTeacher,
               ),

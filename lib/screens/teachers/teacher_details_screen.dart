@@ -179,7 +179,7 @@ class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
           const SizedBox(height: 17),
 
           Text(
-            teacher.teacherId,
+            teacher.teacherNo,
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,

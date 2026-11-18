@@ -11,7 +11,8 @@ import 'find_teacher_screen.dart';
 import '../../providers/teacher_leave_provider.dart';
 import 'teacher_leave_tab.dart';
 import '../../providers/hall_provider.dart';
-// import '../../screens/teachers/edit_teacher_screen.dart';
+import '../teachers/edit_teacher_screen.dart';
+import '../../providers/master_subject_provider.dart';
 import '../../models/teacher_model.dart';
 import '../../providers/teacher_update_provider.dart';
 
@@ -78,34 +79,105 @@ class _TeachersScreenState extends State<TeachersScreen>
     super.dispose();
   }
 
+  Future<void> _editTeacher(TeacherModel teacher) async {
+    final instituteId = context
+        .read<SelectedInstituteProvider>()
+        .selectedInstituteId;
+
+    final teacherProvider = context.read<TeacherProvider>();
+
+    bool loadingShown = false;
+
+    try {
+      // Show loading indicator while fetching details.
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) {
+          loadingShown = true;
+          return const Center(child: CircularProgressIndicator());
+        },
+        // builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      // Create provider for fetching teacher details.
+      final updateProvider = TeacherUpdateProvider();
+
+      final teacherDetails = await updateProvider.getTeacherById(
+        teacherId: teacher.teacherId,
+        instituteId: instituteId,
+        localId: teacher.id,
+      );
+
+      if (!mounted) return;
+
+      // Close loading dialog.
+      // Navigator.pop(context);
+      if (loadingShown) {
+        Navigator.pop(context);
+      }
+
+      if (teacherDetails == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              updateProvider.errorMessage ?? 'Unable to load teacher.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      // Navigate to edit screen.
+      // final updated = await Navigator.push<bool>(
+      //   context,
+      //   MaterialPageRoute(
+      //     builder: (_) => ChangeNotifierProvider.value(
+      //       value: updateProvider,
+      //       child: EditTeacherScreen(teacher: teacherDetails),
+      //     ),
+      //   ),
+      // );
+      final updated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: updateProvider),
+
+              ChangeNotifierProvider(create: (_) => MasterSubjectProvider()),
+            ],
+            child: EditTeacherScreen(teacher: teacherDetails),
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      // Refresh teacher list after successful update.
+      if (updated == true) {
+        await teacherProvider.loadTeachers(instituteId);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      // Close loading dialog if it is still displayed.
+      Navigator.pop(context);
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to edit teacher: $e')));
+    }
+  }
+
   // void _handleTeacherMenu(String action, int teacherId)
-  void _handleTeacherMenu(String action, TeacherModel teacher) {
+  void _handleTeacherMenu(String action, TeacherModel teacher) async {
     switch (action) {
       case 'view':
         // TO DO: Navigate to Teacher Details screen.
         break;
 
       case 'edit':
-        // Navigate to Edit Teacher screen.
-        Navigator.push(
-          context,
-          // MaterialPageRoute(
-          //   builder: (_) => EditTeacherScreen(
-          //     teacher: teacher,
-          //     instituteId: context
-          //         .read<SelectedInstituteProvider>()
-          //         .selectedInstituteId,
-          //   ),
-          // ),
-          MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider(
-              create: (_) => TeacherUpdateProvider(),
-              // child: EditTeacherScreen(
-              //   teacher: teacher!,
-              // ),
-            ),
-          ),
-        );
+        await _editTeacher(teacher);
         break;
 
       case 'classes':
@@ -113,9 +185,9 @@ class _TeachersScreenState extends State<TeachersScreen>
         break;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Teacher action "$action" will be added next.')),
-    );
+    // ScaffoldMessenger.of(context).showSnackBar(
+    //   SnackBar(content: Text('Teacher action "$action" will be added next.')),
+    // );
   }
 
   Widget _buildTeachersTab() {
@@ -295,31 +367,53 @@ class _TeachersScreenState extends State<TeachersScreen>
         children: [_buildTeachersTab(), const TeacherLeaveTab()],
       ),
 
+      // floatingActionButton: _tabController.index == 0
+      //     ? RegisterFab(
+      //         label: 'Register teacher',
+      //         onPressed: () {
+      //           final instituteId = context
+      //               .read<SelectedInstituteProvider>()
+      //               .selectedInstituteId;
+
+      //           Navigator.push<bool>(
+      //             context,
+      //             MaterialPageRoute(
+      //               builder: (_) => FindTeacherScreen(instituteId: instituteId),
+      //             ),
+      //           ).then((registered) {
+      //             if (registered == true && mounted) {
+      //               context.read<TeacherProvider>().loadTeachers(instituteId);
+      //               // await context.read<TeacherProvider>().loadTeachers(instituteId);
+      //             }
+      //           });
+      //         },
+      //       )
+      //     : null,
       floatingActionButton: _tabController.index == 0
           ? RegisterFab(
               label: 'Register teacher',
-              onPressed: () {
+              onPressed: () async {
+                // Get provider and institute ID before async operation
+                final teacherProvider = context.read<TeacherProvider>();
+
                 final instituteId = context
                     .read<SelectedInstituteProvider>()
                     .selectedInstituteId;
 
-                // Navigator.push(
-                //   context,
-                //   MaterialPageRoute(
-                //     builder: (_) => FindTeacherScreen(instituteId: instituteId),
-                //   ),
-                // );
-                Navigator.push<bool>(
+                final registered = await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(
                     builder: (_) => FindTeacherScreen(instituteId: instituteId),
                   ),
-                ).then((registered) {
-                  if (registered == true && mounted) {
-                    context.read<TeacherProvider>().loadTeachers(instituteId);
-                    // await context.read<TeacherProvider>().loadTeachers(instituteId);
-                  }
-                });
+                );
+
+                // Check whether this screen is still active
+                if (!mounted) return;
+
+                // Reload teachers after successful registration
+                if (registered == true) {
+                  await teacherProvider.loadTeachers(instituteId);
+                }
               },
             )
           : null,
