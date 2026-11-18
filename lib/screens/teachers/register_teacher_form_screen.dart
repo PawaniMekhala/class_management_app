@@ -11,8 +11,11 @@ import '../../widgets/common/privacy_setting_tile.dart';
 import '../../core/services/location_service.dart';
 import '../../models/district_model.dart';
 import '../../models/city_model.dart';
+import '../../core/services/profile_service.dart';
 import '../../models/master_subject_model.dart';
 import '../../providers/master_subject_provider.dart';
+
+// import 'dart:typed_data';
 
 class RegisterTeacherFormScreen extends StatefulWidget {
   final int instituteId;
@@ -38,6 +41,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   final _postalCodeController = TextEditingController();
   final _locationService = LocationService();
   final List<MasterSubjectModel> _selectedSubjects = [];
+  final ProfileService _profileService = ProfileService();
 
   List<DistrictModel> _apiDistricts = [];
   List<CityModel> _apiCities = [];
@@ -50,7 +54,10 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   bool _isSubmitting = false;
   bool _isLoadingDistricts = false;
   bool _isLoadingCities = false;
+  // bool _isLoadingPhoto = false;
   int _cityRequestVersion = 0;
+  //  Uint8List? _profileImageBytes;
+  // Uint8List? _selectedImageBytes;
 
   @override
   void initState() {
@@ -124,6 +131,27 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     );
   }
 
+  // Future<void> _pickPhoto() async {
+  //   try {
+  //     final photo = await _imagePicker.pickImage(
+  //       source: ImageSource.gallery,
+  //       imageQuality: 75,
+  //       maxWidth: 1000,
+  //     );
+
+  //     if (photo != null && mounted) {
+  //       setState(() => _photo = photo);
+  //     }
+  //   } catch (_) {
+  //     if (!mounted) return;
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       const SnackBar(content: Text('Unable to select profile photo.')),
+  //     );
+  //   }
+  // }
+
+  Uint8List? _selectedImageBytes;
+
   Future<void> _pickPhoto() async {
     try {
       final photo = await _imagePicker.pickImage(
@@ -132,11 +160,19 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
         maxWidth: 1000,
       );
 
-      if (photo != null && mounted) {
-        setState(() => _photo = photo);
+      if (photo != null) {
+        final bytes = await photo.readAsBytes();
+
+        if (!mounted) return;
+
+        setState(() {
+          _photo = photo;
+          _selectedImageBytes = bytes;
+        });
       }
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unable to select profile photo.')),
       );
@@ -342,13 +378,25 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
 
       sendCredentialsBySms: _sendLoginSms,
 
-      photoPath: _photo?.path,
+      profileImagePath: _photo?.path,
     );
 
     setState(() => _isSubmitting = true);
 
     try {
-      await _service.registerTeacher(input);
+      // await _service.registerTeacher(input);
+
+      // if (!mounted) return;
+
+      // await _showSuccessDialog();
+      final teacherId = await _service.registerTeacher(input);
+
+      if (_photo != null) {
+        await _profileService.uploadTeacherPhoto(
+          teacherId: teacherId,
+          image: _photo!,
+        );
+      }
 
       if (!mounted) return;
 
@@ -465,33 +513,44 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
+                          // CircleAvatar(
+                          //   radius: 48,
+                          //   backgroundColor: AppColors.moduleIconBackground,
+                          //   backgroundImage: _photo != null
+                          //       ? FileImage(File(_photo!.path))
+                          //       : null,
+                          //   child: _photo == null
+                          //       ? const Icon(
+                          //           Icons.person,
+                          //           size: 45,
+                          //           color: AppColors.authHeading,
+                          //         )
+                          //       : null,
+                          // ),
                           CircleAvatar(
-                            radius: 42,
+                            radius: 48,
                             backgroundColor: AppColors.moduleIconBackground,
-                            child: _photo == null
-                                ? const Text(
-                                    '?',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.authHeading,
-                                    ),
+                            backgroundImage: _selectedImageBytes != null
+                                ? MemoryImage(_selectedImageBytes!)
+                                : null,
+                            child: _selectedImageBytes == null
+                                ? const Icon(
+                                    Icons.person,
+                                    size: 45,
+                                    color: AppColors.authHeading,
                                   )
-                                : const Icon(
-                                    Icons.check,
-                                    color: AppColors.primary,
-                                    size: 32,
-                                  ),
+                                : null,
                           ),
+
                           Positioned(
                             bottom: 0,
                             right: -3,
                             child: CircleAvatar(
-                              radius: 13,
+                              radius: 15,
                               backgroundColor: AppColors.primary,
                               child: const Icon(
                                 Icons.camera_alt,
-                                size: 14,
+                                size: 16,
                                 color: Colors.white,
                               ),
                             ),
@@ -499,7 +558,9 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                         ],
                       ),
                     ),
+
                     const SizedBox(height: 8),
+
                     Text(
                       _photo == null
                           ? 'Profile photo (optional)'

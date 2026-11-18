@@ -457,7 +457,7 @@ class ProfileService {
     required String teacherId,
     required XFile image,
   }) {
-    final url = Uri.parse('${ApiConfig.baseUrl}/Photo/Teacher')
+    final url = Uri.parse('${ApiConfig.baseUrl}Photo/Teacher')
         .replace(queryParameters: {'teacherId': teacherId});
 
     return _uploadPhoto(url: url, image: image);
