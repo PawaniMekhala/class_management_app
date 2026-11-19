@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 
 import '../core/services/class_service.dart';
 import '../models/class_model.dart';
+import '../core/services/class_api_service.dart';
 
 class ClassProvider extends ChangeNotifier {
-  final ClassService _service = ClassService();
+  final ClassApiService _apiService = ClassApiService();
+  final ClassService _localService = ClassService();
 
   List<InstituteClass> _classes = [];
   String _query = '';
@@ -42,12 +44,15 @@ class ClassProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _service.getClasses(instituteId);
+      // final result = await _service.getClasses(instituteId);
+      final result = await _apiService.getClasses();
       if (_instituteId != instituteId) return;
       _classes = result;
-    } catch (_) {
+    } catch (e) {
       if (_instituteId != instituteId) return;
       errorMessage = 'Unable to load classes.';
+
+      debugPrint('CLASS LOAD ERROR: $e');
     } finally {
       if (_instituteId == instituteId) {
         isLoading = false;
@@ -57,7 +62,7 @@ class ClassProvider extends ChangeNotifier {
   }
 
   Future<void> addClass(InstituteClass item) async {
-    final created = await _service.createClass(item);
+    final created = await _localService.createClass(item);
 
     if (_instituteId == item.instituteId) {
       _classes.add(created);
@@ -65,12 +70,39 @@ class ClassProvider extends ChangeNotifier {
     }
   }
 
+  // List<ClassSession> upcomingSessions(InstituteClass item, {int days = 28}) {
+  //   final today = DateTime.now();
+  //   return _service.generateSessions(
+  //     item,
+  //     today,
+  //     today.add(Duration(days: days)),
+  //   );
+  // }
+
   List<ClassSession> upcomingSessions(InstituteClass item, {int days = 28}) {
+    final sessions = <ClassSession>[];
+
     final today = DateTime.now();
-    return _service.generateSessions(
-      item,
-      today,
-      today.add(Duration(days: days)),
-    );
+
+    for (
+      var day = today;
+      day.isBefore(today.add(Duration(days: days)));
+      day = day.add(const Duration(days: 1))
+    ) {
+      for (final slot in item.slots) {
+        if (slot.weekday == day.weekday) {
+          sessions.add(
+            ClassSession(
+              date: day,
+              startTime: slot.startTime,
+              endTime: slot.endTime,
+              hallName: slot.hallName,
+            ),
+          );
+        }
+      }
+    }
+
+    return sessions;
   }
 }

@@ -46,4 +46,8 @@ class ApiConfig {
   static const String masterSubjects = '${baseUrl}ReferenceData/MasterSubjects';
 
   static const String createTeacher = '${baseUrl}Teacher/Create';
+
+  static const String classGetAll = '${baseUrl}Class/GetAll';
+
+  static const String classGetById = '${baseUrl}Class/GetById';
 }
