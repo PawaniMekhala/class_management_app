@@ -60,6 +60,7 @@ class ClassSession {
 
 class InstituteClass {
   final int id;
+  final String? apiId;
   final int instituteId;
   final String code;
   final String name;
@@ -101,6 +102,7 @@ class InstituteClass {
     this.students = const [],
     this.teachers = const [],
     this.sessions = const [],
+    this.apiId,
   });
 
   int get enrolledCount => students.length;

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/class_model.dart';
 import '../../providers/class_provider.dart';
+import '../../providers/class_detail_provider.dart';
 import '../../providers/selected_institute_provider.dart';
 import '../../widgets/buttons/register_fab.dart';
 import 'class_details_screen.dart';
@@ -36,6 +37,7 @@ class _ClassesScreenState extends State<ClassesScreen>
     super.didChangeDependencies();
 
     final id = context.watch<SelectedInstituteProvider>().selectedInstituteId;
+    // final provider = context.watch<ClassDetailProvider>();
 
     if (_loadedInstituteId != id) {
       _loadedInstituteId = id;
@@ -50,9 +52,18 @@ class _ClassesScreenState extends State<ClassesScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider<ClassProvider>.value(
-          value: context.read<ClassProvider>(),
-          child: ClassDetailsScreen(item: item),
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: context.read<ClassProvider>()),
+            // ChangeNotifierProvider(
+            //   create: (_) =>
+            //       ClassDetailProvider()..loadClass(item.id.toString()),
+            // ),
+            ChangeNotifierProvider(
+              create: (_) => ClassDetailProvider()..loadClass(item.apiId!),
+            ),
+          ],
+          child: ClassDetailsScreen(classId: item.id.toString(), item: item),
         ),
       ),
     );

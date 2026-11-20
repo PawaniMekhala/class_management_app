@@ -6,7 +6,7 @@ class ClassMapper {
     return InstituteClass(
       id: 0, // temporary because your old model uses int id
       instituteId: 0,
-
+      apiId: api.id,
       code: api.classCode,
       name: api.name,
 

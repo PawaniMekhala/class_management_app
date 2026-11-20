@@ -50,4 +50,6 @@ class ApiConfig {
   static const String classGetAll = '${baseUrl}Class/GetAll';
 
   static const String classGetById = '${baseUrl}Class/GetById';
+
+  // static const String subjectsGetAll = '${baseUrl}Academic/Subjects';
 }

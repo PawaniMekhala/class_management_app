@@ -4,13 +4,19 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/class_model.dart';
 import '../../providers/class_provider.dart';
+import '../../providers/class_detail_provider.dart';
 import '../../providers/enrollment_provider.dart';
 import '../enrollment/enroll_student_screen.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   final InstituteClass item;
+  final String classId;
 
-  const ClassDetailsScreen({super.key, required this.item});
+  const ClassDetailsScreen({
+    super.key,
+    required this.classId,
+    required this.item,
+  });
 
   @override
   State<ClassDetailsScreen> createState() => _ClassDetailsScreenState();
@@ -115,10 +121,28 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final detailProvider = context.watch<ClassDetailProvider>();
+
+    final apiClass = detailProvider.classDetail;
+
+    debugPrint("DETAIL PROVIDER DATA: ${detailProvider.classDetail?.name}");
+
+    if (detailProvider.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (detailProvider.error != null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(detailProvider.error!)),
+      );
+    }
+
     final sessions = context.read<ClassProvider>().upcomingSessions(
       _currentClass,
     );
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    debugPrint("DETAIL SCREEN DATA: ${apiClass?.name}");
 
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
@@ -126,7 +150,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
         title: Text(
-          _currentClass.name,
+          apiClass?.name ?? _currentClass.name,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 16),
         ),
@@ -164,7 +188,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _currentClass.code,
+                        apiClass?.classCode ?? _currentClass.code,
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.authHeading,
@@ -172,17 +196,14 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                       ),
                     ),
                     Chip(
-                      label: Text(
-                        _currentClass.status == 'active'
-                            ? 'Active'
-                            : _currentClass.status,
-                      ),
+                      label: Text(apiClass?.status ?? _currentClass.status),
                       visualDensity: VisualDensity.compact,
                     ),
                   ],
                 ),
                 Text(
-                  '${_currentClass.subject} · ${_currentClass.grade}',
+                  '${apiClass?.subjectName ?? _currentClass.subject} · '
+                  '${apiClass?.gradeName ?? _currentClass.grade}',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.authHeading,
