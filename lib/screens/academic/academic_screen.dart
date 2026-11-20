@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../providers/academic_subject_provider.dart';
+import '../../providers/master_subject_provider.dart';
 import '../../providers/selected_institute_provider.dart';
 import '../../widgets/buttons/register_fab.dart';
 import '../../widgets/cards/academic_subject_tile.dart';
@@ -51,6 +52,8 @@ class _AcademicScreenState extends State<AcademicScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.read<AcademicSubjectProvider>().loadSubjects(instituteId);
+
+        context.read<MasterSubjectProvider>().loadMasterSubjects();
       });
     }
   }
@@ -62,7 +65,10 @@ class _AcademicScreenState extends State<AcademicScreen>
     super.dispose();
   }
 
-  Future<void> _openSubject({required int instituteId, int? subjectId}) async {
+  Future<void> _openSubject({
+    required int instituteId,
+    String? subjectId,
+  }) async {
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -157,12 +163,25 @@ class _AcademicScreenState extends State<AcademicScreen>
                         itemBuilder: (context, index) {
                           final subject = provider.subjects[index];
 
+                          // return AcademicSubjectTile(
+                          //   subject: subject,
+                          //   onTap: () => _openSubject(
+                          //     instituteId: subject.instituteId,
+                          //     subjectId: subject.id,
+                          //   ),
+                          // );
                           return AcademicSubjectTile(
                             subject: subject,
-                            onTap: () => _openSubject(
-                              instituteId: subject.instituteId,
-                              subjectId: subject.id,
-                            ),
+                            onTap: () {
+                              final instituteId = context
+                                  .read<SelectedInstituteProvider>()
+                                  .selectedInstituteId;
+
+                              _openSubject(
+                                instituteId: instituteId,
+                                subjectId: subject.id,
+                              );
+                            },
                           );
                         },
                       ),

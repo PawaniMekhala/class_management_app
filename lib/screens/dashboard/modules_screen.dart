@@ -13,6 +13,7 @@ import '../students/students_screen.dart';
 import '../../providers/teacher_provider.dart';
 import '../teachers/teachers_screen.dart';
 import '../../providers/academic_subject_provider.dart';
+import '../../providers/master_subject_provider.dart';
 import '../academic/academic_screen.dart';
 import '../../providers/academic_course_provider.dart';
 import '../../providers/payment_plan_provider.dart';
@@ -431,6 +432,9 @@ class ModulesScreen extends StatelessWidget {
                         ),
                         ChangeNotifierProvider<AcademicSubjectProvider>(
                           create: (_) => AcademicSubjectProvider(),
+                        ),
+                        ChangeNotifierProvider(
+                          create: (_) => MasterSubjectProvider(),
                         ),
                         ChangeNotifierProvider<AcademicCourseProvider>(
                           create: (_) => AcademicCourseProvider(),
