@@ -9,7 +9,7 @@ import 'token_storage_service.dart';
 class MasterSubjectService {
   final TokenStorageService _tokenStorage = TokenStorageService();
 
-  Future<List<MasterSubjectModel>> getSubjects() async {
+  Future<List<MasterSubjectModel>> getMasterSubjects() async {
     final token = await _tokenStorage.getAccessToken();
 
     if (token == null || token.isEmpty) {
@@ -20,6 +20,10 @@ class MasterSubjectService {
       Uri.parse(ApiConfig.masterSubjects),
       headers: {'Accept': 'application/json', 'Authorization': 'Bearer $token'},
     );
+
+    if (response.statusCode != 200) {
+      throw Exception("Failed to load master subjects");
+    }
 
     final decoded = jsonDecode(response.body);
 

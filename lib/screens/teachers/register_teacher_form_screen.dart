@@ -66,7 +66,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     _loadDistricts();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<MasterSubjectProvider>().loadSubjects();
+      context.read<MasterSubjectProvider>().loadMasterSubjects();
     });
   }
 

@@ -14,14 +14,14 @@ class MasterSubjectProvider extends ChangeNotifier {
 
   List<MasterSubjectModel> get subjects => _subjects;
 
-  Future<void> loadSubjects() async {
+  Future<void> loadMasterSubjects() async {
     if (_subjects.isNotEmpty) return;
 
     isLoading = true;
     notifyListeners();
 
     try {
-      _subjects = await _service.getSubjects();
+      _subjects = await _service.getMasterSubjects();
       errorMessage = null;
     } catch (e) {
       errorMessage = e.toString();
@@ -29,5 +29,9 @@ class MasterSubjectProvider extends ChangeNotifier {
 
     isLoading = false;
     notifyListeners();
+  }
+
+  List<MasterSubjectModel> byCategory(String category) {
+    return _subjects.where((e) => e.educationCategory == category).toList();
   }
 }

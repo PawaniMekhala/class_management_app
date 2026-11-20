@@ -86,7 +86,7 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      context.read<MasterSubjectProvider>().loadSubjects();
+      context.read<MasterSubjectProvider>().loadMasterSubjects();
 
       if (_districtId != null) {
         _loadCities(_districtId!, preserveSelection: true);
