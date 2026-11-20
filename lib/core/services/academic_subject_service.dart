@@ -67,10 +67,6 @@ class AcademicSubjectService {
     return AcademicSubjectModel.fromJson(subjectData);
   }
 
-  // Future<AcademicSubjectModel> saveSubject(AcademicSubjectModel subject) async {
-  //   throw UnimplementedError('Save Subject API will be integrated later.');
-  // }
-
   Future<AcademicSubjectModel> saveSubject(AcademicSubjectModel subject) async {
     final token = await _tokenStorage.getAccessToken();
 
@@ -133,6 +129,32 @@ class AcademicSubjectService {
   }
 
   Future<void> deleteSubject(int instituteId, String subjectId) async {
-    throw UnimplementedError('Delete Subject API will be integrated later.');
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired.');
+    }
+
+    final uri = Uri.parse(ApiConfig.subjectDelete)
+        .replace(queryParameters: {'id': subjectId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== DELETE SUBJECT ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete subject');
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    if (decoded['isSuccess'] != true) {
+      throw Exception(decoded['message'] ?? 'Unable to delete subject');
+    }
   }
 }

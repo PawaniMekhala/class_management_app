@@ -128,20 +128,6 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Demo subject saved successfully.')),
-      // );
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(
-      //       _isNew
-      //           ? 'Subject created successfully.'
-      //           : 'Subject updated successfully.',
-      //     ),
-      //   ),
-      // );
-
-      // Navigator.pop(context, true);
       await AppMessageDialog.show(
         context,
         title: _isNew ? 'Subject Created' : 'Subject Updated',
@@ -166,13 +152,6 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
-
-    //   ScaffoldMessenger.of(
-    //     context,
-    //   ).showSnackBar(const SnackBar(content: Text('Unable to save subject.')));
-    // } finally {
-    //   if (mounted) setState(() => _isSaving = false);
-    // }
   }
 
   Future<void> _delete() async {
@@ -206,12 +185,27 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context, true);
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Subject Deleted',
+        message: 'The subject has been deleted successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      debugPrint('DELETE SUBJECT ERROR: $error');
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Delete Failed',
+        message: error.toString(),
+        type: AppMessageType.error,
+      );
     }
   }
 

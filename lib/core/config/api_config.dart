@@ -58,4 +58,6 @@ class ApiConfig {
   static const String subjectCreate = '${baseUrl}Academic/CreateSubject';
 
   static const String subjectUpdate = '${baseUrl}Academic/UpdateSubject';
+
+  static const String subjectDelete = '${baseUrl}Academic/DeleteSubject';
 }
