@@ -67,8 +67,69 @@ class AcademicSubjectService {
     return AcademicSubjectModel.fromJson(subjectData);
   }
 
+  // Future<AcademicSubjectModel> saveSubject(AcademicSubjectModel subject) async {
+  //   throw UnimplementedError('Save Subject API will be integrated later.');
+  // }
+
   Future<AcademicSubjectModel> saveSubject(AcademicSubjectModel subject) async {
-    throw UnimplementedError('Save Subject API will be integrated later.');
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired.');
+    }
+
+    final isUpdate = subject.id.isNotEmpty;
+
+    final url = isUpdate ? ApiConfig.subjectUpdate : ApiConfig.subjectCreate;
+
+    final body = {
+      if (isUpdate) 'id': subject.id,
+      'name': subject.name,
+      'code': subject.code,
+      'subjectType': subject.subjectType,
+      'educationCategory': subject.educationCategory,
+      'masterSubjectId': isUpdate
+          ? subject.masterSubjectId
+          : subject.masterSubjectId ?? '',
+      'description': subject.description,
+    };
+
+    final response = await http.post(
+      Uri.parse(url),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(body),
+    );
+
+    debugPrint(
+      isUpdate
+          ? '========== UPDATE SUBJECT =========='
+          : '========== CREATE SUBJECT ==========',
+    );
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        isUpdate ? 'Failed to update subject' : 'Failed to create subject',
+      );
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    if (decoded['isSuccess'] != true) {
+      throw Exception(
+        decoded['message'] ??
+            (isUpdate
+                ? 'Unable to update subject'
+                : 'Unable to create subject'),
+      );
+    }
+
+    return subject;
   }
 
   Future<void> deleteSubject(int instituteId, String subjectId) async {

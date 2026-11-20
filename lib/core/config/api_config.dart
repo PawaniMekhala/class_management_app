@@ -54,4 +54,8 @@ class ApiConfig {
   static const String subjectsGetAll = '${baseUrl}Academic/Subjects';
 
   static const String subjectGetById = '${baseUrl}Academic/Subject';
+
+  static const String subjectCreate = '${baseUrl}Academic/CreateSubject';
+
+  static const String subjectUpdate = '${baseUrl}Academic/UpdateSubject';
 }

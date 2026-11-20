@@ -7,6 +7,7 @@ import '../../models/academic_subject_model.dart';
 import '../../providers/academic_subject_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../providers/master_subject_provider.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class SubjectDetailsScreen extends StatefulWidget {
   final int instituteId;
@@ -127,20 +128,51 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Demo subject saved successfully.')),
-      );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Demo subject saved successfully.')),
+      // );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(
+      //       _isNew
+      //           ? 'Subject created successfully.'
+      //           : 'Subject updated successfully.',
+      //     ),
+      //   ),
+      // );
 
-      Navigator.pop(context, true);
-    } catch (_) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(
+      // Navigator.pop(context, true);
+      await AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to save subject.')));
+        title: _isNew ? 'Subject Created' : 'Subject Updated',
+        message: _isNew
+            ? 'The subject has been created successfully.'
+            : 'The subject has been updated successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      debugPrint('SAVE SUBJECT ERROR: $e');
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Save Failed',
+        message: 'Unable to save subject. Please try again.',
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+
+    //   ScaffoldMessenger.of(
+    //     context,
+    //   ).showSnackBar(const SnackBar(content: Text('Unable to save subject.')));
+    // } finally {
+    //   if (mounted) setState(() => _isSaving = false);
+    // }
   }
 
   Future<void> _delete() async {

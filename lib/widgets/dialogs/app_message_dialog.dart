@@ -10,6 +10,7 @@ class AppMessageDialog {
     required String title,
     required String message,
     AppMessageType type = AppMessageType.info,
+    VoidCallback? onPressed,
   }) {
     final Color color;
     final IconData icon;
@@ -61,7 +62,10 @@ class AppMessageDialog {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(dialogContext),
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                    onPressed?.call();
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
