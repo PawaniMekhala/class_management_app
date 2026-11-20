@@ -6,10 +6,11 @@ import '../../core/services/academic_subject_service.dart';
 import '../../models/academic_subject_model.dart';
 import '../../providers/academic_subject_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../providers/master_subject_provider.dart';
 
 class SubjectDetailsScreen extends StatefulWidget {
   final int instituteId;
-  final int? subjectId;
+  final String? subjectId;
 
   const SubjectDetailsScreen({
     super.key,
@@ -29,37 +30,14 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
   final _codeController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  final _levels = const [
-    'Early Childhood (Nursery)',
-    'Primary (Grade 1–5)',
-    'Secondary (Grade 6–11)',
-    'Advanced Level',
-    'Higher Education',
-    'Other',
-  ];
-
-  // Demo national catalog. Later fetch from backend.
-  final Map<String, List<String>> _nationalSubjects = {
-    'Secondary (Grade 6–11)': [
-      'English Language',
-      'Information & Communication Technology',
-      'Mathematics',
-      'Science',
-    ],
-    'Advanced Level': [
-      'Accounting',
-      'Biology',
-      'Chemistry',
-      'Combined Mathematics (Physical Science)',
-      'Economics',
-      'Physics',
-    ],
-  };
-
   AcademicSubjectModel? _original;
-  String? _educationLevel;
-  String? _nationalSubject;
-  bool _isModule = false;
+
+  String? _educationCategory;
+  String? _masterSubjectName;
+  String? _masterSubjectId;
+
+  String _subjectType = 'Subject';
+
   bool _isLoading = false;
   bool _isSaving = false;
 
@@ -69,8 +47,18 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
   void initState() {
     super.initState();
 
+    _loadEducationCategories();
+
     if (!_isNew) {
       _loadSubject();
+    }
+  }
+
+  Future<void> _loadEducationCategories() async {
+    final provider = context.read<AcademicSubjectProvider>();
+
+    if (provider.allSubjects.isEmpty && !provider.isLoading) {
+      await provider.loadSubjects(widget.instituteId);
     }
   }
 
@@ -78,61 +66,58 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final subjects = await _service.getSubjects(widget.instituteId);
-
-      final matches = subjects.where((s) => s.id == widget.subjectId);
-
-      if (matches.isEmpty) {
-        throw Exception('Subject not found');
-      }
-
-      final subject = matches.first;
+      final subject = await _service.getSubjectById(widget.subjectId!);
 
       if (!mounted) return;
 
       setState(() {
         _original = subject;
-        _educationLevel = subject.educationLevel;
-        _nationalSubject = subject.nationalSubject.isEmpty
-            ? null
-            : subject.nationalSubject;
-        _isModule = subject.isModule;
+
+        _educationCategory = subject.educationCategory;
+        _masterSubjectName = subject.masterSubjectName;
+        _masterSubjectId = subject.masterSubjectId;
+        _subjectType = subject.subjectType;
 
         _nameController.text = subject.name;
         _codeController.text = subject.code;
         _descriptionController.text = subject.description;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('SUBJECT DETAILS ERROR: $e');
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Unable to load subject.')));
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   Future<void> _save() async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    if (_educationLevel == null) {
+    if (_educationCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select an education level.')),
+        const SnackBar(content: Text('Select education category.')),
       );
       return;
     }
 
     final subject = AcademicSubjectModel(
-      id: _original?.id ?? 0,
-      instituteId: widget.instituteId,
+      id: _original?.id ?? '',
       name: _nameController.text.trim(),
-      educationLevel: _educationLevel!,
-      nationalSubject: _nationalSubject ?? '',
       code: _codeController.text.trim(),
+      subjectType: _subjectType,
+      educationCategory: _educationCategory ?? '',
+      masterSubjectId: _masterSubjectId,
+      masterSubjectName: _masterSubjectName,
       description: _descriptionController.text.trim(),
       classCount: _original?.classCount ?? 0,
-      isModule: _isModule,
+      courseCount: _original?.courseCount ?? 0,
     );
 
     setState(() => _isSaving = true);
@@ -250,15 +235,24 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final availableNationalSubjects =
-        _nationalSubjects[_educationLevel] ?? <String>[];
+    final academicProvider = context.watch<AcademicSubjectProvider>();
 
-    final nationalOptions = [
-      ...availableNationalSubjects,
-      if (_nationalSubject != null &&
-          !availableNationalSubjects.contains(_nationalSubject))
-        _nationalSubject!,
-    ];
+    final educationCategories = academicProvider.allSubjects
+        .map((subject) => subject.educationCategory)
+        .where((category) => category.isNotEmpty)
+        .toSet()
+        .toList();
+
+    // Keep the selected category available while the API data loads.
+    if (_educationCategory != null &&
+        _educationCategory!.isNotEmpty &&
+        !educationCategories.contains(_educationCategory)) {
+      educationCategories.add(_educationCategory!);
+    }
+
+    final masterSubjects = context.watch<MasterSubjectProvider>().byCategory(
+      _educationCategory ?? '',
+    );
 
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
@@ -289,8 +283,8 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 35),
                 children: [
                   DropdownButtonFormField<String>(
-                    key: ValueKey('level-$_educationLevel'),
-                    initialValue: _educationLevel,
+                    key: ValueKey('level-$_educationCategory'),
+                    initialValue: _educationCategory,
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: 'Education level',
@@ -300,11 +294,13 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    items: _levels.map((level) {
-                      return DropdownMenuItem(
-                        value: level,
+                    items: educationCategories.map((category) {
+                      return DropdownMenuItem<String>(
+                        value: category,
                         child: Text(
-                          level,
+                          category == 'AdvancedLevel'
+                              ? 'Advanced Level'
+                              : category,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12),
                         ),
@@ -313,8 +309,9 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                     onChanged: _isNew
                         ? (value) {
                             setState(() {
-                              _educationLevel = value;
-                              _nationalSubject = null;
+                              _educationCategory = value;
+                              _masterSubjectId = null;
+                              _masterSubjectName = null;
                             });
                           }
                         : null,
@@ -338,50 +335,36 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                         'This is a module',
                         style: TextStyle(fontSize: 12),
                       ),
-                      value: _isModule,
+                      // value: _isModule,
+                      value: _subjectType == 'Module',
                       activeThumbColor: AppColors.primary,
                       onChanged: (value) {
-                        setState(() => _isModule = value);
+                        setState(() {
+                          _subjectType = value ? 'Module' : 'Subject';
+                        });
                       },
                     ),
                     const SizedBox(height: 10),
                   ],
-
                   DropdownButtonFormField<String>(
-                    key: ValueKey(
-                      'national-$_educationLevel-$_nationalSubject',
-                    ),
-                    initialValue: _nationalSubject,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'National subject (optional)',
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    items: [
-                      const DropdownMenuItem<String>(
-                        value: '',
-                        child: Text('No national subject'),
-                      ),
-                      ...nationalOptions.map((subject) {
-                        return DropdownMenuItem(
-                          value: subject,
-                          child: Text(
-                            subject,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        );
-                      }),
-                    ],
+                    initialValue: _masterSubjectId,
+
+                    items: masterSubjects.map((subject) {
+                      return DropdownMenuItem(
+                        value: subject.id,
+                        child: Text(subject.name),
+                      );
+                    }).toList(),
+
                     onChanged: (value) {
+                      final selected = masterSubjects.firstWhere(
+                        (e) => e.id == value,
+                      );
+
                       setState(() {
-                        _nationalSubject = value == null || value.isEmpty
-                            ? null
-                            : value;
+                        _masterSubjectId = value;
+
+                        _masterSubjectName = selected.name;
                       });
                     },
                   ),

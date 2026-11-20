@@ -72,8 +72,15 @@ class _AcademicScreenState extends State<AcademicScreen>
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider<AcademicSubjectProvider>.value(
-          value: context.read<AcademicSubjectProvider>(),
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AcademicSubjectProvider>.value(
+              value: context.read<AcademicSubjectProvider>(),
+            ),
+            ChangeNotifierProvider<MasterSubjectProvider>.value(
+              value: context.read<MasterSubjectProvider>(),
+            ),
+          ],
           child: SubjectDetailsScreen(
             instituteId: instituteId,
             subjectId: subjectId,
@@ -163,13 +170,6 @@ class _AcademicScreenState extends State<AcademicScreen>
                         itemBuilder: (context, index) {
                           final subject = provider.subjects[index];
 
-                          // return AcademicSubjectTile(
-                          //   subject: subject,
-                          //   onTap: () => _openSubject(
-                          //     instituteId: subject.instituteId,
-                          //     subjectId: subject.id,
-                          //   ),
-                          // );
                           return AcademicSubjectTile(
                             subject: subject,
                             onTap: () {
