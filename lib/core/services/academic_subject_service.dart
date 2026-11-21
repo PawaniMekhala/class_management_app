@@ -147,8 +147,13 @@ class AcademicSubjectService {
     debugPrint('HTTP Status: ${response.statusCode}');
     debugPrint(response.body);
 
+    // if (response.statusCode != 200) {
+    //   throw Exception('Failed to delete subject');
+    // }
     if (response.statusCode != 200) {
-      throw Exception('Failed to delete subject');
+      final decoded = jsonDecode(response.body);
+
+      throw Exception(decoded['message'] ?? 'Failed to delete subject');
     }
 
     final decoded = jsonDecode(response.body);

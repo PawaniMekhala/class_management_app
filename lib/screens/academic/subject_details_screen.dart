@@ -203,7 +203,7 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
       await AppMessageDialog.show(
         context,
         title: 'Delete Failed',
-        message: error.toString(),
+        message: error.toString().replaceFirst('Exception: ', ''),
         type: AppMessageType.error,
       );
     }
