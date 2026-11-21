@@ -261,13 +261,25 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final academicProvider = context.watch<AcademicSubjectProvider>();
+    // final academicProvider = context.watch<AcademicSubjectProvider>();
 
-    final educationCategories = academicProvider.allSubjects
-        .map((subject) => subject.educationCategory)
-        .where((category) => category.isNotEmpty)
-        .toSet()
-        .toList();
+    // final educationCategories = academicProvider.allSubjects
+    //     .map((subject) => subject.educationCategory)
+    //     .where((category) => category.isNotEmpty)
+    //     .toSet()
+    //     .toList();
+
+    const allEducationCategories = [
+      'Nursery',
+      'Primary',
+      'Secondary',
+      'AdvancedLevel',
+      'Higher',
+    ];
+
+    final educationCategories = _subjectType == 'Module'
+        ? ['Higher']
+        : allEducationCategories;
 
     // Keep the selected category available while the API data loads.
     if (_educationCategory != null &&
@@ -364,9 +376,20 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                       // value: _isModule,
                       value: _subjectType == 'Module',
                       activeThumbColor: AppColors.primary,
+                      // onChanged: (value) {
+                      //   setState(() {
+                      //     _subjectType = value ? 'Module' : 'Subject';
+                      //   });
+                      // },
                       onChanged: (value) {
                         setState(() {
                           _subjectType = value ? 'Module' : 'Subject';
+
+                          if (value) {
+                            _educationCategory = 'Higher';
+                            _masterSubjectId = null;
+                            _masterSubjectName = null;
+                          }
                         });
                       },
                     ),
