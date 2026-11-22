@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../models/payment_plan_model.dart';
 import '../../providers/payment_plan_provider.dart';
 import 'payment_plan_details_screen.dart';
 
@@ -51,59 +50,46 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
     return value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2);
   }
 
-  String _subtitle(PaymentPlanModel plan) {
-    String details;
+  String _subtitle(dynamic plan) {
+    final amount = 'Rs. ${_money(plan.fee)}';
 
-    switch (plan.type) {
-      case 'one_time':
-        details = 'One-time · Rs. ${_money(plan.amount)} once';
-        break;
-      case 'time_based':
-        details =
-            'Time based · Rs. ${_money(plan.amount)} / '
-            '${(plan.period ?? 'period').toLowerCase()}';
-        break;
-      case 'attendance_based':
-        details =
-            'Attendance based · Rs. ${_money(plan.amount)} '
-            'for ${plan.sessionCount ?? 0} sessions';
-        break;
-      case 'installments':
-        details =
-            'Installments · Rs. ${_money(plan.amount)} '
-            'in ${plan.installmentCount ?? 0} installments';
-        break;
-      case 'free_card':
-        details =
-            'Free card · Free'
-            '${plan.reason == null ? '' : ' · ${plan.reason}'}';
-        break;
+    switch (plan.planType) {
+      case 'OneTime':
+        return 'One-time · $amount once';
+
+      case 'TimeBased':
+        return 'Time based · $amount / '
+            '${(plan.period ?? 'period').toString().toLowerCase()}';
+
+      case 'AttendanceBased':
+        return 'Attendance based · $amount '
+            'for ${plan.numberOfSessions ?? 0} sessions';
+
+      case 'Installment':
+        return 'Installments · $amount '
+            'in ${plan.numberOfInstallments ?? 0} installments';
+
+      case 'FreeCard':
+        final eligibility = plan.freeCardEligibility;
+        return 'Free card · Free'
+            '${eligibility == null || eligibility.isEmpty ? '' : ' · $eligibility'}';
+
       default:
-        details = 'Other payment · Rs. ${_money(plan.amount)}';
+        return 'Payment plan · $amount';
     }
-
-    if (plan.discounts.isNotEmpty) {
-      details += ' · ${plan.discounts.length} discounts';
-    }
-
-    if (plan.classCount > 0) {
-      details += ' · ${plan.classCount} classes';
-    }
-
-    return details;
   }
 
   IconData _iconFor(String type) {
     switch (type) {
-      case 'one_time':
+      case 'OneTime':
         return Icons.receipt_long_outlined;
-      case 'time_based':
+      case 'TimeBased':
         return Icons.calendar_month_outlined;
-      case 'attendance_based':
+      case 'AttendanceBased':
         return Icons.confirmation_number_outlined;
-      case 'installments':
+      case 'Installment':
         return Icons.view_column_outlined;
-      case 'free_card':
+      case 'FreeCard':
         return Icons.card_giftcard_outlined;
       default:
         return Icons.payments_outlined;
@@ -114,6 +100,8 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
   Widget build(BuildContext context) {
     return Consumer<PaymentPlanProvider>(
       builder: (context, provider, _) {
+        final plans = provider.plans;
+
         return Column(
           children: [
             Padding(
@@ -156,25 +144,25 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
                   ? const Center(child: CircularProgressIndicator())
                   : provider.errorMessage != null
                   ? Center(child: Text(provider.errorMessage!))
-                  : provider.plans.isEmpty
+                  : plans.isEmpty
                   ? const Center(child: Text('No payment plans found'))
                   : RefreshIndicator(
                       onRefresh: () => provider.loadPlans(widget.instituteId),
                       child: ListView.separated(
                         padding: const EdgeInsets.only(bottom: 90),
-                        itemCount: provider.plans.length,
+                        itemCount: plans.length,
                         separatorBuilder: (_, _) => const Divider(
                           height: 1,
                           color: AppColors.profileDivider,
                         ),
                         itemBuilder: (context, index) {
-                          final plan = provider.plans[index];
+                          final plan = plans[index];
 
                           return ListTile(
                             leading: CircleAvatar(
                               backgroundColor: AppColors.moduleIconBackground,
                               child: Icon(
-                                _iconFor(plan.type),
+                                _iconFor(plan.planType),
                                 color: AppColors.primary,
                                 size: 20,
                               ),
@@ -193,47 +181,34 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
                                 color: AppColors.authIcon,
                               ),
                             ),
-                            // onTap: () {
-                            //   final paymentProvider = context
-                            //       .read<PaymentPlanProvider>();
-
-                            //   Navigator.push(
-                            //     context,
-                            //     MaterialPageRoute(
-                            //       builder: (_) => ChangeNotifierProvider.value(
-                            //         value: paymentProvider,
-                            //         child: PaymentPlanDetailsScreen(
-                            //           instituteId: widget.instituteId,
-                            //           planId: plan.id,
-                            //         ),
-                            //       ),
-                            //     ),
-                            //   );
-                            // },
-                            onTap: () async {
+                            trailing: plan.classCount > 0
+                                ? Text(
+                                    '${plan.classCount} classes',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      color: AppColors.authIcon,
+                                    ),
+                                  )
+                                : null,
+                            onTap: () {
                               final paymentProvider = context
                                   .read<PaymentPlanProvider>();
 
-                              final changed = await Navigator.push<bool>(
+                              Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => ChangeNotifierProvider.value(
-                                    value: paymentProvider,
-                                    child: PaymentPlanDetailsScreen(
-                                      instituteId: widget.instituteId,
-                                      planId: plan.id,
-                                    ),
-                                  ),
+                                  builder: (_) =>
+                                      ChangeNotifierProvider<
+                                        PaymentPlanProvider
+                                      >.value(
+                                        value: paymentProvider,
+                                        child: PaymentPlanDetailsScreen(
+                                          instituteId: widget.instituteId,
+                                          planId: plan.id,
+                                        ),
+                                      ),
                                 ),
                               );
-
-                              if (!mounted) return;
-
-                              if (changed == true) {
-                                await paymentProvider.loadPlans(
-                                  widget.instituteId,
-                                );
-                              }
                             },
                           );
                         },

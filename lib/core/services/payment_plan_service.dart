@@ -96,6 +96,114 @@ class PaymentPlanService {
     }
   }
 
+  // CREATE academic payment plan
+  Future<String> createAcademicPaymentPlan(
+    Map<String, dynamic> requestBody,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.paymentPlanCreate),
+        headers: await _getApiHeaders(),
+        body: jsonEncode(requestBody),
+      );
+
+      final Map<String, dynamic> body = jsonDecode(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to create payment plan.',
+        );
+      }
+
+      if (body['isSuccess'] != true) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to create payment plan.',
+        );
+      }
+
+      final data = body['data'] as Map<String, dynamic>;
+      return data['data'].toString();
+    } catch (e) {
+      debugPrint('Create academic payment plan error: $e');
+      rethrow;
+    }
+  }
+
+  // UPDATE academic payment plan
+  Future<String> updateAcademicPaymentPlan(
+    Map<String, dynamic> requestBody,
+  ) async {
+    try {
+      final uri = Uri.parse(ApiConfig.paymentPlanUpdate);
+
+      debugPrint('========== UPDATE PAYMENT PLAN ==========');
+      debugPrint('URL: $uri');
+      debugPrint('REQUEST BODY: ${jsonEncode(requestBody)}');
+
+      final response = await http.post(
+        uri,
+        headers: await _getApiHeaders(),
+        body: jsonEncode(requestBody),
+      );
+
+      debugPrint('STATUS CODE: ${response.statusCode}');
+      debugPrint('RESPONSE BODY: ${response.body}');
+
+      final Map<String, dynamic> body = jsonDecode(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to update payment plan.',
+        );
+      }
+
+      if (body['isSuccess'] != true) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to update payment plan.',
+        );
+      }
+
+      final data = body['data'] as Map<String, dynamic>;
+      return data['data'].toString();
+    } catch (e, stackTrace) {
+      debugPrint('UPDATE PAYMENT PLAN ERROR: $e');
+      debugPrint('STACK TRACE: $stackTrace');
+      rethrow;
+    }
+  }
+
+  // DELETE academic payment plan
+  Future<void> deleteAcademicPaymentPlan(String id) async {
+    try {
+      final uri = Uri.parse(ApiConfig.paymentPlanDelete)
+          .replace(queryParameters: {'id': id});
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      final Map<String, dynamic> body = jsonDecode(response.body);
+
+      debugPrint('========== DELETE PAYMENT PLAN ==========');
+      debugPrint('URL: $uri');
+      debugPrint('STATUS CODE: ${response.statusCode}');
+      debugPrint('RESPONSE BODY: ${response.body}');
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to delete payment plan.',
+        );
+      }
+
+      if (body['isSuccess'] != true) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to delete payment plan.',
+        );
+      }
+    } catch (e) {
+      debugPrint('Delete academic payment plan error: $e');
+      rethrow;
+    }
+  }
+
   static final List<PaymentPlanModel> _plans = [
     const PaymentPlanModel(
       id: 1,

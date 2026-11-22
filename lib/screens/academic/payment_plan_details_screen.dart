@@ -3,13 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/payment_plan_service.dart';
-import '../../models/payment_plan_model.dart';
+import '../../models/academic_payment_plan_model.dart';
 import '../../providers/payment_plan_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 
 class PaymentPlanDetailsScreen extends StatefulWidget {
   final int instituteId;
-  final int? planId;
+  final String? planId;
 
   const PaymentPlanDetailsScreen({
     super.key,
@@ -31,27 +31,27 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   final _description = TextEditingController();
   final _reason = TextEditingController();
   final _sessions = TextEditingController();
+  final _creditExpiryDays = TextEditingController();
   final _installments = TextEditingController();
   final _customPeriod = TextEditingController();
+  final _dueDayOfMonth = TextEditingController();
   final _teacherShare = TextEditingController(text: '70');
-  final _instituteShare = TextEditingController(text: '30');
 
-  final List<PaymentDiscount> _discounts = [];
+  final List<AcademicPaymentDiscountModel> _discounts = [];
   final List<TextEditingController> _installmentAmountControllers = [];
-  final List<DateTime?> _installmentDueDates = [];
+  final List<TextEditingController> _installmentDueAfterDaysControllers = [];
 
-  PaymentPlanModel? _original;
+  AcademicPaymentPlanModel? _apiOriginal;
   String _type = 'one_time';
   String _period = 'Monthly';
   String _paymentDue = 'First week of the month';
   DateTime? _dueDate;
-  DateTime? _creditExpiry;
   bool _equalInstallments = true;
   bool _isLoading = true;
   bool _isSaving = false;
 
   bool get _isNew => widget.planId == null;
-  bool get _typeLocked => (_original?.classCount ?? 0) > 0;
+  bool get _typeLocked => (_apiOriginal?.classCount ?? 0) > 0;
 
   static const _types = {
     'one_time': 'One-time',
@@ -71,57 +71,90 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   Future<void> _load() async {
     try {
       if (!_isNew) {
-        final plans = await _service.getPlans(widget.instituteId);
-        PaymentPlanModel? found;
+        final plan = await _service.getAcademicPaymentPlanById(widget.planId!);
 
-        for (final plan in plans) {
-          if (plan.id == widget.planId) {
-            found = plan;
+        _apiOriginal = plan;
+
+        // Load discounts returned by the API.
+        _discounts
+          ..clear()
+          ..addAll(plan.discounts);
+
+        // Load installment amounts returned by the API.
+        _syncInstallmentFields(plan.installments.length);
+
+        for (var i = 0; i < plan.installments.length; i++) {
+          _installmentAmountControllers[i].text = plan.installments[i].amount
+              .toStringAsFixed(2);
+
+          _installmentDueAfterDaysControllers[i].text = plan
+              .installments[i]
+              .dueAfterDays
+              .toString();
+        }
+
+        _name.text = plan.name;
+        _amount.text = plan.fee.toStringAsFixed(2);
+        _description.text = plan.description;
+        _reason.text = plan.freeCardEligibility ?? '';
+
+        _sessions.text = plan.numberOfSessions?.toString() ?? '';
+        _creditExpiryDays.text = plan.creditExpiryDays?.toString() ?? '';
+        _installments.text = plan.numberOfInstallments?.toString() ?? '';
+
+        _teacherShare.text = plan.teacherSharePercent.toStringAsFixed(0);
+
+        switch (plan.planType) {
+          case 'OneTime':
+            _type = 'one_time';
             break;
-          }
+          case 'TimeBased':
+            _type = 'time_based';
+            break;
+          case 'AttendanceBased':
+            _type = 'attendance_based';
+            break;
+          case 'Installment':
+            _type = 'installments';
+            break;
+          case 'FreeCard':
+            _type = 'free_card';
+            break;
+          default:
+            _type = 'one_time';
         }
 
-        if (found == null) throw Exception('Plan not found');
+        _period = plan.period ?? 'Monthly';
 
-        _original = found;
-        _name.text = found.name;
-        _amount.text = found.amount.toStringAsFixed(0);
-        _description.text = found.description;
-        _reason.text = found.reason ?? '';
-        _sessions.text = found.sessionCount?.toString() ?? '';
-        _installments.text = found.installmentCount?.toString() ?? '';
-        _teacherShare.text = found.teacherPercentage.toStringAsFixed(0);
-        _instituteShare.text = found.institutePercentage.toStringAsFixed(0);
-
-        _type = found.type;
-        _period = found.period ?? 'Monthly';
-        _paymentDue = found.paymentDue ?? 'First week of the month';
-        _dueDate = found.dueDate;
-        _creditExpiry = found.creditExpiry;
-        _discounts.addAll(found.discounts);
-
-        _equalInstallments =
-            found.installmentAmounts.isEmpty ||
-            found.installmentAmounts.every(
-              (amount) => amount == found!.installmentAmounts.first,
-            );
-
-        if (!_equalInstallments) {
-          for (final amount in found.installmentAmounts) {
-            _installmentAmountControllers.add(
-              TextEditingController(text: amount.toStringAsFixed(2)),
-            );
-            _installmentDueDates.add(null);
-          }
+        switch (plan.dueRule) {
+          case 'BeforeClass':
+            _paymentDue = 'Before class';
+            break;
+          case 'FirstWeekOfMonth':
+            _paymentDue = 'First week of the month';
+            break;
+          case 'SpecificDayOfMonth':
+            _paymentDue = 'Specific day of the month';
+            _dueDayOfMonth.text = plan.dueDayOfMonth?.toString() ?? '';
+            break;
+          case 'SpecificDate':
+            _paymentDue = 'Specific date';
+            break;
         }
+
+        _dueDate = plan.dueDate;
       }
 
-      if (mounted) setState(() => _isLoading = false);
-    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    } catch (error) {
       if (!mounted) return;
+
       setState(() => _isLoading = false);
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to load payment plan.')),
+        SnackBar(content: Text('Unable to load payment plan: $error')),
       );
     }
   }
@@ -149,6 +182,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     TextEditingController controller, {
     bool requiredField = false,
     bool numeric = false,
+    bool integerOnly = false,
     int lines = 1,
   }) {
     return TextFormField(
@@ -165,11 +199,42 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
           return 'Required field';
         }
         if (numeric && requiredField) {
-          final number = double.tryParse(value ?? '');
-          if (number == null || number <= 0) {
-            return 'Enter a value greater than zero';
+          if (integerOnly) {
+            final number = int.tryParse(value ?? '');
+            if (number == null || number <= 0) {
+              return 'Enter a whole number greater than zero';
+            }
+          } else {
+            final number = double.tryParse(value ?? '');
+            if (number == null || number <= 0) {
+              return 'Enter a value greater than zero';
+            }
           }
         }
+        return null;
+      },
+    );
+  }
+
+  Widget _daysAfterEnrollmentField(
+    int installmentNumber,
+    TextEditingController controller,
+  ) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      cursorColor: AppColors.primary,
+      style: const TextStyle(color: AppColors.authHeading, fontSize: 13),
+      decoration: _decoration(
+        'Installment $installmentNumber due after (days)',
+      ),
+      validator: (value) {
+        final days = int.tryParse(value ?? '');
+
+        if (days == null || days < 0) {
+          return 'Enter 0 or more days';
+        }
+
         return null;
       },
     );
@@ -237,12 +302,12 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   void _syncInstallmentFields(int count) {
     while (_installmentAmountControllers.length < count) {
       _installmentAmountControllers.add(TextEditingController());
-      _installmentDueDates.add(null);
+      _installmentDueAfterDaysControllers.add(TextEditingController());
     }
 
     while (_installmentAmountControllers.length > count) {
       _installmentAmountControllers.removeLast().dispose();
-      _installmentDueDates.removeLast();
+      _installmentDueAfterDaysControllers.removeLast().dispose();
     }
   }
 
@@ -292,6 +357,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
             _dropdown('Payment due', _paymentDue, [
               'Before class',
               'First week of the month',
+              'Specific day of the month',
               'Specific date',
             ], (value) => setState(() => _paymentDue = value!)),
             if (_paymentDue == 'Specific date') ...[
@@ -300,6 +366,23 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                 'Select due date',
                 _dueDate,
                 (date) => _dueDate = date,
+              ),
+            ],
+            if (_paymentDue == 'Specific day of the month') ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _dueDayOfMonth,
+                keyboardType: TextInputType.number,
+                decoration: _decoration('Due day of the month (1–31)'),
+                validator: (value) {
+                  final day = int.tryParse(value ?? '');
+
+                  if (day == null || day < 1 || day > 31) {
+                    return 'Enter a day between 1 and 31';
+                  }
+
+                  return null;
+                },
               ),
             ],
           ],
@@ -313,14 +396,17 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               _sessions,
               requiredField: true,
               numeric: true,
+              integerOnly: true,
             ),
             const SizedBox(height: 12),
             _field('Fee (Rs.)', _amount, requiredField: true, numeric: true),
             const SizedBox(height: 12),
-            _dateField(
-              'Credit expiry (optional)',
-              _creditExpiry,
-              (date) => _creditExpiry = date,
+            _field(
+              'Credit expiry (days)',
+              _creditExpiryDays,
+              requiredField: true,
+              numeric: true,
+              integerOnly: true,
             ),
           ],
         );
@@ -328,9 +414,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       case 'installments':
         final count = int.tryParse(_installments.text) ?? 0;
         final safeCount = count.clamp(0, 36);
-        if (!_equalInstallments) {
-          _syncInstallmentFields(safeCount);
-        }
+        _syncInstallmentFields(safeCount);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,22 +457,24 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                 style: const TextStyle(fontSize: 11, color: AppColors.authIcon),
               ),
             ],
-            if (!_equalInstallments)
-              for (var i = 0; i < safeCount; i++) ...[
-                const SizedBox(height: 12),
+            for (var i = 0; i < safeCount; i++) ...[
+              const SizedBox(height: 12),
+
+              if (!_equalInstallments)
                 _field(
                   'Installment ${i + 1} amount (Rs.)',
                   _installmentAmountControllers[i],
                   requiredField: true,
                   numeric: true,
                 ),
-                const SizedBox(height: 6),
-                _dateField(
-                  'Installment ${i + 1} due date (optional)',
-                  _installmentDueDates[i],
-                  (date) => _installmentDueDates[i] = date,
-                ),
-              ],
+
+              if (!_equalInstallments) const SizedBox(height: 6),
+
+              _daysAfterEnrollmentField(
+                i + 1,
+                _installmentDueAfterDaysControllers[i],
+              ),
+            ],
           ],
         );
 
@@ -435,7 +521,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     final value = TextEditingController();
     String type = 'percentage';
 
-    final result = await showDialog<PaymentDiscount>(
+    final result = await showDialog<AcademicPaymentDiscountModel>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => AlertDialog(
@@ -493,10 +579,13 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
                 Navigator.pop(
                   dialogContext,
-                  PaymentDiscount(
+                  AcademicPaymentDiscountModel(
                     name: name.text.trim(),
-                    type: type,
+                    discountType: type == 'percentage'
+                        ? 'Percentage'
+                        : 'FixedAmount',
                     value: amount,
+                    isPercentage: type == 'percentage',
                   ),
                 );
               },
@@ -544,7 +633,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               style: const TextStyle(fontSize: 12),
             ),
             subtitle: Text(
-              _discounts[i].type == 'percentage'
+              _discounts[i].isPercentage
                   ? 'Percentage · ${_discounts[i].value}%'
                   : 'Fixed amount · Rs. ${_discounts[i].value}',
               style: const TextStyle(fontSize: 11),
@@ -559,6 +648,9 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   }
 
   Widget _contributionSection() {
+    final teacher = double.tryParse(_teacherShare.text) ?? 0;
+    final institute = 100 - teacher;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -572,35 +664,43 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
         ),
         const SizedBox(height: 5),
         const Text(
-          'Divide the collected payment between the teacher '
-          'and the institute.',
+          'Enter the teacher percentage. The institute percentage '
+          'will be calculated automatically.',
           style: TextStyle(fontSize: 11, color: AppColors.authIcon),
         ),
         const SizedBox(height: 12),
+
         Row(
           children: [
             Expanded(
               child: TextFormField(
                 controller: _teacherShare,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: _decoration('Teacher %'),
                 validator: _percentageValidator,
+                onChanged: (_) => setState(() {}),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: TextFormField(
-                controller: _instituteShare,
-                keyboardType: TextInputType.number,
+              child: InputDecorator(
                 decoration: _decoration('Institute %'),
-                validator: _percentageValidator,
+                child: Text(
+                  '${institute.toStringAsFixed(institute == institute.roundToDouble() ? 0 : 2)}%',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.authHeading,
+                  ),
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         const Text(
-          'Both percentages must add up to 100%.',
+          'Teacher and institute percentages always total 100%.',
           style: TextStyle(fontSize: 11, color: AppColors.authIcon),
         ),
       ],
@@ -618,18 +718,26 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   Future<void> _save() async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    final teacher = double.tryParse(_teacherShare.text) ?? 0;
-    final institute = double.tryParse(_instituteShare.text) ?? 0;
-
-    if ((teacher + institute - 100).abs() > 0.001) {
+    // The API does not currently support Other payments.
+    if (_type == 'other') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Teacher and institute shares must total 100%.'),
+          content: Text('Other payment plans are not currently supported.'),
         ),
       );
       return;
     }
 
+    final teacher = double.tryParse(_teacherShare.text) ?? 0;
+
+    if (teacher < 0 || teacher > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Teacher percentage must be between 0 and 100.'),
+        ),
+      );
+      return;
+    }
     if (_type == 'time_based' &&
         _paymentDue == 'Specific date' &&
         _dueDate == null) {
@@ -637,6 +745,17 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
         const SnackBar(content: Text('Select a payment due date.')),
       );
       return;
+    }
+
+    if (_type == 'time_based' && _period == 'Custom') {
+      final days = int.tryParse(_customPeriod.text.trim());
+
+      if (days == null || days <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter a valid custom period in days.')),
+        );
+        return;
+      }
     }
 
     final amount = _type == 'free_card'
@@ -647,14 +766,16 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
         ? int.parse(_installments.text.trim())
         : null;
 
-    List<double> installmentAmounts = [];
+    List<Map<String, dynamic>> installmentRequest = [];
 
     if (_type == 'installments') {
+      List<double> installmentAmounts = [];
+
       if (_equalInstallments) {
-        // Rounded to cents, with any remainder in the last installment.
         final cents = (amount * 100).round();
         final baseCents = cents ~/ count!;
         final remainder = cents - baseCents * count;
+
         installmentAmounts = List.generate(
           count,
           (i) => (baseCents + (i == count - 1 ? remainder : 0)) / 100,
@@ -680,54 +801,112 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
           return;
         }
       }
+
+      installmentRequest = List.generate(count!, (i) {
+        return {
+          'installmentNo': i + 1,
+          'amount': installmentAmounts[i],
+          'dueAfterDays': int.parse(
+            _installmentDueAfterDaysControllers[i].text.trim(),
+          ),
+        };
+      });
     }
 
-    final plan = PaymentPlanModel(
-      id: _original?.id ?? 0,
-      instituteId: widget.instituteId,
-      name: _name.text.trim(),
-      type: _type,
-      amount: amount,
-      period: _type == 'time_based'
-          ? (_period == 'Custom' ? _customPeriod.text.trim() : _period)
+    final planType = {
+      'one_time': 'OneTime',
+      'time_based': 'TimeBased',
+      'attendance_based': 'AttendanceBased',
+      'installments': 'Installment',
+      'free_card': 'FreeCard',
+    }[_type]!;
+
+    String? dueRule;
+
+    if (_type == 'time_based') {
+      dueRule = {
+        'Before class': 'BeforeClass',
+        'First week of the month': 'FirstWeekOfMonth',
+        'Specific day of the month': 'SpecificDayOfMonth',
+        'Specific date': 'SpecificDate',
+      }[_paymentDue];
+    }
+
+    final requestBody = <String, dynamic>{
+      'name': _name.text.trim(),
+      'planType': planType,
+      'fee': amount,
+      'period': _type == 'time_based' ? _period : null,
+      'customPeriodDays': _type == 'time_based' && _period == 'Custom'
+          ? int.parse(_customPeriod.text.trim())
           : null,
-      paymentDue: _type == 'time_based' ? _paymentDue : null,
-      dueDate: _dueDate,
-      sessionCount: _type == 'attendance_based'
-          ? int.tryParse(_sessions.text)
+      'dueRule': dueRule,
+      'dueDayOfMonth':
+          _type == 'time_based' && _paymentDue == 'Specific day of the month'
+          ? int.parse(_dueDayOfMonth.text.trim())
           : null,
-      creditExpiry: _creditExpiry,
-      installmentCount: count,
-      installmentAmounts: installmentAmounts,
-      description: _description.text.trim(),
-      reason: _reason.text.trim(),
-      discounts: List.of(_discounts),
-      teacherPercentage: teacher,
-      institutePercentage: institute,
-      classCount: _original?.classCount ?? 0,
-    );
+      'dueDate': _type == 'time_based' && _paymentDue == 'Specific date'
+          ? _dueDate?.toIso8601String()
+          : _type == 'one_time'
+          ? _dueDate?.toIso8601String()
+          : null,
+      'numberOfSessions': _type == 'attendance_based'
+          ? int.parse(_sessions.text.trim())
+          : null,
+      'creditExpiryDays': _type == 'attendance_based'
+          ? int.parse(_creditExpiryDays.text.trim())
+          : null,
+      'numberOfInstallments': count,
+      'freeCardEligibility': _type == 'free_card' ? _reason.text.trim() : null,
+      'description': _description.text.trim(),
+      'teacherSharePercent': teacher,
+      'installments': installmentRequest,
+      'discounts': _discounts.map((discount) {
+        return {
+          'id': discount.id,
+          'name': discount.name,
+          'discountType': discount.discountType,
+          'value': discount.value,
+          'isPercentage': discount.isPercentage,
+        };
+      }).toList(),
+    };
 
     setState(() => _isSaving = true);
 
     try {
-      await context.read<PaymentPlanProvider>().savePlan(plan);
+      if (_isNew) {
+        await _service.createAcademicPaymentPlan(requestBody);
+      } else {
+        requestBody['id'] = _apiOriginal!.id;
+        await _service.updateAcademicPaymentPlan(requestBody);
+      }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Demo payment plan saved.')));
+
+      await context.read<PaymentPlanProvider>().loadPlans(widget.instituteId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment plan saved successfully.')),
+      );
+
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Unable to save: $error')));
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 
   Future<void> _delete() async {
-    if (_original == null) return;
+    if (_apiOriginal == null) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -754,7 +933,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     try {
       await context.read<PaymentPlanProvider>().deletePlan(
         widget.instituteId,
-        _original!.id,
+        _apiOriginal!.id,
       );
 
       if (!mounted) return;
@@ -774,11 +953,13 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       _description,
       _reason,
       _sessions,
+      _creditExpiryDays,
       _installments,
       _customPeriod,
       _teacherShare,
-      _instituteShare,
+      _dueDayOfMonth,
       ..._installmentAmountControllers,
+      ..._installmentDueAfterDaysControllers,
     ]) {
       controller.dispose();
     }
@@ -793,12 +974,12 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
         title: Text(
-          _isNew ? 'New payment plan' : (_original?.name ?? 'Payment plan'),
+          _isNew ? 'New payment plan' : (_apiOriginal?.name ?? 'Payment plan'),
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          if (!_isNew && _original != null)
+          if (!_isNew && _apiOriginal != null)
             IconButton(
               tooltip: 'Delete payment plan',
               icon: const Icon(Icons.delete_outline),
@@ -808,7 +989,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : (!_isNew && _original == null)
+          : (!_isNew && _apiOriginal == null)
           ? const Center(child: Text('Payment plan not found'))
           : Form(
               key: _formKey,
@@ -830,7 +1011,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 6, 0, 12),
                       child: Text(
-                        'In use by ${_original!.classCount} classes '
+                        'In use by ${_apiOriginal!.classCount} classes '
                         '— the type cannot change',
                         style: const TextStyle(
                           fontSize: 10,
