@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../models/academic_course_model.dart';
+import '../../models/academic_course_api_model.dart';
 
 class AcademicCourseTile extends StatelessWidget {
-  final AcademicCourseModel course;
+  final AcademicCourseApiModel course;
   final VoidCallback onTap;
 
   const AcademicCourseTile({
@@ -46,9 +46,11 @@ class AcademicCourseTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${course.category} · '
+                    // '${course.category} · '
+                    '${course.courseType} · '
                     '${course.durationMonths} months · '
-                    '${course.moduleIds.length} modules · '
+                    // '${course.moduleIds.length} modules · '
+                    '${course.modules.length} modules · '
                     '${course.code}',
                     style: const TextStyle(
                       fontSize: 11,

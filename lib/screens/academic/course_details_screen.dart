@@ -4,13 +4,16 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/academic_course_service.dart';
 import '../../core/services/academic_subject_service.dart';
-import '../../models/academic_course_model.dart';
+import '../../models/academic_course_api_model.dart';
+import '../../models/academic_payment_plan_model.dart';
+import '../../core/services/payment_plan_service.dart';
 import '../../providers/academic_course_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class CourseDetailsScreen extends StatefulWidget {
   final int instituteId;
-  final int? courseId;
+  final String? courseId;
 
   const CourseDetailsScreen({
     super.key,
@@ -26,6 +29,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _service = AcademicCourseService();
   final _subjectService = AcademicSubjectService();
+  final _paymentPlanService = PaymentPlanService();
 
   final _nameController = TextEditingController();
   final _durationController = TextEditingController();
@@ -35,28 +39,19 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   final _categories = const [
     'Certificate',
     'Diploma',
-    'Higher Diploma',
+    // 'Higher Diploma',
     'Degree',
-    'Short Course',
-    'Other',
+    // 'Short Course',
+    // 'Other',
   ];
 
-  // Temporary module options matching the screenshot.
-  // Replace with module records from AcademicSubjectService.
-  final Map<int, String> _demoModuleNames = {
-    101: 'Programming Fundamentals',
-    102: 'Database Systems',
-    103: 'Web Development',
-    11: 'Computer Networks',
-  };
-
-  AcademicCourseModel? _original;
-  List<CoursePaymentPlanOption> _paymentPlans = [];
-  Map<int, String> _moduleNames = {};
+  AcademicCourseApiModel? _original;
+  List<AcademicPaymentPlanModel> _paymentPlans = [];
+  Map<String, String> _moduleNames = {};
 
   String? _category;
-  int? _paymentPlanId;
-  final List<int> _moduleIds = [];
+  String? _paymentPlanId;
+  final List<String> _moduleIds = [];
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -71,11 +66,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   Future<void> _loadDetails() async {
     try {
-      final courses = await _service.getCourses(widget.instituteId);
-      final plans = await _service.getPaymentPlans(widget.instituteId);
+      final courses = await _service.getCourses();
+      final plans = await _paymentPlanService.getAcademicPaymentPlans();
       final subjects = await _subjectService.getSubjects(widget.instituteId);
 
-      AcademicCourseModel? course;
+      AcademicCourseApiModel? course;
 
       if (!_isNew) {
         for (final item in courses) {
@@ -94,11 +89,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         _original = course;
         _paymentPlans = plans;
 
-        // Real institute modules take priority.
         _moduleNames = {
-          if (widget.instituteId == 1) ..._demoModuleNames,
           for (final subject in subjects)
-            if (subject.isModule) subject.id: subject.name,
+            if (subject.subjectType.toLowerCase() == 'module')
+              subject.id: subject.name,
         };
 
         if (course != null) {
@@ -106,19 +100,22 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           _durationController.text = course.durationMonths.toString();
           _codeController.text = course.code;
           _descriptionController.text = course.description;
-          _category = course.category;
+          _category = course.courseType;
           _paymentPlanId = course.paymentPlanId;
-          _moduleIds.addAll(course.moduleIds);
+          _moduleIds.addAll(course.modules.map((module) => module.subjectId));
         }
 
         _isLoading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _isLoading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to load course details.')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Unable to Load Course',
+        message: error.toString().replaceFirst('Exception: ', ''),
+        type: AppMessageType.error,
       );
     }
   }
@@ -128,7 +125,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         .where((entry) => !_moduleIds.contains(entry.key))
         .toList();
 
-    final selectedId = await showModalBottomSheet<int>(
+    final selectedId = await showModalBottomSheet<String>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: SizedBox(
@@ -172,11 +169,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   Future<void> _saveCourse() async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    final course = AcademicCourseModel(
-      id: _original?.id ?? 0,
-      instituteId: widget.instituteId,
+    final course = AcademicCourseApiModel(
+      id: _original?.id ?? '',
       name: _nameController.text.trim(),
-      category: _category!,
+      courseType: _category!,
       durationMonths: int.parse(_durationController.text.trim()),
       code: _codeController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -191,16 +187,24 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Demo course saved.')));
-
-      Navigator.pop(context, true);
-    } catch (_) {
+      await AppMessageDialog.show(
+        context,
+        title: 'Course Saved',
+        message: 'The course has been saved successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
+    } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      await AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to save course.')));
+        title: 'Unable to Save Course',
+        message: error.toString().replaceFirst('Exception: ', ''),
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -236,13 +240,25 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (_) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(
+      await AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to delete course.')));
+        title: 'Course Deleted',
+        message: 'The course has been deleted successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
+    } catch (error) {
+      if (!mounted) return;
+      debugPrint('DELETE SUBJECT ERROR: $error');
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Unable to delete course.',
+        message: error.toString().replaceFirst('Exception: ', ''),
+        type: AppMessageType.error,
+      );
     }
   }
 
@@ -389,7 +405,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  DropdownButtonFormField<int>(
+                  DropdownButtonFormField<String>(
                     initialValue: _paymentPlanId,
                     isExpanded: true,
                     decoration: const InputDecoration(
@@ -399,12 +415,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                       border: OutlineInputBorder(),
                     ),
                     items: [
-                      const DropdownMenuItem<int>(
-                        value: -1,
+                      const DropdownMenuItem<String>(
+                        value: null,
                         child: Text('No payment plan'),
                       ),
                       ..._paymentPlans.map(
-                        (plan) => DropdownMenuItem(
+                        (plan) => DropdownMenuItem<String>(
                           value: plan.id,
                           child: Text(
                             plan.name,
@@ -416,7 +432,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     ],
                     onChanged: (value) {
                       setState(() {
-                        _paymentPlanId = value == -1 ? null : value;
+                        _paymentPlanId = value;
                       });
                     },
                   ),

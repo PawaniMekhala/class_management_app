@@ -1,5 +1,5 @@
 class AcademicCourseModel {
-  final int id;
+  final String id;
   final int instituteId;
   final String name;
   final String category;
@@ -7,7 +7,7 @@ class AcademicCourseModel {
   final String code;
   final String description;
   final int? paymentPlanId;
-  final List<int> moduleIds;
+  final List<String> moduleIds;
 
   const AcademicCourseModel({
     required this.id,
@@ -23,7 +23,8 @@ class AcademicCourseModel {
 
   factory AcademicCourseModel.fromJson(Map<String, dynamic> json) {
     return AcademicCourseModel(
-      id: (json['id'] as num).toInt(),
+      // id: (json['id'] as num).toInt(),
+      id: json['id']?.toString() ?? '',
       instituteId: (json['institute_id'] as num).toInt(),
       name: json['name'] as String,
       category: json['category'] as String,
@@ -32,7 +33,7 @@ class AcademicCourseModel {
       description: json['description'] as String? ?? '',
       paymentPlanId: (json['payment_plan_id'] as num?)?.toInt(),
       moduleIds: (json['module_ids'] as List<dynamic>? ?? [])
-          .map((id) => (id as num).toInt())
+          .map((id) => id.toString())
           .toList(),
     );
   }

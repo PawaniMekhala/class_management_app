@@ -1,110 +1,161 @@
-import '../../models/academic_course_model.dart';
-import 'payment_plan_service.dart';
+import 'dart:convert';
 
-class CoursePaymentPlanOption {
-  final int id;
-  final String name;
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
-  const CoursePaymentPlanOption({required this.id, required this.name});
-}
+import '../config/api_config.dart';
+import 'token_storage_service.dart';
+import '../../models/academic_course_api_model.dart';
 
 class AcademicCourseService {
-  static final List<AcademicCourseModel> _courses = [
-    const AcademicCourseModel(
-      id: 1,
-      instituteId: 1,
-      name: 'Diploma in Information Technology',
-      category: 'Diploma',
-      durationMonths: 12,
-      code: 'DIT',
-      description:
-          'One-year diploma covering programming, databases, '
-          'web and networking.',
-      paymentPlanId: 1,
-      moduleIds: [101, 102, 103, 11],
-    ),
-  ];
+  final TokenStorageService _tokenStorage = TokenStorageService();
 
-  Future<List<AcademicCourseModel>> getCourses(int instituteId) async {
-    // TO DO BACKEND:
-    // GET /api/institutes/{instituteId}/courses
+  // GET ALL COURSES
+  Future<List<AcademicCourseApiModel>> getCourses() async {
+    final token = await _tokenStorage.getAccessToken();
 
-    await Future.delayed(const Duration(milliseconds: 250));
-
-    return _courses
-        .where((course) => course.instituteId == instituteId)
-        .toList();
-  }
-
-  Future<List<CoursePaymentPlanOption>> getPaymentPlans(int instituteId) async {
-    // TO DO BACKEND:
-    // GET /api/institutes/{instituteId}/payment-plans
-
-    // await Future.delayed(const Duration(milliseconds: 150));
-
-    // if (instituteId != 1) return [];
-    final plans = await PaymentPlanService().getPlans(instituteId);
-
-    return plans.map((plan) {
-      return CoursePaymentPlanOption(id: plan.id, name: plan.name);
-    }).toList();
-  }
-
-  Future<AcademicCourseModel> saveCourse(AcademicCourseModel course) async {
-    // TO DO BACKEND:
-    // POST /api/institutes/{instituteId}/courses
-    // PATCH /api/institutes/{instituteId}/courses/{courseId}
-
-    await Future.delayed(const Duration(milliseconds: 350));
-
-    if (course.id == 0) {
-      final nextId = _courses.isEmpty
-          ? 1
-          : _courses.map((c) => c.id).reduce((a, b) => a > b ? a : b) + 1;
-
-      final created = AcademicCourseModel(
-        id: nextId,
-        instituteId: course.instituteId,
-        name: course.name,
-        category: course.category,
-        durationMonths: course.durationMonths,
-        code: course.code,
-        description: course.description,
-        paymentPlanId: course.paymentPlanId,
-        moduleIds: List.of(course.moduleIds),
-      );
-
-      _courses.add(created);
-      return created;
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired.');
     }
 
-    final index = _courses.indexWhere(
-      (c) => c.id == course.id && c.instituteId == course.instituteId,
+    final response = await http.get(
+      Uri.parse(ApiConfig.coursesGetAll),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
     );
 
-    if (index == -1) {
-      throw Exception('Course not found');
+    debugPrint('========== COURSE GET ALL ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load courses');
     }
 
-    _courses[index] = course;
+    final decoded = jsonDecode(response.body);
+
+    if (decoded['isSuccess'] != true) {
+      throw Exception(decoded['message'] ?? 'Unable to load courses');
+    }
+
+    final List<dynamic> data = decoded['data']['data'];
+
+    return data.map((json) => AcademicCourseApiModel.fromJson(json)).toList();
+  }
+
+  // GET COURSE BY ID
+  Future<AcademicCourseApiModel> getCourseById(String courseId) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired.');
+    }
+
+    final uri = Uri.parse(ApiConfig.courseGetById)
+        .replace(queryParameters: {'id': courseId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== COURSE GET BY ID ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load course details');
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    if (decoded['isSuccess'] != true) {
+      throw Exception(decoded['message'] ?? 'Unable to load course');
+    }
+
+    final courseData = decoded['data']['data'];
+
+    return AcademicCourseApiModel.fromJson(courseData);
+  }
+
+  // CREATE OR UPDATE COURSE
+  Future<AcademicCourseApiModel> saveCourse(
+    AcademicCourseApiModel course,
+  ) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired.');
+    }
+
+    final isUpdate = course.id.isNotEmpty;
+
+    final url = isUpdate ? ApiConfig.courseUpdate : ApiConfig.courseCreate;
+
+    final response = await http.post(
+      Uri.parse(url),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(course.toJson()),
+    );
+
+    debugPrint(
+      isUpdate
+          ? '========== UPDATE COURSE =========='
+          : '========== CREATE COURSE ==========',
+    );
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        isUpdate ? 'Failed to update course' : 'Failed to create course',
+      );
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    if (decoded['isSuccess'] != true) {
+      throw Exception(
+        decoded['message'] ??
+            (isUpdate ? 'Unable to update course' : 'Unable to create course'),
+      );
+    }
+
     return course;
   }
 
-  Future<void> deleteCourse(int instituteId, int courseId) async {
-    // TO DO BACKEND:
-    // DELETE /api/institutes/{instituteId}/courses/{courseId}
-    //
-    // Backend must check active enrollments and payments
-    // before allowing deletion.
+  // DELETE COURSE
+  Future<void> deleteCourse(String courseId) async {
+    final token = await _tokenStorage.getAccessToken();
 
-    await Future.delayed(const Duration(milliseconds: 250));
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired.');
+    }
 
-    final index = _courses.indexWhere(
-      (c) => c.id == courseId && c.instituteId == instituteId,
+    final uri = Uri.parse(ApiConfig.courseDelete)
+        .replace(queryParameters: {'id': courseId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
     );
 
-    if (index == -1) throw Exception('Course not found');
+    debugPrint('========== DELETE COURSE ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
 
-    _courses.removeAt(index);
+    if (response.statusCode != 200) {
+      final decoded = jsonDecode(response.body);
+      throw Exception(decoded['message'] ?? 'Failed to delete course');
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    if (decoded['isSuccess'] != true) {
+      throw Exception(decoded['message'] ?? 'Unable to delete course');
+    }
   }
 }
