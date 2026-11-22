@@ -1,6 +1,101 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+
+import '../../core/config/api_config.dart';
+import '../../models/academic_payment_plan_model.dart';
 import '../../models/payment_plan_model.dart';
+import 'token_storage_service.dart';
 
 class PaymentPlanService {
+  final TokenStorageService _tokenStorage = TokenStorageService();
+
+  Future<Map<String, String>> _getApiHeaders() async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Authentication token not found. Please log in again.');
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  Future<List<AcademicPaymentPlanModel>> getAcademicPaymentPlans({
+    String? type,
+  }) async {
+    try {
+      final uri = Uri.parse(ApiConfig.paymentPlansGetAll).replace(
+        queryParameters: type == null || type.isEmpty ? null : {'type': type},
+      );
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      final Map<String, dynamic> body = jsonDecode(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to load payment plans.',
+        );
+      }
+
+      if (body['isSuccess'] != true) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to load payment plans.',
+        );
+      }
+
+      final data = body['data'] as Map<String, dynamic>;
+      final List<dynamic> plans = data['data'] as List<dynamic>? ?? [];
+
+      return plans
+          .map(
+            (item) => AcademicPaymentPlanModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    } catch (e) {
+      debugPrint('Get academic payment plans error: $e');
+      rethrow;
+    }
+  }
+
+  Future<AcademicPaymentPlanModel> getAcademicPaymentPlanById(String id) async {
+    try {
+      final uri = Uri.parse(ApiConfig.paymentPlanGetById)
+          .replace(queryParameters: {'id': id});
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      final Map<String, dynamic> body = jsonDecode(response.body);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to load payment plan.',
+        );
+      }
+
+      if (body['isSuccess'] != true) {
+        throw Exception(
+          body['message']?.toString() ?? 'Unable to load payment plan.',
+        );
+      }
+
+      final data = body['data'] as Map<String, dynamic>;
+      final planData = data['data'] as Map<String, dynamic>;
+
+      return AcademicPaymentPlanModel.fromJson(planData);
+    } catch (e) {
+      debugPrint('Get academic payment plan by ID error: $e');
+      rethrow;
+    }
+  }
+
   static final List<PaymentPlanModel> _plans = [
     const PaymentPlanModel(
       id: 1,

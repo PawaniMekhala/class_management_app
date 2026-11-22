@@ -60,4 +60,24 @@ class ApiConfig {
   static const String subjectUpdate = '${baseUrl}Academic/UpdateSubject';
 
   static const String subjectDelete = '${baseUrl}Academic/DeleteSubject';
+
+  static const String coursesGetAll = '${baseUrl}Academic/Courses';
+
+  static const String courseGetById = '${baseUrl}Academic/Course';
+
+  static const String courseCreate = '${baseUrl}Academic/CreateCourse';
+
+  static const String courseUpdate = '${baseUrl}Academic/UpdateCourse';
+
+  static const String courseDelete = '${baseUrl}Academic/DeleteCourse';
+
+  static const String paymentPlansGetAll = '${baseUrl}PaymentPlan/GetAll';
+
+  static const String paymentPlanGetById = '${baseUrl}PaymentPlan/GetById';
+
+  static const String paymentPlanCreate = '${baseUrl}PaymentPlan/Create';
+
+  static const String paymentPlanUpdate = '${baseUrl}PaymentPlan/Update';
+
+  static const String paymentPlanDelete = '${baseUrl}PaymentPlan/Delete';
 }
