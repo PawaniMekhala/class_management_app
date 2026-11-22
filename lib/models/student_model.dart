@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 class StudentModel {
-  // Existing fields used by your UI.
+  // Existing fields used by UI.
   final int id;
   final int instituteId;
   final String name;
@@ -78,7 +78,6 @@ class StudentModel {
       grade: json['gradeName']?.toString() ?? '',
       admittedAt: admittedAt,
       mobile: json['mobile']?.toString(),
-      // photoUrl: json['photoUrl']?.toString(),
       photoUrl: (json['profileImagePath'] ?? json['photoUrl'])?.toString(),
       instituteCount: (json['instituteCount'] as num?)?.toInt() ?? 1,
       nic: json['nic']?.toString(),
@@ -97,7 +96,7 @@ class StudentModel {
     );
   }
 
-  // Keep your existing local-data parser for compatibility.
+  // Keep existing local-data parser for compatibility.
   factory StudentModel.fromJson(Map<String, dynamic> json) {
     return StudentModel(
       id: json['id'] as int,

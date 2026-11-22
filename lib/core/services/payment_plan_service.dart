@@ -204,6 +204,8 @@ class PaymentPlanService {
     }
   }
 
+  //demo data used functions
+
   static final List<PaymentPlanModel> _plans = [
     const PaymentPlanModel(
       id: 1,

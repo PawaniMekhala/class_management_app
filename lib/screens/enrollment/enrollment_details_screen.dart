@@ -2,71 +2,55 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/services/class_service.dart';
-import '../../models/class_model.dart';
+// import '../../models/enrollment_model.dart';
 import '../../providers/enrollment_provider.dart';
 
-class EnrollmentDetailsScreen extends StatefulWidget {
-  final int enrollmentId;
+class EnrollmentDetailsScreen extends StatelessWidget {
+  final String enrollmentId;
 
   const EnrollmentDetailsScreen({super.key, required this.enrollmentId});
 
-  @override
-  State<EnrollmentDetailsScreen> createState() =>
-      _EnrollmentDetailsScreenState();
-}
-
-class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
-  InstituteClass? _classItem;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    final record = context.read<EnrollmentProvider>().getById(
-      widget.enrollmentId,
-    );
-
-    if (record != null && _classItem == null) {
-      ClassService()
-          .getClass(record.instituteId, record.classId)
-          .then((item) {
-            if (mounted) setState(() => _classItem = item);
-          })
-          .catchError((_) {});
-    }
-  }
-
-  Future<void> _changeStatus(String status) async {
+  Future<void> _changeStatus(BuildContext context, String status) async {
     final provider = context.read<EnrollmentProvider>();
-    final record = provider.getById(widget.enrollmentId);
+    final record = provider.getById(enrollmentId);
+
     if (record == null) return;
 
     try {
       await provider.changeStatus(record, status);
-      if (!mounted) return;
+
+      if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enrollment status updated')),
       );
-    } catch (_) {
-      if (!mounted) return;
+    } catch (e) {
+      if (!context.mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to update enrollment')),
+        SnackBar(content: Text('Unable to update enrollment: $e')),
       );
     }
   }
 
-  String _date(DateTime date) => '${date.day}/${date.month}/${date.year}';
+  String _formatTime(String? value) {
+    if (value == null || value.isEmpty) return '—';
 
-  String _time(String value) {
     final parts = value.split(':');
-    final hour = int.parse(parts[0]);
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} '
+
+    if (parts.length < 2) return value;
+
+    final hour = int.tryParse(parts[0]);
+
+    if (hour == null) return value;
+
+    final minute = parts[1];
+
+    return '${hour % 12 == 0 ? 12 : hour % 12}:$minute '
         '${hour >= 12 ? 'PM' : 'AM'}';
   }
 
-  Widget _amount(String title, double? value, {bool red = false}) {
+  Widget _amount(String title, double value, {bool red = false}) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -79,7 +63,7 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
             Text(title, style: const TextStyle(fontSize: 11)),
             const SizedBox(height: 4),
             Text(
-              value == null ? '—' : 'Rs. ${value.toStringAsFixed(0)}',
+              'Rs. ${value.toStringAsFixed(0)}',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -92,17 +76,133 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
     );
   }
 
+  Widget _sectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.authHeading,
+      ),
+    );
+  }
+
+  Widget _scheduleTile(Map<String, dynamic> schedule) {
+    final day = schedule['dayOfWeek']?.toString() ?? 'Unknown day';
+    final startTime = schedule['startTime']?.toString();
+    final endTime = schedule['endTime']?.toString();
+    final hallName = schedule['hallName']?.toString() ?? 'No hall assigned';
+    final effectiveFrom = schedule['effectiveFrom']?.toString() ?? '';
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: AppColors.moduleIconBackground,
+        child: Text(
+          day.length >= 3 ? day.substring(0, 3) : day,
+          style: const TextStyle(fontSize: 11),
+        ),
+      ),
+      title: Text(
+        '${_formatTime(startTime)} – ${_formatTime(endTime)}',
+        style: const TextStyle(fontSize: 12),
+      ),
+      subtitle: Text(
+        '$hallName${effectiveFrom.isNotEmpty ? ' · From $effectiveFrom' : ''}',
+        style: const TextStyle(fontSize: 11),
+      ),
+    );
+  }
+
+  Widget _feeCard(Map<String, dynamic> fee) {
+    final description = fee['description']?.toString() ?? 'Fee';
+    final feeType = fee['feeType']?.toString() ?? '';
+    final status = fee['status']?.toString() ?? '';
+    final amount = (fee['amount'] as num?)?.toDouble() ?? 0.0;
+    final discountAmount = (fee['discountAmount'] as num?)?.toDouble() ?? 0.0;
+    final netAmount = (fee['netAmount'] as num?)?.toDouble() ?? 0.0;
+    final paidAmount = (fee['paidAmount'] as num?)?.toDouble() ?? 0.0;
+    final dueDate = fee['dueDate']?.toString() ?? '—';
+    final periodStart = fee['periodStart']?.toString() ?? '';
+    final periodEnd = fee['periodEnd']?.toString() ?? '';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  description,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.authHeading,
+                  ),
+                ),
+              ),
+              if (status.isNotEmpty)
+                Chip(
+                  label: Text(status, style: const TextStyle(fontSize: 10)),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+          if (feeType.isNotEmpty)
+            Text(
+              feeType,
+              style: const TextStyle(fontSize: 10, color: AppColors.authIcon),
+            ),
+          const Divider(height: 20),
+          _feeRow('Amount', amount),
+          _feeRow('Discount', discountAmount),
+          _feeRow('Net amount', netAmount),
+          _feeRow('Paid amount', paidAmount),
+          const SizedBox(height: 6),
+          Text(
+            'Due date: $dueDate',
+            style: const TextStyle(fontSize: 11, color: AppColors.authIcon),
+          ),
+          if (periodStart.isNotEmpty || periodEnd.isNotEmpty)
+            Text(
+              'Period: $periodStart – $periodEnd',
+              style: const TextStyle(fontSize: 11, color: AppColors.authIcon),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _feeRow(String label, double amount) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 11)),
+          Text(
+            'Rs. ${amount.toStringAsFixed(2)}',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final record = context.watch<EnrollmentProvider>().getById(
-      widget.enrollmentId,
-    );
+    final record = context.watch<EnrollmentProvider>().getById(enrollmentId);
 
     if (record == null) {
       return const Scaffold(body: Center(child: Text('Enrollment not found')));
     }
-
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
@@ -113,12 +213,12 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Manage enrollment',
-            onSelected: _changeStatus,
+            onSelected: (status) => _changeStatus(context, status),
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'enrolled', child: Text('Set enrolled')),
-              PopupMenuItem(value: 'suspended', child: Text('Suspend')),
-              PopupMenuItem(value: 'dropped', child: Text('Drop')),
-              PopupMenuItem(value: 'completed', child: Text('Complete')),
+              PopupMenuItem(value: 'Enrolled', child: Text('Set enrolled')),
+              PopupMenuItem(value: 'Suspended', child: Text('Suspend')),
+              PopupMenuItem(value: 'Dropped', child: Text('Drop')),
+              PopupMenuItem(value: 'Completed', child: Text('Complete')),
             ],
           ),
         ],
@@ -151,7 +251,7 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
                   ],
                 ),
                 Text(
-                  '${record.classCode} · ${record.subject} · '
+                  '${record.classCode} · ${record.subjectName} · '
                   '${record.teacherName}',
                   style: const TextStyle(
                     fontSize: 11,
@@ -164,11 +264,29 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 Text(
-                  'Enrolled ${_date(record.enrolledAt)}',
+                  'Student No: ${record.studentNo}',
                   style: const TextStyle(fontSize: 11),
                 ),
                 Text(
-                  'Plan: ${record.paymentPlan}',
+                  'Mobile: ${record.studentMobile ?? '—'}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                Text(
+                  'Enrolled: ${record.enrolledDate}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                Text(
+                  'Plan: ${record.paymentPlanName}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                if (record.discountName != null &&
+                    record.discountName!.isNotEmpty)
+                  Text(
+                    'Discount: ${record.discountName}',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                Text(
+                  'Origin: ${record.origin}',
                   style: const TextStyle(fontSize: 11),
                 ),
               ],
@@ -177,62 +295,31 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              _amount('Charged', record.charged),
+              _amount('Charged', record.totalCharged),
               const SizedBox(width: 3),
-              _amount('Paid', record.paid),
+              _amount('Paid', record.totalPaid),
               const SizedBox(width: 3),
               _amount('Balance', record.balance, red: true),
             ],
           ),
           const SizedBox(height: 22),
-          const Text(
-            'Weekly schedule',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.authHeading,
-            ),
-          ),
+          _sectionTitle('Weekly schedule'),
           const SizedBox(height: 8),
-          if (_classItem == null)
+          if (record.schedules.isEmpty)
             const Text(
               'No schedule available',
               style: TextStyle(color: AppColors.authIcon),
             ),
-          for (final slot in _classItem?.slots ?? <ClassSlot>[])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: AppColors.moduleIconBackground,
-                child: Text(
-                  days[slot.weekday - 1],
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ),
-              title: Text(
-                '${_time(slot.startTime)} – ${_time(slot.endTime)}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              subtitle: Text(
-                slot.hallName,
-                style: const TextStyle(fontSize: 11),
-              ),
-            ),
+          for (final schedule in record.schedules) _scheduleTile(schedule),
           const SizedBox(height: 20),
-          const Text(
-            'Charges',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.authHeading,
-            ),
-          ),
+          _sectionTitle('Charges'),
           const SizedBox(height: 10),
-          const Text(
-            'Charge history will appear here when the payment '
-            'backend is connected.',
-            style: TextStyle(fontSize: 11, color: AppColors.authIcon),
-          ),
+          if (record.fees.isEmpty)
+            const Text(
+              'No fee records available',
+              style: TextStyle(fontSize: 11, color: AppColors.authIcon),
+            ),
+          for (final fee in record.fees) _feeCard(fee),
         ],
       ),
     );

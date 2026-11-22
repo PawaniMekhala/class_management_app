@@ -64,8 +64,6 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
     );
   }
 
-  String _date(DateTime date) => '${date.day}/${date.month}/${date.year}';
-
   Widget _recordTile(EnrollmentModel record) {
     final balance = record.balance;
 
@@ -99,7 +97,7 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
                   const SizedBox(height: 3),
                   Text(
                     '${record.classCode} ${record.className} · '
-                    '${record.paymentPlan} · since ${_date(record.enrolledAt)}',
+                    '${record.paymentPlanName} · since ${record.enrolledDate}',
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.authIcon,
@@ -109,7 +107,7 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
                 ],
               ),
             ),
-            if (balance != null && balance > 0)
+            if (balance > 0)
               Text(
                 'Rs. ${balance.toStringAsFixed(0)}',
                 style: const TextStyle(
@@ -129,7 +127,6 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
-        // automaticallyImplyLeading: false,
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
         title: const Text(

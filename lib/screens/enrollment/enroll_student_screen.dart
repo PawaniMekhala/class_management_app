@@ -3,14 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/student_service.dart';
-import '../../core/services/class_service.dart';
+import '../../core/services/class_api_service.dart';
+import '../../core/services/payment_plan_service.dart';
 import '../../models/student_model.dart';
 import '../../models/class_model.dart';
+import '../../models/academic_payment_plan_model.dart';
 import '../../providers/enrollment_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/common/qr_scan_button.dart';
-import '../../core/services/payment_plan_service.dart';
-import '../../models/payment_plan_model.dart';
 import '../../widgets/common/payment_plan_dropdown.dart';
 
 class EnrollStudentScreen extends StatefulWidget {
@@ -32,9 +32,9 @@ class EnrollStudentScreen extends StatefulWidget {
 class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   StudentModel? _student;
   InstituteClass? _selectedClass;
-  PaymentPlanModel? _selectedPaymentPlan;
-  List<PaymentPlanModel> _availablePaymentPlans = [];
+  AcademicPaymentPlanModel? _selectedPaymentPlan;
 
+  List<AcademicPaymentPlanModel> _availablePaymentPlans = [];
   List<StudentModel> _students = [];
   List<InstituteClass> _classes = [];
 
@@ -49,25 +49,8 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   Future<void> _loadOptions() async {
     try {
       final students = await StudentService().getStudents(widget.instituteId);
-      final classes = await ClassService().getClasses(widget.instituteId);
-
-      debugPrint('Enrollment institute ID: ${widget.instituteId}');
-      debugPrint('Number of classes loaded: ${classes.length}');
-
-      for (final item in classes) {
-        debugPrint('Class: ${item.name}, ID: ${item.id}');
-      }
-
-      final paymentPlans = await PaymentPlanService().getPlans(
-        widget.instituteId,
-      );
-
-      debugPrint('Institute ID: ${widget.instituteId}');
-      debugPrint('Available payment plans: ${paymentPlans.length}');
-
-      for (final plan in paymentPlans) {
-        debugPrint('Payment plan: ${plan.name}');
-      }
+      final classes = await ClassApiService().getClasses();
+      final paymentPlans = await PaymentPlanService().getAcademicPaymentPlans();
 
       if (!mounted) return;
 
@@ -76,8 +59,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
         _classes = classes;
         _availablePaymentPlans = paymentPlans;
 
-        // Automatically select the student when opened
-        // from Student Details.
         if (widget.studentId != null) {
           for (final student in students) {
             if (student.id == widget.studentId) {
@@ -87,21 +68,10 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
           }
         }
 
-        // Automatically select the class when opened
-        // from Class Details.
         if (widget.classId != null) {
           for (final item in classes) {
             if (item.id == widget.classId) {
               _selectedClass = item;
-
-              for (final plan in paymentPlans) {
-                if (plan.name.trim().toLowerCase() ==
-                    item.paymentPlanName.trim().toLowerCase()) {
-                  _selectedPaymentPlan = plan;
-                  break;
-                }
-              }
-
               break;
             }
           }
@@ -109,8 +79,11 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
 
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Load enrollment options error: $error');
+
       if (!mounted) return;
+
       setState(() => _loading = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -242,9 +215,8 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                   padding: EdgeInsets.all(24),
                   child: Center(
                     child: Text(
-                      'No classes available for this institute.',
+                      'No classes available.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: AppColors.authIcon),
                     ),
                   ),
                 )
@@ -265,21 +237,9 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     );
 
     if (chosen != null && mounted) {
-      debugPrint('Selected class: ${chosen.name}');
-      debugPrint('Class default payment plan: ${chosen.paymentPlanName}');
-      PaymentPlanModel? defaultPlan;
-
-      for (final plan in _availablePaymentPlans) {
-        if (plan.name.trim().toLowerCase() ==
-            chosen.paymentPlanName.trim().toLowerCase()) {
-          defaultPlan = plan;
-          break;
-        }
-      }
-
       setState(() {
         _selectedClass = chosen;
-        _selectedPaymentPlan = defaultPlan;
+        _selectedPaymentPlan = null;
       });
     }
   }
@@ -310,23 +270,136 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     );
   }
 
+  List<String> _readMessages(dynamic value) {
+    if (value == null) return [];
+
+    if (value is List) {
+      return value.map((item) {
+        if (item is Map) {
+          return (item['message'] ??
+                  item['description'] ??
+                  item['reason'] ??
+                  item.toString())
+              .toString();
+        }
+        return item.toString();
+      }).toList();
+    }
+
+    if (value is String && value.isNotEmpty) {
+      return [value];
+    }
+
+    return [];
+  }
+
+  Future<bool> _confirmWarnings(List<String> warnings) async {
+    if (warnings.isEmpty) return true;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enrollment warnings'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: warnings.map((warning) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('• $warning'),
+            );
+          }).toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+
+    return confirmed == true;
+  }
+
   Future<void> _enroll() async {
-    if (_student == null ||
-        _selectedClass == null ||
-        _selectedPaymentPlan == null) {
+    final student = _student;
+    final selectedClass = _selectedClass;
+    final paymentPlan = _selectedPaymentPlan;
+
+    if (student == null || selectedClass == null || paymentPlan == null) {
       return;
     }
 
+    final studentGuid = student.studentId?.trim();
+    final classGuid = selectedClass.apiId?.trim();
+
+    if (studentGuid == null || studentGuid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This student does not have a valid API student ID.'),
+        ),
+      );
+      return;
+    }
+
+    if (classGuid == null || classGuid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This class does not have a valid API class ID.'),
+        ),
+      );
+      return;
+    }
+
+    final provider = context.read<EnrollmentProvider>();
+
     try {
-      await context.read<EnrollmentProvider>().enroll(
-        instituteId: widget.instituteId,
-        studentId: _student!.id,
-        studentName: _student!.name,
-        studentCode: _student!.studentCode,
-        studentPhone: _student!.mobile,
-        studentGrade: _student!.grade,
-        selectedClass: _selectedClass!,
-        paymentPlan: _selectedPaymentPlan!.name,
+      final check = await provider.checkEnrollment(
+        studentId: studentGuid,
+        classId: classGuid,
+      );
+
+      if (!mounted) return;
+
+      final canEnroll = check['canEnroll'] == true;
+      final problems = _readMessages(check['problems']);
+      final warnings = _readMessages(check['warnings']);
+
+      if (!canEnroll) {
+        final messages = problems.isNotEmpty
+            ? problems
+            : ['The student cannot be enrolled in this class.'];
+
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Cannot enroll student'),
+            content: Text(messages.join('\n\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      final accepted = await _confirmWarnings(warnings);
+
+      if (!accepted || !mounted) return;
+
+      await provider.enroll(
+        studentId: studentGuid,
+        classId: classGuid,
+        paymentPlanId: paymentPlan.id,
+        acceptWarnings: true,
       );
 
       if (!mounted) return;
@@ -334,6 +407,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Student enrolled successfully')),
       );
+
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
@@ -355,17 +429,19 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
         _student!.grade.trim().toLowerCase() !=
             _selectedClass!.grade.trim().toLowerCase();
 
-    final alreadyEnrolled =
-        _student != null &&
-        _selectedClass != null &&
-        _selectedClass!.students.any((s) => s.id == _student!.id);
+    final hasStudentGuid =
+        _student?.studentId != null && _student!.studentId!.trim().isNotEmpty;
+
+    final hasClassGuid =
+        _selectedClass?.apiId != null &&
+        _selectedClass!.apiId!.trim().isNotEmpty;
 
     final canEnroll =
         _student != null &&
         _selectedClass != null &&
-        seatsLeft > 0 &&
-        !alreadyEnrolled &&
-        _selectedPaymentPlan != null;
+        _selectedPaymentPlan != null &&
+        hasStudentGuid &&
+        hasClassGuid;
 
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
@@ -393,7 +469,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                       icon: Icons.groups_outlined,
                       onTap: widget.classId != null ? () {} : _chooseClass,
                     ),
-
                     if (_student != null && _selectedClass != null) ...[
                       const SizedBox(height: 12),
                       Container(
@@ -407,17 +482,22 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                           children: [
                             Text(
                               seatsLeft > 0
-                                  ? 'Can enroll · $seatsLeft seats left'
-                                  : 'Class is full',
+                                  ? 'Class capacity: $seatsLeft seats left'
+                                  : 'Class capacity may be full',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.authHeading,
                               ),
                             ),
-                            if (alreadyEnrolled)
+                            if (!hasStudentGuid)
                               const Text(
-                                'This student is already in the class.',
+                                'This student is missing an API student ID.',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            if (!hasClassGuid)
+                              const Text(
+                                'This class is missing an API class ID.',
                                 style: TextStyle(fontSize: 11),
                               ),
                             if (gradeMismatch)
@@ -431,37 +511,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      // DropdownButtonFormField<String>(
-                      //   key: ValueKey(_selectedClass!.id),
-                      //   initialValue: _paymentPlan,
-                      //   isExpanded: true,
-                      //   decoration: InputDecoration(
-                      //     labelText: 'Payment plan',
-                      //     filled: true,
-                      //     fillColor: AppColors.surface,
-                      //     border: OutlineInputBorder(
-                      //       borderRadius: BorderRadius.circular(12),
-                      //     ),
-                      //   ),
-                      //   items:
-                      //       {
-                      //         _selectedClass!.paymentPlanName,
-                      //         'Scholarship free card',
-                      //         'None',
-                      //       }.map((plan) {
-                      //         return DropdownMenuItem(
-                      //           value: plan,
-                      //           child: Text(
-                      //             plan,
-                      //             overflow: TextOverflow.ellipsis,
-                      //           ),
-                      //         );
-                      //       }).toList(),
-                      //   onChanged: (value) {
-                      //     setState(() => _paymentPlan = value);
-                      //   },
-                      // ),
-
                       PaymentPlanDropdown(
                         plans: _availablePaymentPlans,
                         selectedPlan: _selectedPaymentPlan,
@@ -471,23 +520,18 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                           });
                         },
                       ),
-
                       const SizedBox(height: 5),
-
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          'The class payment plan is selected by default. '
-                          'You can choose another available plan.',
+                          'Choose an available payment plan for this enrollment.',
                           style: TextStyle(
                             fontSize: 10,
                             color: AppColors.authIcon,
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 20),
-
                       PrimaryButton(
                         text: 'Enroll Student',
                         icon: Icons.how_to_reg,

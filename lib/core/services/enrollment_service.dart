@@ -1,162 +1,207 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
 import '../../models/enrollment_model.dart';
-import '../../models/class_model.dart';
-import 'class_service.dart';
+import 'token_storage_service.dart';
 
 class EnrollmentService {
-  static final List<EnrollmentModel> _records = [];
-  static final Set<int> _initializedInstitutes = {};
+  final TokenStorageService _tokenStorage = TokenStorageService();
 
-  final ClassService _classService = ClassService();
+  Future<Map<String, String>> _getApiHeaders() async {
+    final token = await _tokenStorage.getAccessToken();
 
-  Future<void> _initialize(int instituteId) async {
-    if (_initializedInstitutes.contains(instituteId)) return;
-
-    final classes = await _classService.getClasses(instituteId);
-
-    for (final item in classes) {
-      for (final student in item.students) {
-        _records.add(
-          EnrollmentModel(
-            id: _records.length + 1,
-            instituteId: instituteId,
-            studentId: student.id,
-            classId: item.id,
-            studentName: student.name,
-            studentCode: student.studentCode,
-            className: item.name,
-            classCode: item.code,
-            subject: item.subject,
-            teacherName: item.teachers.isEmpty
-                ? 'Not assigned'
-                : item.teachers.first.name,
-            paymentPlan: student.paymentPlan,
-            enrolledAt: item.startDate,
-            charged: null,
-            paid: null,
-            grade: item.grade,
-          ),
-        );
-      }
+    if (token == null || token.isEmpty) {
+      throw Exception('Authentication token not found.');
     }
 
-    _initializedInstitutes.add(instituteId);
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
   }
 
-  Future<List<EnrollmentModel>> getEnrollments(int instituteId) async {
-    // TO DO BACKEND:
-    // GET /api/institutes/{instituteId}/enrollments
+  Map<String, dynamic> _decodeResponse(http.Response response) {
+    final Map<String, dynamic> body =
+        jsonDecode(response.body) as Map<String, dynamic>;
 
-    await _initialize(instituteId);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        body['isSuccess'] != true) {
+      throw Exception(
+        body['message']?.toString() ?? 'Enrollment API request failed.',
+      );
+    }
 
-    return _records
-        .where((record) => record.instituteId == instituteId)
-        .toList();
+    return body;
+  }
+
+  Map<String, dynamic> _getData(Map<String, dynamic> body) {
+    final data = body['data'];
+
+    if (data is Map<String, dynamic> && data['data'] is Map<String, dynamic>) {
+      return data['data'] as Map<String, dynamic>;
+    }
+
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+
+    throw Exception('Invalid enrollment API response.');
+  }
+
+  Future<List<EnrollmentModel>> getEnrollments(
+    int instituteId, {
+    String? status,
+    String? search,
+    String? classId,
+    String? studentId,
+  }) async {
+    try {
+      final queryParameters = <String, String>{};
+
+      if (status != null && status.isNotEmpty) {
+        queryParameters['status'] = status;
+      }
+      if (search != null && search.isNotEmpty) {
+        queryParameters['search'] = search;
+      }
+      if (classId != null && classId.isNotEmpty) {
+        queryParameters['classId'] = classId;
+      }
+      if (studentId != null && studentId.isNotEmpty) {
+        queryParameters['studentId'] = studentId;
+      }
+
+      final uri = Uri.parse((ApiConfig.enrollmentGetAll))
+          .replace(queryParameters: queryParameters);
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      final body = _decodeResponse(response);
+      final data = body['data'] as Map<String, dynamic>;
+      final records = data['data'] as List<dynamic>? ?? [];
+
+      return records
+          .whereType<Map<String, dynamic>>()
+          .map(EnrollmentModel.fromJson)
+          .toList();
+    } catch (e) {
+      debugPrint('Get enrollments error: $e');
+      rethrow;
+    }
+  }
+
+  Future<EnrollmentModel> getEnrollmentById(String enrollmentId) async {
+    try {
+      final uri = Uri.parse(ApiConfig.enrollmentGetById)
+          .replace(queryParameters: {'id': enrollmentId});
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      final body = _decodeResponse(response);
+      return EnrollmentModel.fromJson(_getData(body));
+    } catch (e) {
+      debugPrint('Get enrollment by ID error: $e');
+      rethrow;
+    }
   }
 
   Future<EnrollmentModel> enroll({
-    required int instituteId,
-    required int studentId,
-    required String studentName,
-    required String studentCode,
-    required String? studentPhone,
-    required String studentGrade,
-    required InstituteClass selectedClass,
-    required String paymentPlan,
+    required String studentId,
+    required String classId,
+    required String paymentPlanId,
+    String? discountId,
+    bool acceptWarnings = true,
   }) async {
-    // TO DO BACKEND:
-    // POST /api/institutes/{instituteId}/enrollments
-    // The backend must save the class enrollment atomically.
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.enroll),
+        headers: await _getApiHeaders(),
+        body: jsonEncode({
+          'studentId': studentId,
+          'classId': classId,
+          'paymentPlanId': paymentPlanId,
+          'discountId': discountId,
+          'acceptWarnings': acceptWarnings,
+        }),
+      );
 
-    await _initialize(instituteId);
-
-    if (selectedClass.instituteId != instituteId) {
-      throw Exception('Class does not belong to this institute.');
+      final body = _decodeResponse(response);
+      return EnrollmentModel.fromJson(_getData(body));
+    } catch (e) {
+      debugPrint('Enroll student error: $e');
+      rethrow;
     }
+  }
 
-    final currentClass = await _classService.getClass(
-      instituteId,
-      selectedClass.id,
-    );
+  Future<void> changePlan({
+    required String enrollmentId,
+    required String paymentPlanId,
+    String? discountId,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.enrollmentChangePlan),
+        headers: await _getApiHeaders(),
+        body: jsonEncode({
+          'enrollmentId': enrollmentId,
+          'paymentPlanId': paymentPlanId,
+          'discountId': discountId,
+        }),
+      );
 
-    final alreadyEnrolled = _records.any(
-      (record) =>
-          record.instituteId == instituteId &&
-          record.studentId == studentId &&
-          record.classId == selectedClass.id &&
-          record.status == 'enrolled',
-    );
-
-    if (alreadyEnrolled ||
-        currentClass.students.any((student) => student.id == studentId)) {
-      throw Exception('Student is already enrolled in this class.');
+      _decodeResponse(response);
+    } catch (e) {
+      debugPrint('Change enrollment plan error: $e');
+      rethrow;
     }
-
-    if (currentClass.students.length >= currentClass.maxStudents) {
-      throw Exception('This class is full.');
-    }
-
-    await _classService.enrollStudent(
-      currentClass,
-      ClassStudent(
-        id: studentId,
-        name: studentName,
-        studentCode: studentCode,
-        paymentPlan: paymentPlan,
-      ),
-    );
-
-    final nextId = _records.isEmpty
-        ? 1
-        : _records.map((r) => r.id).reduce((a, b) => a > b ? a : b) + 1;
-
-    final record = EnrollmentModel(
-      id: nextId,
-      instituteId: instituteId,
-      studentId: studentId,
-      classId: currentClass.id,
-      studentName: studentName,
-      studentCode: studentCode,
-      className: currentClass.name,
-      classCode: currentClass.code,
-      subject: currentClass.subject,
-      teacherName: currentClass.teachers.isEmpty
-          ? 'Not assigned'
-          : currentClass.teachers.first.name,
-      paymentPlan: paymentPlan,
-      enrolledAt: DateTime.now(),
-      phone: studentPhone,
-      grade: studentGrade,
-    );
-
-    _records.add(record);
-    return record;
   }
 
   Future<EnrollmentModel> updateStatus(
-    int instituteId,
-    int enrollmentId,
-    String status,
-  ) async {
-    // TO DO BACKEND:
-    // PATCH /api/institutes/{instituteId}/enrollments/{enrollmentId}/status
+    String enrollmentId,
+    String status, {
+    String? reason,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.enrollmentSetStatus),
+        headers: await _getApiHeaders(),
+        body: jsonEncode({
+          'enrollmentId': enrollmentId,
+          'status': status,
+          'reason': reason,
+        }),
+      );
 
-    const allowed = {'enrolled', 'suspended', 'dropped', 'completed'};
+      _decodeResponse(response);
 
-    if (!allowed.contains(status)) {
-      throw Exception('Invalid enrollment status.');
+      return await getEnrollmentById(enrollmentId);
+    } catch (e) {
+      debugPrint('Update enrollment status error: $e');
+      rethrow;
     }
+  }
 
-    await _initialize(instituteId);
+  Future<Map<String, dynamic>> checkEnrollment({
+    required String studentId,
+    required String classId,
+  }) async {
+    try {
+      final uri = Uri.parse(
+        ApiConfig.enrollmentCheck,
+      ).replace(queryParameters: {'studentId': studentId, 'classId': classId});
 
-    final index = _records.indexWhere(
-      (record) =>
-          record.instituteId == instituteId && record.id == enrollmentId,
-    );
+      final response = await http.get(uri, headers: await _getApiHeaders());
 
-    if (index == -1) throw Exception('Enrollment not found.');
-
-    final updated = _records[index].copyWith(status: status);
-    _records[index] = updated;
-    return updated;
+      final body = _decodeResponse(response);
+      return _getData(body);
+    } catch (e) {
+      debugPrint('Check enrollment error: $e');
+      rethrow;
+    }
   }
 }

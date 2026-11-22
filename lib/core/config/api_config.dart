@@ -80,4 +80,18 @@ class ApiConfig {
   static const String paymentPlanUpdate = '${baseUrl}PaymentPlan/Update';
 
   static const String paymentPlanDelete = '${baseUrl}PaymentPlan/Delete';
+
+  static const String enrollmentGetAll = '${baseUrl}Enrollment/GetAll';
+
+  static const String enrollmentGetById = '${baseUrl}Enrollment/GetById';
+
+  static const String enroll = '${baseUrl}Enrollment/Enroll';
+
+  static const String enrollmentChangePlan = '${baseUrl}Enrollment/ChangePlan';
+
+  static const String enrollmentSetStatus = '${baseUrl}Enrollment/SetStatus';
+
+  static const String enrollmentCheck = '${baseUrl}Enrollment/Check';
+
+  // static const String enrollmentSetStatus = '${baseUrl}Enrollment/SetStatus';
 }

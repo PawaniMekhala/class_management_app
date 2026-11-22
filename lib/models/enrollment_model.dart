@@ -1,65 +1,109 @@
 class EnrollmentModel {
-  final int id;
-  final int instituteId;
-  final int studentId;
-  final int classId;
-  final String studentName;
+  final String id;
+  final String studentId;
+  final String studentNo;
   final String studentCode;
-  final String className;
+  final String studentName;
+  final String? studentMobile;
+
+  final String classId;
   final String classCode;
-  final String subject;
+  final String className;
+  final String subjectName;
   final String teacherName;
-  // final int paymentPlanId;
-  final String paymentPlan;
-  final DateTime enrolledAt;
+
+  final String paymentPlanId;
+  final String paymentPlanName;
+  final String planType;
+
+  final String? discountId;
+  final String? discountName;
+
   final String status;
-  final double? charged;
-  final double? paid;
-  final String? phone;
-  final String? grade;
+  final String enrolledDate;
+  final String origin;
+
+  final double totalCharged;
+  final double totalPaid;
+  final double balance;
+
+  final List<Map<String, dynamic>> schedules;
+  final List<Map<String, dynamic>> fees;
 
   const EnrollmentModel({
     required this.id,
-    required this.instituteId,
     required this.studentId,
-    required this.classId,
-    required this.studentName,
+    required this.studentNo,
     required this.studentCode,
-    required this.className,
+    required this.studentName,
+    this.studentMobile,
+    required this.classId,
     required this.classCode,
-    required this.subject,
+    required this.className,
+    required this.subjectName,
     required this.teacherName,
-    required this.paymentPlan,
-    required this.enrolledAt,
-    this.status = 'enrolled',
-    this.charged,
-    this.paid,
-    this.phone,
-    this.grade,
+    required this.paymentPlanId,
+    required this.paymentPlanName,
+    required this.planType,
+    this.discountId,
+    this.discountName,
+    required this.status,
+    required this.enrolledDate,
+    required this.origin,
+    required this.totalCharged,
+    required this.totalPaid,
+    required this.balance,
+    this.schedules = const [],
+    this.fees = const [],
   });
 
-  double? get balance =>
-      charged == null || paid == null ? null : charged! - paid!;
+  factory EnrollmentModel.fromJson(Map<String, dynamic> json) {
+    double toDouble(dynamic value) {
+      if (value == null) return 0.0;
+      if (value is num) return value.toDouble();
+      return double.tryParse(value.toString()) ?? 0.0;
+    }
 
-  EnrollmentModel copyWith({String? status}) {
     return EnrollmentModel(
-      id: id,
-      instituteId: instituteId,
-      studentId: studentId,
-      classId: classId,
-      studentName: studentName,
-      studentCode: studentCode,
-      className: className,
-      classCode: classCode,
-      subject: subject,
-      teacherName: teacherName,
-      paymentPlan: paymentPlan,
-      enrolledAt: enrolledAt,
-      status: status ?? this.status,
-      charged: charged,
-      paid: paid,
-      phone: phone,
-      grade: grade,
+      id: json['id']?.toString() ?? '',
+      studentId: json['studentId']?.toString() ?? '',
+      studentNo: json['studentNo']?.toString() ?? '',
+      studentCode: json['studentCode']?.toString() ?? '',
+      studentName: json['studentName']?.toString() ?? '',
+      studentMobile: json['studentMobile']?.toString(),
+
+      classId: json['classId']?.toString() ?? '',
+      classCode: json['classCode']?.toString() ?? '',
+      className: json['className']?.toString() ?? '',
+      subjectName: json['subjectName']?.toString() ?? '',
+      teacherName: json['teacherName']?.toString() ?? '',
+
+      paymentPlanId: json['paymentPlanId']?.toString() ?? '',
+      paymentPlanName: json['paymentPlanName']?.toString() ?? '',
+      planType: json['planType']?.toString() ?? '',
+
+      discountId: json['discountId']?.toString(),
+      discountName: json['discountName']?.toString(),
+
+      status: json['status']?.toString() ?? '',
+      enrolledDate: json['enrolledDate']?.toString() ?? '',
+      origin: json['origin']?.toString() ?? '',
+
+      totalCharged: toDouble(json['totalCharged']),
+      totalPaid: toDouble(json['totalPaid']),
+      balance: toDouble(json['balance']),
+
+      schedules:
+          (json['schedules'] as List<dynamic>?)
+              ?.whereType<Map<String, dynamic>>()
+              .toList() ??
+          [],
+
+      fees:
+          (json['fees'] as List<dynamic>?)
+              ?.whereType<Map<String, dynamic>>()
+              .toList() ??
+          [],
     );
   }
 }
