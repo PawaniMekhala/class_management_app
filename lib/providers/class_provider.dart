@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/services/class_service.dart';
-import '../models/class_model.dart';
 import '../core/services/class_api_service.dart';
+// import '../core/mappers/class_mapper.dart';
+import '../models/class_model.dart';
 
 class ClassProvider extends ChangeNotifier {
   final ClassApiService _apiService = ClassApiService();
@@ -44,14 +45,16 @@ class ClassProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // final result = await _service.getClasses(instituteId);
+      // Fetch class data from the backend API.
       final result = await _apiService.getClasses();
+
       if (_instituteId != instituteId) return;
+
       _classes = result;
     } catch (e) {
       if (_instituteId != instituteId) return;
-      errorMessage = 'Unable to load classes.';
 
+      errorMessage = 'Unable to load classes.';
       debugPrint('CLASS LOAD ERROR: $e');
     } finally {
       if (_instituteId == instituteId) {
@@ -61,6 +64,7 @@ class ClassProvider extends ChangeNotifier {
     }
   }
 
+  // Retained for compatibility with existing local workflows.
   Future<void> addClass(InstituteClass item) async {
     final created = await _localService.createClass(item);
 
@@ -70,18 +74,9 @@ class ClassProvider extends ChangeNotifier {
     }
   }
 
-  // List<ClassSession> upcomingSessions(InstituteClass item, {int days = 28}) {
-  //   final today = DateTime.now();
-  //   return _service.generateSessions(
-  //     item,
-  //     today,
-  //     today.add(Duration(days: days)),
-  //   );
-  // }
-
+  // Retained for screens that currently generate upcoming sessions locally.
   List<ClassSession> upcomingSessions(InstituteClass item, {int days = 28}) {
     final sessions = <ClassSession>[];
-
     final today = DateTime.now();
 
     for (

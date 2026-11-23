@@ -11,9 +11,9 @@ class ApiClassTeacher {
 
   factory ApiClassTeacher.fromJson(Map<String, dynamic> json) {
     return ApiClassTeacher(
-      teacherId: json['teacherId'] ?? '',
-      fullName: json['fullName'] ?? '',
-      isPrimary: json['isPrimary'] ?? false,
+      teacherId: json['teacherId']?.toString() ?? '',
+      fullName: json['fullName']?.toString() ?? '',
+      isPrimary: json['isPrimary'] == true,
     );
   }
 }
@@ -39,13 +39,13 @@ class ApiClassSchedule {
 
   factory ApiClassSchedule.fromJson(Map<String, dynamic> json) {
     return ApiClassSchedule(
-      id: json['id'] ?? '',
-      dayOfWeek: json['dayOfWeek'] ?? '',
-      startTime: json['startTime'] ?? '',
-      endTime: json['endTime'] ?? '',
-      hallId: json['hallId'] ?? '',
-      hallName: json['hallName'] ?? '',
-      effectiveFrom: json['effectiveFrom'] ?? '',
+      id: json['id']?.toString() ?? '',
+      dayOfWeek: json['dayOfWeek']?.toString() ?? '',
+      startTime: json['startTime']?.toString() ?? '',
+      endTime: json['endTime']?.toString() ?? '',
+      hallId: json['hallId']?.toString() ?? '',
+      hallName: json['hallName']?.toString() ?? '',
+      effectiveFrom: json['effectiveFrom']?.toString() ?? '',
     );
   }
 }
@@ -55,13 +55,23 @@ class ClassApiModel {
   final String classCode;
   final String name;
   final String educationCategory;
+
   final String gradeId;
   final String gradeName;
+
   final String subjectId;
   final String subjectName;
+
+  final String? paymentPlanId;
+  final String paymentPlanName;
+
   final int maxStudents;
   final int enrolledCount;
+
   final String startDate;
+  final String? endDate;
+
+  final String description;
   final String status;
   final int upcomingSessionCount;
 
@@ -77,9 +87,13 @@ class ClassApiModel {
     required this.gradeName,
     required this.subjectId,
     required this.subjectName,
+    this.paymentPlanId,
+    this.paymentPlanName = '',
     required this.maxStudents,
     required this.enrolledCount,
     required this.startDate,
+    this.endDate,
+    this.description = '',
     required this.status,
     required this.upcomingSessionCount,
     required this.teachers,
@@ -88,25 +102,44 @@ class ClassApiModel {
 
   factory ClassApiModel.fromJson(Map<String, dynamic> json) {
     return ClassApiModel(
-      id: json['id'] ?? '',
-      classCode: json['classCode'] ?? '',
-      name: json['name'] ?? '',
-      educationCategory: json['educationCategory'] ?? '',
-      gradeId: json['gradeId'] ?? '',
-      gradeName: json['gradeName'] ?? '',
-      subjectId: json['subjectId'] ?? '',
-      subjectName: json['subjectName'] ?? '',
-      maxStudents: json['maxStudents'] ?? 0,
-      enrolledCount: json['enrolledCount'] ?? 0,
-      startDate: json['startDate'] ?? '',
-      status: json['status'] ?? '',
-      upcomingSessionCount: json['upcomingSessionCount'] ?? 0,
+      id: json['id']?.toString() ?? '',
+      classCode: json['classCode']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      educationCategory: json['educationCategory']?.toString() ?? '',
+
+      gradeId: json['gradeId']?.toString() ?? '',
+      gradeName: json['gradeName']?.toString() ?? '',
+
+      subjectId: json['subjectId']?.toString() ?? '',
+      subjectName: json['subjectName']?.toString() ?? '',
+
+      paymentPlanId: json['paymentPlanId']?.toString(),
+      paymentPlanName: json['paymentPlanName']?.toString() ?? '',
+
+      maxStudents: _toInt(json['maxStudents']),
+      enrolledCount: _toInt(json['enrolledCount']),
+
+      startDate: json['startDate']?.toString() ?? '',
+      endDate: json['endDate']?.toString(),
+
+      description: json['description']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      upcomingSessionCount: _toInt(json['upcomingSessionCount']),
+
       teachers: (json['teachers'] as List? ?? [])
-          .map((e) => ApiClassTeacher.fromJson(e))
+          .whereType<Map>()
+          .map((e) => ApiClassTeacher.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+
       schedules: (json['schedules'] as List? ?? [])
-          .map((e) => ApiClassSchedule.fromJson(e))
+          .whereType<Map>()
+          .map((e) => ApiClassSchedule.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
     );
+  }
+
+  static int _toInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 }

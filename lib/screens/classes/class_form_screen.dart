@@ -3,11 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/hall_service.dart';
+import '../../core/services/class_api_service.dart';
+import '../../core/services/reference_data_service.dart';
 import '../../models/class_model.dart';
 import '../../models/hall_model.dart';
 import '../../providers/class_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
-import '../../core/services/class_service.dart';
 
 class ClassFormScreen extends StatefulWidget {
   final int instituteId;
@@ -24,19 +25,42 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   final _capacity = TextEditingController(text: '50');
   final _description = TextEditingController();
 
-  String _level = 'Advanced Level';
-  String _grade = 'Grade 12';
-  String? _subject;
-  String? _teacher;
-  String _paymentPlan = 'None';
+  final ReferenceDataService _referenceService = ReferenceDataService();
 
-  DateTime _startDate = DateTime.now();
-  DateTime? _endDate;
+  static const Map<String, String> _categories = {
+    'Nursery': 'Nursery',
+    'Primary': 'Primary',
+    'Secondary (Grade 6–11)': 'Secondary',
+    'Advanced Level (A/L)': 'AdvancedLevel',
+    'Higher Education': 'Higher',
+  };
+
+  String _level = 'Advanced Level (A/L)';
+  String? _selectedGradeId;
+  String? _selectedSubjectId;
+  String? _selectedTeacherId;
+  String? _selectedPaymentPlanId;
+
+  String? _selectedGradeName;
+  String? _selectedSubjectName;
+  String? _selectedTeacherName;
+  String? _selectedPaymentPlanName;
+
+  List<Map<String, dynamic>> _grades = [];
+  List<Map<String, dynamic>> _subjects = [];
+  List<Map<String, dynamic>> _teachers = [];
+  List<Map<String, dynamic>> _paymentPlans = [];
+
   List<HallModel> _halls = [];
   final List<ClassSlot> _slots = [];
 
   bool _saving = false;
   bool _loadingHalls = true;
+  bool _loadingReferenceData = true;
+  String? _referenceError;
+
+  DateTime _startDate = DateTime.now();
+  DateTime? _endDate;
 
   static const _weekdays = [
     'Monday',
@@ -48,16 +72,83 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     'Sunday',
   ];
 
+  String get _categoryValue => _categories[_level]!;
+
+  List<Map<String, dynamic>> get _filteredSubjects {
+    return _subjects.where((subject) {
+      return subject['educationCategory'] == _categoryValue;
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get _filteredTeachers {
+    if (_selectedSubjectId == null) return [];
+
+    // Find the selected subject from the Academic/Subjects API.
+    final selectedSubject = _subjects.firstWhere(
+      (subject) => subject['id']?.toString() == _selectedSubjectId,
+      orElse: () => <String, dynamic>{},
+    );
+
+    if (selectedSubject.isEmpty) return [];
+
+    final selectedSubjectName = selectedSubject['name']
+        ?.toString()
+        .trim()
+        .toLowerCase();
+
+    final filtered = _teachers.where((teacher) {
+      // Only show active teachers.
+      if (teacher['status'] != null &&
+          teacher['status'].toString().toLowerCase() != 'active') {
+        return false;
+      }
+
+      final teacherSubjects = teacher['subjects'] as List? ?? [];
+
+      // Match by subject name and education category.
+      return teacherSubjects.any((subject) {
+        return subject['name']?.toString().trim().toLowerCase() ==
+                selectedSubjectName &&
+            subject['educationCategory'] == _categoryValue;
+      });
+    }).toList();
+
+    debugPrint('Filtered Teachers Count: ${filtered.length}');
+
+    return filtered;
+  }
+  // List<Map<String, dynamic>> get _filteredTeachers {
+  //   if (_selectedSubjectId == null) return [];
+  //   debugPrint('Selected Subject ID: $_selectedSubjectId');
+
+  //   return _teachers.where((teacher) {
+  //     if (teacher['status'] != null &&
+  //         teacher['status'].toString().toLowerCase() != 'active') {
+  //       return false;
+  //     }
+
+  //     final teacherSubjects = teacher['subjects'] as List? ?? [];
+
+  //     return teacherSubjects.any((subject) {
+  //       return subject['id']?.toString() == _selectedSubjectId &&
+  //           subject['educationCategory'] == _categoryValue;
+  //     });
+  //   }).toList();
+
+  // }
+
   @override
   void initState() {
     super.initState();
     _loadHalls();
+    _loadReferenceData();
   }
 
   Future<void> _loadHalls() async {
     try {
       final halls = await HallService().getHalls(widget.instituteId);
       if (!mounted) return;
+
       setState(() {
         _halls = halls;
         _loadingHalls = false;
@@ -65,6 +156,85 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _loadingHalls = false);
+    }
+  }
+
+  Future<void> _loadReferenceData() async {
+    setState(() {
+      _loadingReferenceData = true;
+      _referenceError = null;
+    });
+
+    try {
+      final results = await Future.wait([
+        _referenceService.getGrades(_categoryValue),
+        _referenceService.getSubjects(),
+        _referenceService.getTeachers(),
+        _referenceService.getPaymentPlans(),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        _grades = results[0];
+        _subjects = results[1];
+        _teachers = results[2];
+        _paymentPlans = results[3];
+        _loadingReferenceData = false;
+      });
+
+      // Temporary debugging messages
+      debugPrint('========== REFERENCE DATA CHECK ==========');
+      debugPrint('Teachers loaded: ${_teachers.length}');
+      debugPrint('Subjects loaded: ${_subjects.length}');
+      debugPrint('All subjects: $_subjects');
+
+      if (_teachers.isNotEmpty) {
+        debugPrint('First teacher: ${_teachers.first['fullName']}');
+        debugPrint('First teacher subjects: ${_teachers.first['subjects']}');
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingReferenceData = false;
+        _referenceError = error.toString();
+      });
+    }
+  }
+
+  Future<void> _changeLevel(String? value) async {
+    if (value == null || value == _level) return;
+
+    setState(() {
+      _level = value;
+      _grades = [];
+      _selectedGradeId = null;
+      _selectedGradeName = null;
+      _selectedSubjectId = null;
+      _selectedSubjectName = null;
+      _selectedTeacherId = null;
+      _selectedTeacherName = null;
+      _loadingReferenceData = true;
+      _referenceError = null;
+    });
+
+    try {
+      final grades = await _referenceService.getGrades(_categoryValue);
+
+      if (!mounted) return;
+
+      setState(() {
+        _grades = grades;
+        _loadingReferenceData = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingReferenceData = false;
+        _referenceError = error.toString();
+      });
     }
   }
 
@@ -103,17 +273,19 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         if (requiredField && (value == null || value.trim().isEmpty)) {
           return 'Please enter $label';
         }
+
         if (numeric && (int.tryParse(value ?? '') ?? 0) <= 0) {
           return 'Enter a number greater than zero';
         }
+
         return null;
       },
     );
   }
 
-  Widget _dropdown(
+  Widget _stringDropdown(
     String label,
-    String? value,
+    String value,
     List<String> options,
     ValueChanged<String?> onChanged,
   ) {
@@ -124,7 +296,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       decoration: _decoration(label),
       items: options
           .map(
-            (option) => DropdownMenuItem(
+            (option) => DropdownMenuItem<String>(
               value: option,
               child: Text(
                 option,
@@ -135,9 +307,62 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
           )
           .toList(),
       onChanged: onChanged,
-      validator: label == 'Subject' && value == null
-          ? (_) => 'Select a subject'
-          : null,
+    );
+  }
+
+  Widget _apiDropdown({
+    required String label,
+    required String? selectedId,
+    required List<Map<String, dynamic>> options,
+    required String idKey,
+    required String nameKey,
+    required ValueChanged<Map<String, dynamic>?> onChanged,
+  }) {
+    final validIds = options
+        .map((item) => item[idKey]?.toString())
+        .whereType<String>()
+        .toSet();
+
+    final currentValue = selectedId != null && validIds.contains(selectedId)
+        ? selectedId
+        : null;
+
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$label-$currentValue-${options.length}'),
+      initialValue: currentValue,
+      isExpanded: true,
+      decoration: _decoration(label),
+      items: options.map((item) {
+        final id = item[idKey]?.toString() ?? '';
+        final name = item[nameKey]?.toString() ?? '';
+
+        return DropdownMenuItem<String>(
+          value: id,
+          child: Text(
+            name,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
+        );
+      }).toList(),
+      onChanged: (id) {
+        if (id == null) {
+          onChanged(null);
+          return;
+        }
+
+        final selected = options.firstWhere(
+          (item) => item[idKey]?.toString() == id,
+        );
+
+        onChanged(selected);
+      },
+      validator: (value) {
+        if (value == null || value.isEmpty) {
+          return 'Please select $label';
+        }
+        return null;
+      },
     );
   }
 
@@ -162,12 +387,15 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
   int _minutes(String time) {
     final parts = time.split(':');
-
     return int.parse(parts[0]) * 60 + int.parse(parts[1]);
   }
 
   Future<void> _addSlot() async {
-    if (_halls.isEmpty) {
+    final activeHalls = _halls
+        .where((hall) => hall.status.toLowerCase() == 'active')
+        .toList();
+
+    if (activeHalls.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Add an active hall first.')),
       );
@@ -175,9 +403,15 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     }
 
     int weekday = 1;
-    int? hallId = _halls.first.id;
+    String? selectedHallId = activeHalls.first.id;
+
     TimeOfDay start = const TimeOfDay(hour: 16, minute: 0);
     TimeOfDay end = const TimeOfDay(hour: 18, minute: 0);
+
+    String formatTime(TimeOfDay time) {
+      return '${time.hour.toString().padLeft(2, '0')}:'
+          '${time.minute.toString().padLeft(2, '0')}';
+    }
 
     final slot = await showDialog<ClassSlot>(
       context: context,
@@ -203,19 +437,18 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                       if (value != null) update(() => weekday = value);
                     },
                   ),
-                  DropdownButtonFormField<int>(
-                    initialValue: hallId,
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedHallId,
                     decoration: const InputDecoration(labelText: 'Hall'),
-                    items: _halls
-                        .where((hall) => hall.status == 'active')
-                        .map(
-                          (hall) => DropdownMenuItem(
-                            value: hall.id,
-                            child: Text(hall.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => update(() => hallId = value),
+                    items: activeHalls.map((hall) {
+                      return DropdownMenuItem<String>(
+                        value: hall.id,
+                        child: Text(hall.name),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      update(() => selectedHallId = value);
+                    },
                   ),
                   TextButton(
                     onPressed: () async {
@@ -246,52 +479,29 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 child: const Text('Cancel'),
               ),
               TextButton(
-                onPressed: () {
-                  if (hallId == null) return;
+                onPressed: () async {
+                  if (selectedHallId == null) return;
 
                   final startMinutes = start.hour * 60 + start.minute;
                   final endMinutes = end.hour * 60 + end.minute;
-                  if (endMinutes <= startMinutes) return;
 
-                  final hall = _halls.firstWhere((h) => h.id == hallId);
-
-                  String format(TimeOfDay time) {
-                    return '${time.hour.toString().padLeft(2, '0')}:'
-                        '${time.minute.toString().padLeft(2, '0')}';
+                  if (endMinutes <= startMinutes) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('End time must be after start time.'),
+                      ),
+                    );
+                    return;
                   }
 
-                  // Navigator.pop(
-                  //   dialogContext,
-                  //   ClassSlot(
-                  //     weekday: weekday,
-                  //     startTime: format(start),
-                  //     endTime: format(end),
-                  //     hallId: hall.id,
-                  //     hallName: hall.name,
-                  //   ),
-                  // );
-
-                  final newSlot = ClassSlot(
-                    weekday: weekday,
-                    startTime: format(start),
-                    endTime: format(end),
-                    hallId: hall.id,
-                    hallName: hall.name,
+                  final hall = activeHalls.firstWhere(
+                    (h) => h.id == selectedHallId,
                   );
 
-                  final conflict = ClassService().checkHallConflict(
-                    instituteId: widget.instituteId,
-                    newSlot: newSlot,
-                    startDate: _startDate,
-                    endDate: _endDate,
-                  );
-
-                  String? warning = conflict;
-
-                  // Check slots already added to the new class.
                   for (final existing in _slots) {
-                    if (existing.hallId != newSlot.hallId ||
-                        existing.weekday != newSlot.weekday) {
+                    if (existing.hallId !=
+                            _halls.indexWhere((h) => h.id == hall.id) ||
+                        existing.weekday != weekday) {
                       continue;
                     }
 
@@ -300,73 +510,104 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
                     if (startMinutes < existingEnd &&
                         endMinutes > existingStart) {
-                      warning =
-                          '${hall.name} is already allocated in this '
-                          'class schedule. Please choose another hall '
-                          'or change the time.';
-                      break;
-                    }
-                  }
-
-                  if (warning != null) {
-                    showDialog<void>(
-                      context: dialogContext,
-                      builder: (alertContext) {
-                        return AlertDialog(
-                          backgroundColor: AppColors.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          title: const Row(
-                            children: [
-                              Icon(
-                                Icons.warning_amber_rounded,
-                                color: Colors.red,
-                                size: 26,
-                              ),
-                              SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Hall Schedule Conflict',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.authHeading,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                      showDialog<void>(
+                        context: dialogContext,
+                        builder: (alertContext) => AlertDialog(
+                          title: const Text('Hall Schedule Conflict'),
                           content: Text(
-                            warning!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.authHeading,
-                              height: 1.5,
-                            ),
+                            '${hall.name} already has an overlapping slot '
+                            'in this class.',
                           ),
                           actions: [
                             TextButton(
-                              onPressed: () {
-                                Navigator.pop(alertContext);
-                              },
-                              child: const Text(
-                                'OK',
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              onPressed: () => Navigator.pop(alertContext),
+                              child: const Text('OK'),
                             ),
                           ],
-                        );
-                      },
-                    );
-
-                    return;
+                        ),
+                      );
+                      return;
+                    }
                   }
 
-                  Navigator.pop(dialogContext, newSlot);
+                  try {
+                    final result = await ClassApiService().checkSchedule(
+                      classId: null,
+                      teacherId: _selectedTeacherId,
+                      maxStudents: int.parse(_capacity.text),
+                      startDate: _startDate,
+                      endDate: _endDate,
+                      schedules: [
+                        {
+                          'dayOfWeek': _weekdays[weekday - 1],
+                          'startTime': '${formatTime(start)}:00',
+                          'endTime': '${formatTime(end)}:00',
+                          'hallId': hall.id,
+                        },
+                      ],
+                    );
+
+                    if (!dialogContext.mounted) return;
+
+                    if (result['ok'] != true) {
+                      final conflicts = (result['conflicts'] as List? ?? [])
+                          .map((item) => item.toString())
+                          .join('\n');
+
+                      showDialog<void>(
+                        context: dialogContext,
+                        builder: (alertContext) => AlertDialog(
+                          title: const Text('Schedule Conflict'),
+                          content: Text(
+                            conflicts.isEmpty
+                                ? 'The selected schedule is not available.'
+                                : conflicts,
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(alertContext),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                      return;
+                    }
+
+                    final localHallId = _halls.indexWhere(
+                      (h) => h.id == hall.id,
+                    );
+
+                    if (localHallId < 0) {
+                      throw Exception('Selected hall was not found.');
+                    }
+
+                    final newSlot = ClassSlot(
+                      weekday: weekday,
+                      startTime: formatTime(start),
+                      endTime: formatTime(end),
+                      hallId: localHallId,
+                      hallName: hall.name,
+                    );
+
+                    Navigator.pop(dialogContext, newSlot);
+                  } catch (error) {
+                    if (!dialogContext.mounted) return;
+
+                    showDialog<void>(
+                      context: dialogContext,
+                      builder: (alertContext) => AlertDialog(
+                        title: const Text('Schedule Check Failed'),
+                        content: Text(error.toString()),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(alertContext),
+                            child: const Text('OK'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
                 },
                 child: const Text('Add'),
               ),
@@ -398,41 +639,136 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       return;
     }
 
-    final item = InstituteClass(
-      id: 0,
-      instituteId: widget.instituteId,
-      code: 'DEMO-${DateTime.now().millisecondsSinceEpoch}',
-      name: _name.text.trim(),
-      level: _level,
-      grade: _grade,
-      subject: _subject!,
-      maxStudents: int.parse(_capacity.text),
-      startDate: _startDate,
-      endDate: _endDate,
-      description: _description.text.trim(),
-      paymentPlanName: _paymentPlan,
-      teachers: _teacher == null || _teacher == 'Not assigned yet'
-          ? []
-          : [ClassTeacher(id: 0, name: _teacher!)],
-      slots: List.of(_slots),
-    );
+    // Confirm that all required API IDs are selected.
+    if (_selectedGradeId == null ||
+        _selectedSubjectId == null ||
+        _selectedPaymentPlanId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select all required details.')),
+      );
+      return;
+    }
+
+    String formatDate(DateTime date) {
+      return '${date.year.toString().padLeft(4, '0')}-'
+          '${date.month.toString().padLeft(2, '0')}-'
+          '${date.day.toString().padLeft(2, '0')}';
+    }
+
+    // Convert the selected weekly slots into the API request format.
+    final schedules = _slots.map((slot) {
+      if (slot.hallId < 0 || slot.hallId >= _halls.length) {
+        throw Exception('Invalid hall selected for a weekly slot.');
+      }
+
+      final hall = _halls[slot.hallId];
+
+      return {
+        'dayOfWeek': _weekdays[slot.weekday - 1],
+        'startTime': '${slot.startTime}:00',
+        'endTime': '${slot.endTime}:00',
+        'hallId': hall.id,
+      };
+    }).toList();
+
+    final requestBody = {
+      'name': _name.text.trim(),
+      'educationCategory': _categoryValue,
+      'gradeId': _selectedGradeId,
+      'courseId': null,
+      'subjectId': _selectedSubjectId,
+      'teacherId': _selectedTeacherId,
+      'paymentPlanId': _selectedPaymentPlanId,
+      'maxStudents': int.parse(_capacity.text),
+      'startDate': formatDate(_startDate),
+      'endDate': _endDate == null ? null : formatDate(_endDate!),
+      'description': _description.text.trim(),
+      'schedules': schedules,
+    };
 
     setState(() => _saving = true);
 
     try {
-      await context.read<ClassProvider>().addClass(item);
+      // Create the class through the backend API.
+      await ClassApiService().createClass(requestBody: requestBody);
 
       if (!mounted) return;
+
+      // Refresh the class list from the backend.
+      await context.read<ClassProvider>().loadClasses(widget.instituteId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Class created successfully.')),
+      );
+
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Unable to save class: $error')));
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
+
+  // Future<void> _save() async {
+  //   if (_saving || !_formKey.currentState!.validate()) return;
+
+  //   if (_slots.isEmpty) {
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       const SnackBar(content: Text('Add at least one weekly slot.')),
+  //     );
+  //     return;
+  //   }
+
+  //   if (_endDate != null && _endDate!.isBefore(_startDate)) {
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       const SnackBar(content: Text('End date cannot be before start date.')),
+  //     );
+  //     return;
+  //   }
+
+  //   final item = InstituteClass(
+  //     id: 0,
+  //     instituteId: widget.instituteId,
+  //     code: 'DEMO-${DateTime.now().millisecondsSinceEpoch}',
+  //     name: _name.text.trim(),
+  //     level: _level,
+  //     grade: _selectedGradeName!,
+  //     subject: _selectedSubjectName!,
+  //     maxStudents: int.parse(_capacity.text),
+  //     startDate: _startDate,
+  //     endDate: _endDate,
+  //     description: _description.text.trim(),
+  //     paymentPlanName: _selectedPaymentPlanName!,
+  //     teachers: _selectedTeacherName == null
+  //         ? []
+  //         : [ClassTeacher(id: 0, name: _selectedTeacherName!)],
+  //     slots: List.of(_slots),
+  //   );
+
+  //   setState(() => _saving = true);
+
+  //   try {
+  //     await context.read<ClassProvider>().addClass(item);
+
+  //     if (!mounted) return;
+  //     Navigator.pop(context, true);
+  //   } catch (error) {
+  //     if (!mounted) return;
+  //     ScaffoldMessenger.of(
+  //       context,
+  //     ).showSnackBar(SnackBar(content: Text('Unable to save class: $error')));
+  //   } finally {
+  //     if (mounted) setState(() => _saving = false);
+  //   }
+  // }
 
   @override
   void dispose() {
@@ -458,70 +794,100 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
           children: [
             _field('Class name', _name),
             const SizedBox(height: 12),
-            _dropdown(
+
+            _stringDropdown(
               'Level',
               _level,
-              ['Primary', 'Secondary', 'Advanced Level', 'Diploma'],
-              (value) {
-                if (value != null) setState(() => _level = value);
-              },
+              _categories.keys.toList(),
+              _changeLevel,
             ),
             const SizedBox(height: 12),
-            _dropdown(
-              'Grade',
-              _grade,
-              [
-                'Grade 6',
-                'Grade 7',
-                'Grade 8',
-                'Grade 9',
-                'Grade 10',
-                'Grade 11',
-                'Grade 12',
-                'Grade 13',
-              ],
-              (value) {
-                if (value != null) setState(() => _grade = value);
-              },
-            ),
-            const SizedBox(height: 12),
-            _dropdown('Subject', _subject, [
-              'Combined Mathematics',
-              'Physics',
-              'Chemistry',
-              'Biology',
-              'Accounting',
-              'ICT',
-              'English Language',
-            ], (value) => setState(() => _subject = value)),
-            const SizedBox(height: 12),
-            _dropdown('Teacher', _teacher ?? 'Not assigned yet', [
-              'Not assigned yet',
-              'Prasad Wijesinghe',
-              'Anoma Herath',
-              'Lahiru Gamage',
-            ], (value) => setState(() => _teacher = value)),
-            const Padding(
-              padding: EdgeInsets.only(left: 10, top: 5, bottom: 12),
-              child: Text(
-                'Teacher availability will be checked across institutes.',
-                style: TextStyle(fontSize: 10, color: AppColors.authIcon),
+
+            if (_loadingReferenceData)
+              const Center(child: CircularProgressIndicator())
+            else if (_referenceError != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _referenceError!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                  TextButton(
+                    onPressed: _loadReferenceData,
+                    child: const Text('Retry loading dropdowns'),
+                  ),
+                ],
+              )
+            else ...[
+              _apiDropdown(
+                label: 'Grade',
+                selectedId: _selectedGradeId,
+                options: _grades,
+                idKey: 'id',
+                nameKey: 'name',
+                onChanged: (item) {
+                  setState(() {
+                    _selectedGradeId = item?['id']?.toString();
+                    _selectedGradeName = item?['name']?.toString();
+                  });
+                },
               ),
-            ),
-            _dropdown(
-              'Payment plan',
-              _paymentPlan,
-              [
-                'None',
-                'A/L monthly fee',
-                'O/L monthly fee',
-                'Seminar — one time',
-                '10-session pack',
-              ],
-              (value) {
-                if (value != null) setState(() => _paymentPlan = value);
-              },
-            ),
+              const SizedBox(height: 12),
+
+              _apiDropdown(
+                label: 'Subject',
+                selectedId: _selectedSubjectId,
+                options: _filteredSubjects,
+                idKey: 'id',
+                nameKey: 'name',
+                onChanged: (item) {
+                  setState(() {
+                    _selectedSubjectId = item?['id']?.toString();
+                    _selectedSubjectName = item?['name']?.toString();
+                    _selectedTeacherId = null;
+                    _selectedTeacherName = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+
+              _apiDropdown(
+                label: 'Teacher',
+                selectedId: _selectedTeacherId,
+                options: _filteredTeachers,
+                idKey: 'teacherId',
+                nameKey: 'fullName',
+                onChanged: (item) {
+                  setState(() {
+                    _selectedTeacherId = item?['teacherId']?.toString();
+                    _selectedTeacherName = item?['fullName']?.toString();
+                  });
+                },
+              ),
+              const Padding(
+                padding: EdgeInsets.only(left: 10, top: 5, bottom: 12),
+                child: Text(
+                  'Teacher availability will be checked across institutes.',
+                  style: TextStyle(fontSize: 10, color: AppColors.authIcon),
+                ),
+              ),
+
+              _apiDropdown(
+                label: 'Payment plan',
+                selectedId: _selectedPaymentPlanId,
+                options: _paymentPlans,
+                idKey: 'id',
+                nameKey: 'name',
+                onChanged: (item) {
+                  setState(() {
+                    _selectedPaymentPlanId = item?['id']?.toString();
+                    _selectedPaymentPlanName = item?['name']?.toString();
+                  });
+                },
+              ),
+            ],
+
             const SizedBox(height: 12),
             _field('Maximum students', _capacity, numeric: true),
             const Padding(
@@ -532,6 +898,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               ),
             ),
             const SizedBox(height: 18),
+
             Row(
               children: [
                 Expanded(
@@ -555,6 +922,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
+
             _field(
               'Description (optional)',
               _description,
@@ -562,6 +930,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               lines: 2,
             ),
             const SizedBox(height: 18),
+
             Row(
               children: [
                 const Expanded(
@@ -585,6 +954,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               'Add the day, time and hall of each weekly class.',
               style: TextStyle(fontSize: 11, color: AppColors.authIcon),
             ),
+
             for (var i = 0; i < _slots.length; i++)
               ListTile(
                 title: Text(
@@ -598,6 +968,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   onPressed: () => setState(() => _slots.removeAt(i)),
                 ),
               ),
+
             const SizedBox(height: 18),
             PrimaryButton(
               text: 'Save class',
