@@ -45,13 +45,38 @@ class ApiConfig {
 
   static const String masterSubjects = '${baseUrl}ReferenceData/MasterSubjects';
 
+  static const String gradesGetAll = '${baseUrl}ReferenceData/Grades';
+
   static const String createTeacher = '${baseUrl}Teacher/Create';
+
+  static const String classCreate = '${baseUrl}Class/Create';
 
   static const String classGetAll = '${baseUrl}Class/GetAll';
 
   static const String classGetById = '${baseUrl}Class/GetById';
 
   static const String classCheckSchedule = '${baseUrl}Class/CheckSchedule';
+
+  static const String classUpdate = '${baseUrl}Class/Update';
+
+  static const String classSetStatus = '${baseUrl}Class/SetStatus';
+
+  static const String classDelete = '${baseUrl}Class/Delete';
+
+  static const String classAvailableHalls = '${baseUrl}Class/AvailableHalls';
+
+  static const String classSessions = '${baseUrl}Class/Sessions';
+
+  static const String classCancelSession = '${baseUrl}Class/CancelSession';
+
+  static const String classSessionAvailableHalls =
+      '${baseUrl}Class/SessionAvailableHalls';
+
+  static const String classMoveSession = '${baseUrl}Class/MoveSession';
+
+  static const String classAssignTeacher = '${baseUrl}Class/AssignTeacher';
+
+  static const String classRemoveTeacher = '${baseUrl}Class/RemoveTeacher';
 
   static const String subjectsGetAll = '${baseUrl}Academic/Subjects';
 
