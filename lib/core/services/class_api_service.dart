@@ -220,4 +220,95 @@ class ClassApiService {
 
     return result;
   }
+
+  Future<void> assignTeacher({
+    required String classId,
+    required String teacherId,
+    required bool isPrimary,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final requestBody = {
+      'classId': classId,
+      'teacherId': teacherId,
+      'isPrimary': isPrimary,
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.classAssignTeacher),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    debugPrint('========== ASSIGN TEACHER ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to assign teacher.'
+            : 'Unable to assign teacher.',
+      );
+    }
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Teacher assignment failed.'
+            : 'Invalid server response.',
+      );
+    }
+  }
+
+  Future<void> removeTeacher({
+    required String classId,
+    required String teacherId,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final uri = Uri.parse(ApiConfig.classRemoveTeacher)
+        .replace(queryParameters: {'classId': classId, 'teacherId': teacherId});
+
+    final response = await http.post(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== REMOVE TEACHER ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to remove teacher.'
+            : 'Unable to remove teacher.',
+      );
+    }
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Teacher removal failed.'
+            : 'Invalid server response.',
+      );
+    }
+  }
 }

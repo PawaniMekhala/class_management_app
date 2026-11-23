@@ -25,22 +25,6 @@ class TeacherModel {
     this.instituteCount = 1,
   });
 
-  // factory TeacherModel.fromJson(Map<String, dynamic> json) {
-  //   return TeacherModel(
-  //     id: (json['id'] as num).toInt(),
-  //     instituteId: (json['institute_id'] as num).toInt(),
-  //     name: json['name'] as String,
-  //     teacherCode: json['teacher_code'] as String,
-  //     nic: json['nic'] as String?,
-  //     mobile: json['mobile'] as String?,
-  //     photoUrl: json['photo_url'] as String?,
-  //     subjects: (json['subjects'] as List<dynamic>? ?? [])
-  //         .map((subject) => subject.toString())
-  //         .toList(),
-  //     instituteCount: (json['institute_count'] as num?)?.toInt() ?? 1,
-  //   );
-  // }
-
   factory TeacherModel.fromApiJson(
     Map<String, dynamic> json, {
     required int localId,
