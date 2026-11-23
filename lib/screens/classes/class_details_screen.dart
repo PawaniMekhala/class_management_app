@@ -218,6 +218,62 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     }
   }
 
+  Future<void> _removeTeacher({
+    required String teacherId,
+    required String teacherName,
+  }) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove Teacher'),
+        content: Text(
+          'Are you sure you want to remove $teacherName from this class?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    try {
+      final apiClassId = _currentClass.apiId;
+
+      if (apiClassId == null || apiClassId.isEmpty) {
+        throw Exception('Backend class ID is missing.');
+      }
+
+      await ClassApiService().removeTeacher(
+        classId: apiClassId,
+        teacherId: teacherId,
+      );
+
+      if (!mounted) return;
+
+      await context.read<ClassDetailProvider>().loadClass(apiClassId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$teacherName removed successfully.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to remove teacher: $e')));
+    }
+  }
+
   Widget _sectionTitle(String title, {String? action, VoidCallback? onTap}) {
     return Padding(
       padding: const EdgeInsets.only(top: 25, bottom: 12),
@@ -428,7 +484,10 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 trailing: IconButton(
                   icon: const Icon(Icons.close, color: AppColors.primary),
                   onPressed: () {
-                    // Teacher removal will be connected separately.
+                    _removeTeacher(
+                      teacherId: teacher.teacherId,
+                      teacherName: teacher.fullName,
+                    );
                   },
                 ),
               )
