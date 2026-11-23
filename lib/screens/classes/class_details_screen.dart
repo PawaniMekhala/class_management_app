@@ -7,6 +7,9 @@ import '../../providers/class_provider.dart';
 import '../../providers/class_detail_provider.dart';
 import '../../providers/enrollment_provider.dart';
 import '../enrollment/enroll_student_screen.dart';
+import '../../core/services/class_api_service.dart';
+import '../../core/services/teacher_service.dart';
+import '../../models/teacher_model.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   final InstituteClass item;
@@ -78,16 +81,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
     if (!mounted) return;
 
-    //   final updatedClasses = classProvider.allClasses.where(
-    //     (item) => item.id == _currentClass.id,
-    //   );
-
-    //   if (updatedClasses.isNotEmpty) {
-    //     setState(() {
-    //       _currentClass = updatedClasses.first;
-    //     });
-    //   }
-    // }
     for (final updated in classProvider.allClasses) {
       if (updated.id == _currentClass.id) {
         setState(() {
@@ -95,6 +88,133 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         });
         break;
       }
+    }
+  }
+
+  Future<void> _assignTeacher() async {
+    try {
+      final teachers = await TeacherService().getTeachers(
+        _currentClass.instituteId,
+      );
+
+      if (!mounted) return;
+
+      if (teachers.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('No teachers available.')));
+        return;
+      }
+
+      TeacherModel? selectedTeacher;
+      bool isPrimary = false;
+
+      final result = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text('Assign Teacher'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<TeacherModel>(
+                      initialValue: selectedTeacher,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Select teacher',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: teachers.map((teacher) {
+                        return DropdownMenuItem<TeacherModel>(
+                          value: teacher,
+                          child: Text(teacher.name),
+                        );
+                      }).toList(),
+                      onChanged: (teacher) {
+                        setDialogState(() {
+                          selectedTeacher = teacher;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Primary teacher'),
+                      value: isPrimary,
+                      onChanged: (value) {
+                        setDialogState(() {
+                          isPrimary = value ?? false;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: selectedTeacher == null
+                        ? null
+                        : () {
+                            Navigator.pop(dialogContext, {
+                              'teacher': selectedTeacher,
+                              'isPrimary': isPrimary,
+                            });
+                          },
+                    child: const Text('Assign'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      if (result == null || !mounted) return;
+
+      final teacher = result['teacher'] as TeacherModel;
+
+      final apiClassId = _currentClass.apiId;
+
+      if (apiClassId == null || apiClassId.isEmpty) {
+        throw Exception('Backend class ID is missing.');
+      }
+
+      await ClassApiService().assignTeacher(
+        classId: apiClassId,
+        teacherId: teacher.teacherId,
+        isPrimary: result['isPrimary'] as bool,
+      );
+
+      if (!mounted) return;
+
+      await context.read<ClassDetailProvider>().loadClass(apiClassId);
+
+      // await ClassApiService().assignTeacher(
+      //   classId: widget.classId,
+      //   teacherId: teacher.teacherId,
+      //   isPrimary: result['isPrimary'] as bool,
+      // );
+
+      // if (!mounted) return;
+
+      // await context.read<ClassDetailProvider>().loadClass(widget.classId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Teacher assigned successfully.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to assign teacher: $e')));
     }
   }
 
@@ -291,31 +411,61 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
               ),
             ),
 
-          _sectionTitle(
-            'Teachers',
-            action: '+ Assign',
-            onTap: () {
-              // TO DO: Assign teacher.
-            },
-          ),
+          _sectionTitle('Teachers', action: '+ Assign', onTap: _assignTeacher),
 
-          for (final teacher in _currentClass.teachers)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.moduleIconBackground,
-                child: Icon(Icons.person_outline, size: 18),
+          if (apiClass?.teachers.isNotEmpty == true)
+            for (final teacher in apiClass!.teachers)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.moduleIconBackground,
+                  child: Icon(Icons.person_outline, size: 18),
+                ),
+                title: Text(teacher.fullName),
+                subtitle: Text(
+                  teacher.isPrimary ? 'Primary teacher' : 'Assistant Teacher',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.primary),
+                  onPressed: () {
+                    // Teacher removal will be connected separately.
+                  },
+                ),
+              )
+          else
+            for (final teacher in _currentClass.teachers)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.moduleIconBackground,
+                  child: Icon(Icons.person_outline, size: 18),
+                ),
+                title: Text(teacher.name),
+                subtitle: Text(teacher.role),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.primary),
+                  onPressed: () {
+                    // Teacher removal will be connected separately.
+                  },
+                ),
               ),
-              title: Text(teacher.name),
-              subtitle: Text(teacher.role),
-              trailing: IconButton(
-                icon: const Icon(Icons.close, color: AppColors.primary),
-                onPressed: () {
-                  // TO DO: Confirm teacher removal and update backend.
-                },
-              ),
-            ),
 
+          // for (final teacher in _currentClass.teachers)
+          //   ListTile(
+          //     contentPadding: EdgeInsets.zero,
+          //     leading: const CircleAvatar(
+          //       backgroundColor: AppColors.moduleIconBackground,
+          //       child: Icon(Icons.person_outline, size: 18),
+          //     ),
+          //     title: Text(teacher.name),
+          //     subtitle: Text(teacher.role),
+          //     trailing: IconButton(
+          //       icon: const Icon(Icons.close, color: AppColors.primary),
+          //       onPressed: () {
+          //         // TO DO: Confirm teacher removal and update backend.
+          //       },
+          //     ),
+          //   ),
           _sectionTitle('Next 4 weeks (${sessions.length} sessions)'),
 
           if (sessions.isEmpty)

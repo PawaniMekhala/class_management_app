@@ -117,25 +117,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
     return filtered;
   }
-  // List<Map<String, dynamic>> get _filteredTeachers {
-  //   if (_selectedSubjectId == null) return [];
-  //   debugPrint('Selected Subject ID: $_selectedSubjectId');
-
-  //   return _teachers.where((teacher) {
-  //     if (teacher['status'] != null &&
-  //         teacher['status'].toString().toLowerCase() != 'active') {
-  //       return false;
-  //     }
-
-  //     final teacherSubjects = teacher['subjects'] as List? ?? [];
-
-  //     return teacherSubjects.any((subject) {
-  //       return subject['id']?.toString() == _selectedSubjectId &&
-  //           subject['educationCategory'] == _categoryValue;
-  //     });
-  //   }).toList();
-
-  // }
 
   @override
   void initState() {
@@ -716,59 +697,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       }
     }
   }
-
-  // Future<void> _save() async {
-  //   if (_saving || !_formKey.currentState!.validate()) return;
-
-  //   if (_slots.isEmpty) {
-  //     ScaffoldMessenger.of(context).showSnackBar(
-  //       const SnackBar(content: Text('Add at least one weekly slot.')),
-  //     );
-  //     return;
-  //   }
-
-  //   if (_endDate != null && _endDate!.isBefore(_startDate)) {
-  //     ScaffoldMessenger.of(context).showSnackBar(
-  //       const SnackBar(content: Text('End date cannot be before start date.')),
-  //     );
-  //     return;
-  //   }
-
-  //   final item = InstituteClass(
-  //     id: 0,
-  //     instituteId: widget.instituteId,
-  //     code: 'DEMO-${DateTime.now().millisecondsSinceEpoch}',
-  //     name: _name.text.trim(),
-  //     level: _level,
-  //     grade: _selectedGradeName!,
-  //     subject: _selectedSubjectName!,
-  //     maxStudents: int.parse(_capacity.text),
-  //     startDate: _startDate,
-  //     endDate: _endDate,
-  //     description: _description.text.trim(),
-  //     paymentPlanName: _selectedPaymentPlanName!,
-  //     teachers: _selectedTeacherName == null
-  //         ? []
-  //         : [ClassTeacher(id: 0, name: _selectedTeacherName!)],
-  //     slots: List.of(_slots),
-  //   );
-
-  //   setState(() => _saving = true);
-
-  //   try {
-  //     await context.read<ClassProvider>().addClass(item);
-
-  //     if (!mounted) return;
-  //     Navigator.pop(context, true);
-  //   } catch (error) {
-  //     if (!mounted) return;
-  //     ScaffoldMessenger.of(
-  //       context,
-  //     ).showSnackBar(SnackBar(content: Text('Unable to save class: $error')));
-  //   } finally {
-  //     if (mounted) setState(() => _saving = false);
-  //   }
-  // }
 
   @override
   void dispose() {
