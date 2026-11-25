@@ -43,7 +43,7 @@ class ClassApiService {
 
     debugPrint('========== CLASS API GET ALL ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Unable to load classes');
@@ -99,7 +99,7 @@ class ClassApiService {
 
     debugPrint('========== CLASS GET ALL ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Unable to load classes');
@@ -131,7 +131,7 @@ class ClassApiService {
 
     debugPrint('========== CLASS GET BY ID ClassApiService ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Unable to load class details.');
@@ -192,7 +192,7 @@ class ClassApiService {
 
     debugPrint('========== CLASS CHECK SCHEDULE ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Unable to check class schedule');
@@ -234,7 +234,7 @@ class ClassApiService {
 
     debugPrint('========== CLASS CREATE ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -283,9 +283,9 @@ class ClassApiService {
     );
 
     debugPrint('========== CLASS UPDATE ==========');
-    debugPrint('Request Body: ${jsonEncode(requestBody)}');
+    // debugPrint('Request Body: ${jsonEncode(requestBody)}');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -343,7 +343,7 @@ class ClassApiService {
 
     debugPrint('========== ASSIGN TEACHER ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -384,7 +384,7 @@ class ClassApiService {
 
     debugPrint('========== REMOVE TEACHER ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -433,9 +433,9 @@ class ClassApiService {
     );
 
     debugPrint('========== CLASS SET STATUS ==========');
-    debugPrint('Request Body: ${jsonEncode(requestBody)}');
+    // debugPrint('Request Body: ${jsonEncode(requestBody)}');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -473,7 +473,7 @@ class ClassApiService {
 
     debugPrint('========== CLASS DELETE ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -569,7 +569,7 @@ class ClassApiService {
 
     debugPrint('========== SESSION AVAILABLE HALLS ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -624,7 +624,7 @@ class ClassApiService {
     debugPrint('========== MOVE SESSION ==========');
     debugPrint('Request Body: ${jsonEncode(requestBody)}');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 
@@ -663,7 +663,7 @@ class ClassApiService {
     debugPrint('========== CANCEL SESSION ==========');
     debugPrint('Request Body: ${jsonEncode(requestBody)}');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     final body = jsonDecode(response.body);
 

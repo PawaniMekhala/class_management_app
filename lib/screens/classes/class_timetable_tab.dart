@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/services/class_service.dart';
 import '../../core/services/hall_service.dart';
-import '../../models/class_model.dart';
+import '../../core/services/class_api_service.dart';
 import '../../models/hall_model.dart';
-import '../../providers/class_provider.dart';
 import '../../providers/selected_institute_provider.dart';
+
+import 'package:provider/provider.dart';
 
 class ClassTimetableTab extends StatefulWidget {
   const ClassTimetableTab({super.key});
@@ -17,11 +16,19 @@ class ClassTimetableTab extends StatefulWidget {
 }
 
 class _ClassTimetableTabState extends State<ClassTimetableTab> {
+  final ClassApiService _classApiService = ClassApiService();
+
   late DateTime _weekStart;
+
   List<HallModel> _halls = [];
-  // int? _selectedHallId;
+  List<Map<String, dynamic>> _sessions = [];
+
   String? _selectedHallId;
   int? _loadedInstituteId;
+
+  bool _isLoading = false;
+  bool _isLoadingHalls = true;
+  String? _errorMessage;
 
   static const _days = [
     'Monday',
@@ -48,17 +55,54 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
     'Dec',
   ];
 
+  DateTime? _parseApiSessionDate(String value) {
+    try {
+      final parts = value.trim().split(' ');
+
+      if (parts.length != 3) return null;
+
+      final day = int.parse(parts[0]);
+      final year = int.parse(parts[2]);
+
+      const months = {
+        'Jan': 1,
+        'Feb': 2,
+        'Mar': 3,
+        'Apr': 4,
+        'May': 5,
+        'Jun': 6,
+        'Jul': 7,
+        'Aug': 8,
+        'Sep': 9,
+        'Oct': 10,
+        'Nov': 11,
+        'Dec': 12,
+      };
+
+      final month = months[parts[1]];
+
+      if (month == null) return null;
+
+      return DateTime(year, month, day);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+
     final today = DateTime.now();
     final normalized = DateTime(today.year, today.month, today.day);
+
     _weekStart = normalized.subtract(Duration(days: normalized.weekday - 1));
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+
     final instituteId = context
         .watch<SelectedInstituteProvider>()
         .selectedInstituteId;
@@ -67,28 +111,95 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
       _loadedInstituteId = instituteId;
       _selectedHallId = null;
       _halls = [];
+      _sessions = [];
 
-      HallService().getHalls(instituteId).then((halls) {
-        if (!mounted || _loadedInstituteId != instituteId) return;
-        setState(() => _halls = halls);
-      });
+      _loadHalls(instituteId);
+      _loadSessions();
     }
   }
 
-  String _date(DateTime date) => '${date.day} ${_months[date.month - 1]}';
+  String _formatDate(DateTime date) {
+    return '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+  }
+
+  String _date(DateTime date) {
+    return '${date.day} ${_months[date.month - 1]}';
+  }
 
   String _time(String value) {
     final parts = value.split(':');
     final hour = int.parse(parts[0]);
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} '
+    final minute = parts[1];
+
+    return '${hour % 12 == 0 ? 12 : hour % 12}:$minute '
         '${hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  Future<void> _loadHalls(int instituteId) async {
+    try {
+      final halls = await HallService().getHalls(instituteId);
+
+      if (!mounted || _loadedInstituteId != instituteId) return;
+
+      setState(() {
+        _halls = halls;
+        _isLoadingHalls = false;
+      });
+    } catch (error) {
+      if (!mounted || _loadedInstituteId != instituteId) return;
+
+      setState(() {
+        _isLoadingHalls = false;
+      });
+
+      debugPrint('TIMETABLE HALL ERROR: $error');
+    }
+  }
+
+  Future<void> _loadSessions() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final end = _weekStart.add(const Duration(days: 6));
+
+    try {
+      final sessions = await _classApiService.getSessions(
+        from: _formatDate(_weekStart),
+        to: _formatDate(end),
+        hallId: _selectedHallId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _sessions = sessions;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = error.toString();
+      });
+    }
+  }
+
+  void _changeWeek(int direction) {
+    setState(() {
+      _weekStart = _weekStart.add(Duration(days: 7 * direction));
+    });
+
+    _loadSessions();
   }
 
   @override
   Widget build(BuildContext context) {
-    final classes = context.watch<ClassProvider>().allClasses;
     final end = _weekStart.add(const Duration(days: 6));
-    final service = ClassService();
 
     return Column(
       children: [
@@ -97,11 +208,7 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
           child: Row(
             children: [
               IconButton(
-                onPressed: () {
-                  setState(() {
-                    _weekStart = _weekStart.subtract(const Duration(days: 7));
-                  });
-                },
+                onPressed: () => _changeWeek(-1),
                 icon: const Icon(Icons.chevron_left, color: AppColors.primary),
               ),
               Expanded(
@@ -115,11 +222,7 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
                 ),
               ),
               IconButton(
-                onPressed: () {
-                  setState(() {
-                    _weekStart = _weekStart.add(const Duration(days: 7));
-                  });
-                },
+                onPressed: () => _changeWeek(1),
                 icon: const Icon(Icons.chevron_right, color: AppColors.primary),
               ),
             ],
@@ -128,28 +231,55 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
 
         SizedBox(
           height: 43,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 15),
-            children: [
-              _hallChip('All halls', null),
-              for (final hall in _halls) _hallChip(hall.name, hall.id),
-            ],
-          ),
+          child: _isLoadingHalls
+              ? const Center(
+                  child: SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                  children: [
+                    _hallChip('All halls', null),
+                    for (final hall in _halls) _hallChip(hall.name, hall.id),
+                  ],
+                ),
         ),
 
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
-            children: [
-              for (var offset = 0; offset < 7; offset++)
-                _buildDay(
-                  _weekStart.add(Duration(days: offset)),
-                  classes,
-                  service,
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        TextButton(
+                          onPressed: _loadSessions,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
+                  children: [
+                    for (var offset = 0; offset < 7; offset++)
+                      _buildDay(_weekStart.add(Duration(days: offset))),
+                  ],
                 ),
-            ],
-          ),
         ),
       ],
     );
@@ -164,44 +294,58 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
         label: Text(label, style: const TextStyle(fontSize: 11)),
         selected: selected,
         selectedColor: AppColors.moduleIconBackground,
-        onSelected: (_) => setState(() => _selectedHallId = hallId),
+        onSelected: (_) {
+          setState(() {
+            _selectedHallId = hallId;
+          });
+
+          _loadSessions();
+        },
       ),
     );
   }
 
-  Widget _buildDay(
-    DateTime date,
-    List<InstituteClass> classes,
-    ClassService service,
-  ) {
-    // final entries = <({InstituteClass item, ClassSession session})>[];
+  Widget _buildDay(DateTime date) {
+    final entries = _sessions.where((session) {
+      final rawDate = session['sessionDate']?.toString();
 
-    final entries = <({InstituteClass item, ClassSession session})>[];
-
-    final selectedHallIndex = _selectedHallId == null
-        ? null
-        : _halls.indexWhere((hall) => hall.id == _selectedHallId);
-
-    for (final item in classes) {
-      final sessions = service.generateSessions(item, date, date);
-
-      for (final session in sessions) {
-        final matchingSlot = item.slots.any(
-          (slot) =>
-              slot.weekday == date.weekday &&
-              slot.startTime == session.startTime &&
-              slot.endTime == session.endTime &&
-              // (_selectedHallId == null || slot.hallId == _selectedHallId),
-              (_selectedHallId == null || slot.hallId == selectedHallIndex),
-        );
-
-        if (matchingSlot) {
-          entries.add((item: item, session: session));
-        }
+      if (rawDate == null || rawDate.isEmpty) {
+        return false;
       }
-    }
 
-    entries.sort((a, b) => a.session.startTime.compareTo(b.session.startTime));
+      final sessionDate =
+          DateTime.tryParse(rawDate) ?? _parseApiSessionDate(rawDate);
+
+      if (sessionDate == null) {
+        return false;
+      }
+
+      return sessionDate.year == date.year &&
+          sessionDate.month == date.month &&
+          sessionDate.day == date.day;
+    }).toList();
+
+    // debugPrint('========== TIMETABLE DAY CHECK ==========');
+    // debugPrint('DISPLAY DAY: ${_formatDate(date)}');
+    // debugPrint('TOTAL API SESSIONS: ${_sessions.length}');
+
+    // for (final session in _sessions) {
+    //   final rawDate = session['sessionDate']?.toString();
+    //   final parsedDate = rawDate == null
+    //       ? null
+    //       : DateTime.tryParse(rawDate) ?? _parseApiSessionDate(rawDate);
+
+    //   debugPrint('API SESSION DATE: $rawDate');
+    //   debugPrint('PARSED SESSION DATE: $parsedDate');
+    // }
+
+    // debugPrint('MATCHED ENTRIES: ${entries.length}');
+
+    entries.sort((a, b) {
+      return (a['startTime'] ?? '').toString().compareTo(
+        (b['startTime'] ?? '').toString(),
+      );
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,6 +361,7 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
             ),
           ),
         ),
+
         for (final entry in entries)
           Container(
             margin: const EdgeInsets.only(bottom: 7),
@@ -231,10 +376,10 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 70,
+                  width: 75,
                   child: Text(
-                    '${_time(entry.session.startTime)}\n'
-                    '${_time(entry.session.endTime)}',
+                    '${_time(entry['startTime'].toString())}\n'
+                    '${_time(entry['endTime'].toString())}',
                     style: const TextStyle(
                       fontSize: 10,
                       color: AppColors.authHeading,
@@ -246,7 +391,7 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        entry.item.name,
+                        entry['className']?.toString() ?? 'Unnamed class',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.authHeading,
@@ -255,8 +400,8 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${entry.session.hallName} · '
-                        '${entry.item.teachers.isEmpty ? 'Unassigned' : entry.item.teachers.first.name}',
+                        '${entry['hallName'] ?? 'Unknown hall'} · '
+                        '${entry['teacherName'] ?? 'Unassigned'}',
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.authIcon,

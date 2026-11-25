@@ -34,7 +34,7 @@ class ClassDetailService {
 
       debugPrint('========== CLASS GET BY ID ClassDetailService ==========');
       debugPrint('HTTP Status: ${response.statusCode}');
-      debugPrint(response.body);
+      // debugPrint(response.body);
 
       if (response.statusCode != 200) {
         throw Exception(
