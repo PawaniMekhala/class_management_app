@@ -20,7 +20,7 @@ class AcademicSubjectService {
 
     debugPrint("========== SUBJECT GET ALL ==========");
     debugPrint("HTTP Status: ${response.statusCode}");
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Failed to load subjects');
@@ -50,7 +50,7 @@ class AcademicSubjectService {
 
     debugPrint("========== SUBJECT GET BY ID ==========");
     debugPrint("HTTP Status: ${response.statusCode}");
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Failed to load subject details');
@@ -106,7 +106,7 @@ class AcademicSubjectService {
           : '========== CREATE SUBJECT ==========',
     );
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -145,7 +145,7 @@ class AcademicSubjectService {
 
     debugPrint('========== DELETE SUBJECT ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     // if (response.statusCode != 200) {
     //   throw Exception('Failed to delete subject');

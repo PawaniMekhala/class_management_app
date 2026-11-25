@@ -137,8 +137,8 @@ class PaymentPlanService {
       final uri = Uri.parse(ApiConfig.paymentPlanUpdate);
 
       debugPrint('========== UPDATE PAYMENT PLAN ==========');
-      debugPrint('URL: $uri');
-      debugPrint('REQUEST BODY: ${jsonEncode(requestBody)}');
+      // debugPrint('URL: $uri');
+      // debugPrint('REQUEST BODY: ${jsonEncode(requestBody)}');
 
       final response = await http.post(
         uri,
@@ -183,9 +183,9 @@ class PaymentPlanService {
       final Map<String, dynamic> body = jsonDecode(response.body);
 
       debugPrint('========== DELETE PAYMENT PLAN ==========');
-      debugPrint('URL: $uri');
+      // debugPrint('URL: $uri');
       debugPrint('STATUS CODE: ${response.statusCode}');
-      debugPrint('RESPONSE BODY: ${response.body}');
+      // debugPrint('RESPONSE BODY: ${response.body}');
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception(

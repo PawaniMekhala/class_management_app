@@ -42,9 +42,9 @@ class TeacherDetailService {
           .timeout(const Duration(seconds: 30));
 
       debugPrint('========== GET TEACHER DETAILS API ==========');
-      debugPrint('URL: $uri');
+      // debugPrint('URL: $uri');
       debugPrint('Status Code: ${response.statusCode}');
-      debugPrint('Response: ${response.body}');
+      // debugPrint('Response: ${response.body}');
 
       final decoded = jsonDecode(response.body);
 

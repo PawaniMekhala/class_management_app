@@ -106,7 +106,7 @@ class StudentPhotoService {
       debugPrint('File name: ${photo.name}');
       debugPrint('File size: ${bytes.length} bytes');
       debugPrint('Status code: ${response.statusCode}');
-      debugPrint('Response body: ${response.body}');
+      // debugPrint('Response body: ${response.body}');
       debugPrint('==========================================');
 
       final decoded = jsonDecode(response.body);

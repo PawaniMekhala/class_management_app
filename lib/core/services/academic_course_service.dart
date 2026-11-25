@@ -25,7 +25,7 @@ class AcademicCourseService {
 
     debugPrint('========== COURSE GET ALL ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Failed to load courses');
@@ -60,7 +60,7 @@ class AcademicCourseService {
 
     debugPrint('========== COURSE GET BY ID ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception('Failed to load course details');
@@ -107,7 +107,7 @@ class AcademicCourseService {
           : '========== CREATE COURSE ==========',
     );
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -145,7 +145,7 @@ class AcademicCourseService {
 
     debugPrint('========== DELETE COURSE ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    debugPrint(response.body);
+    // debugPrint(response.body);
 
     if (response.statusCode != 200) {
       final decoded = jsonDecode(response.body);
