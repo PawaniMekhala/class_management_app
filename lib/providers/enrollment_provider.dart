@@ -7,6 +7,13 @@ class EnrollmentProvider extends ChangeNotifier {
   final EnrollmentService _service = EnrollmentService();
 
   List<EnrollmentModel> _records = [];
+  EnrollmentModel? _selectedEnrollment;
+
+  EnrollmentModel? get selectedEnrollment => _selectedEnrollment;
+
+  bool isDetailsLoading = false;
+  String? detailsError;
+
   String _query = '';
   String _status = 'Enrolled';
   int? _instituteId;
@@ -159,5 +166,25 @@ class EnrollmentProvider extends ChangeNotifier {
     required String classId,
   }) {
     return _service.checkEnrollment(studentId: studentId, classId: classId);
+  }
+
+  Future<void> loadEnrollmentDetails(String enrollmentId) async {
+    isDetailsLoading = true;
+    detailsError = null;
+    _selectedEnrollment = null;
+
+    notifyListeners();
+
+    try {
+      final result = await _service.getEnrollmentById(enrollmentId);
+
+      _selectedEnrollment = result;
+    } catch (e) {
+      detailsError = 'Unable to load enrollment details.';
+      debugPrint('Load enrollment details error: $e');
+    } finally {
+      isDetailsLoading = false;
+      notifyListeners();
+    }
   }
 }

@@ -17,12 +17,14 @@ class EnrollStudentScreen extends StatefulWidget {
   final int instituteId;
   final int? studentId;
   final int? classId;
+  final String? apiClassId;
 
   const EnrollStudentScreen({
     super.key,
     required this.instituteId,
     this.studentId,
     this.classId,
+    this.apiClassId,
   });
 
   @override
@@ -68,7 +70,14 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
           }
         }
 
-        if (widget.classId != null) {
+        if (widget.apiClassId != null) {
+          for (final item in classes) {
+            if (item.apiId == widget.apiClassId) {
+              _selectedClass = item;
+              break;
+            }
+          }
+        } else if (widget.classId != null) {
           for (final item in classes) {
             if (item.id == widget.classId) {
               _selectedClass = item;
@@ -467,7 +476,11 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                       title: 'Class',
                       value: _selectedClass?.name ?? 'Choose class',
                       icon: Icons.groups_outlined,
-                      onTap: widget.classId != null ? () {} : _chooseClass,
+                      // onTap: widget.classId != null ? () {} : _chooseClass,
+                      onTap:
+                          (widget.classId != null || widget.apiClassId != null)
+                          ? () {}
+                          : _chooseClass,
                     ),
                     if (_student != null && _selectedClass != null) ...[
                       const SizedBox(height: 12),

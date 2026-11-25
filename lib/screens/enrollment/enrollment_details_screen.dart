@@ -2,17 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-// import '../../models/enrollment_model.dart';
 import '../../providers/enrollment_provider.dart';
 
-class EnrollmentDetailsScreen extends StatelessWidget {
+class EnrollmentDetailsScreen extends StatefulWidget {
   final String enrollmentId;
 
   const EnrollmentDetailsScreen({super.key, required this.enrollmentId});
 
+  @override
+  State<EnrollmentDetailsScreen> createState() =>
+      _EnrollmentDetailsScreenState();
+}
+
+class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<EnrollmentProvider>().loadEnrollmentDetails(
+        widget.enrollmentId,
+      );
+    });
+  }
+
   Future<void> _changeStatus(BuildContext context, String status) async {
     final provider = context.read<EnrollmentProvider>();
-    final record = provider.getById(enrollmentId);
+    final record = provider.selectedEnrollment;
 
     if (record == null) return;
 
@@ -198,10 +214,22 @@ class EnrollmentDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final record = context.watch<EnrollmentProvider>().getById(enrollmentId);
+    final provider = context.watch<EnrollmentProvider>();
+
+    if (provider.isDetailsLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (provider.detailsError != null) {
+      return Scaffold(body: Center(child: Text(provider.detailsError!)));
+    }
+
+    final record = provider.selectedEnrollment;
 
     if (record == null) {
-      return const Scaffold(body: Center(child: Text('Enrollment not found')));
+      return const Scaffold(
+        body: Center(child: Text('No enrollment details found')),
+      );
     }
 
     return Scaffold(
