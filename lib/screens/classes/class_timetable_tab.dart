@@ -19,7 +19,8 @@ class ClassTimetableTab extends StatefulWidget {
 class _ClassTimetableTabState extends State<ClassTimetableTab> {
   late DateTime _weekStart;
   List<HallModel> _halls = [];
-  int? _selectedHallId;
+  // int? _selectedHallId;
+  String? _selectedHallId;
   int? _loadedInstituteId;
 
   static const _days = [
@@ -154,7 +155,7 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
     );
   }
 
-  Widget _hallChip(String label, int? hallId) {
+  Widget _hallChip(String label, String? hallId) {
     final selected = _selectedHallId == hallId;
 
     return Padding(
@@ -173,7 +174,13 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
     List<InstituteClass> classes,
     ClassService service,
   ) {
+    // final entries = <({InstituteClass item, ClassSession session})>[];
+
     final entries = <({InstituteClass item, ClassSession session})>[];
+
+    final selectedHallIndex = _selectedHallId == null
+        ? null
+        : _halls.indexWhere((hall) => hall.id == _selectedHallId);
 
     for (final item in classes) {
       final sessions = service.generateSessions(item, date, date);
@@ -184,7 +191,8 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
               slot.weekday == date.weekday &&
               slot.startTime == session.startTime &&
               slot.endTime == session.endTime &&
-              (_selectedHallId == null || slot.hallId == _selectedHallId),
+              // (_selectedHallId == null || slot.hallId == _selectedHallId),
+              (_selectedHallId == null || slot.hallId == selectedHallIndex),
         );
 
         if (matchingSlot) {

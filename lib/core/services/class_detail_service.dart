@@ -32,7 +32,7 @@ class ClassDetailService {
         },
       );
 
-      debugPrint('========== CLASS GET BY ID ==========');
+      debugPrint('========== CLASS GET BY ID ClassDetailService ==========');
       debugPrint('HTTP Status: ${response.statusCode}');
       debugPrint(response.body);
 

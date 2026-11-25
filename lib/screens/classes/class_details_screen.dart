@@ -10,6 +10,7 @@ import '../enrollment/enroll_student_screen.dart';
 import '../../core/services/class_api_service.dart';
 import '../../core/services/teacher_service.dart';
 import '../../models/teacher_model.dart';
+import 'class_form_screen.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   final InstituteClass item;
@@ -27,11 +28,91 @@ class ClassDetailsScreen extends StatefulWidget {
 
 class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   late InstituteClass _currentClass;
+  List<Map<String, dynamic>> _sessions = [];
+  bool _isSessionsLoading = false;
+  String? _sessionsError;
 
   @override
   void initState() {
     super.initState();
     _currentClass = widget.item;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      _loadSessions();
+
+      final apiClassId = widget.classId.trim();
+
+      if (apiClassId.isNotEmpty) {
+        final provider = context.read<ClassDetailProvider>();
+
+        provider.loadClass(apiClassId);
+
+        provider.loadClassEnrollments(
+          instituteId: _currentClass.instituteId,
+          classId: apiClassId,
+        );
+      }
+
+      // final apiClassId = _currentClass.apiId?.trim();
+
+      // if (apiClassId != null && apiClassId.isNotEmpty) {
+      //   context.read<ClassDetailProvider>().loadClassEnrollments(
+      //     instituteId: _currentClass.instituteId,
+      //     classId: apiClassId,
+      //   );
+      // }
+    });
+  }
+
+  Future<void> _openEditClass() async {
+    final apiClassId = _currentClass.apiId;
+
+    if (apiClassId == null || apiClassId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Backend class ID is missing.')),
+      );
+      return;
+    }
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClassFormScreen(
+          instituteId: _currentClass.instituteId,
+          classId: apiClassId,
+        ),
+      ),
+    );
+
+    if (!mounted || result != true) return;
+
+    try {
+      await context.read<ClassProvider>().loadClasses(
+        _currentClass.instituteId,
+      );
+
+      if (!mounted) return;
+
+      final updatedClass = context.read<ClassProvider>().allClasses.where(
+        (item) => item.apiId == apiClassId,
+      );
+
+      if (updatedClass.isNotEmpty) {
+        setState(() {
+          _currentClass = updatedClass.first;
+        });
+      }
+
+      await context.read<ClassDetailProvider>().loadClass(apiClassId);
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to refresh class details: $error')),
+      );
+    }
   }
 
   String _formatTime(String value) {
@@ -59,7 +140,387 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
+  String _formatApiDate(String value) {
+    final parsed = DateTime.tryParse(value);
+
+    if (parsed != null) {
+      return _formatDate(parsed);
+    }
+
+    // The API may already return dates such as "29 Nov 2026".
+    return value;
+  }
+
+  String _formatApiTime(String value) {
+    final parts = value.split(':');
+
+    if (parts.length < 2) return value;
+
+    final hour = int.tryParse(parts[0]);
+    if (hour == null) return value;
+
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} '
+        '${hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  Future<void> _loadSessions() async {
+    final apiClassId = _currentClass.apiId?.trim();
+
+    if (apiClassId == null || apiClassId.isEmpty) {
+      setState(() {
+        _sessionsError = 'Backend class ID is missing.';
+        _isSessionsLoading = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isSessionsLoading = true;
+      _sessionsError = null;
+    });
+
+    try {
+      final today = DateTime.now();
+      final endDate = today.add(const Duration(days: 28));
+
+      String formatQueryDate(DateTime date) {
+        return '${date.year.toString().padLeft(4, '0')}-'
+            '${date.month.toString().padLeft(2, '0')}-'
+            '${date.day.toString().padLeft(2, '0')}';
+      }
+
+      final result = await ClassApiService().getSessions(
+        from: formatQueryDate(today),
+        to: formatQueryDate(endDate),
+        classId: apiClassId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _sessions = result;
+        _isSessionsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _sessionsError = error.toString();
+        _isSessionsLoading = false;
+      });
+    }
+  }
+
+  Future<void> _moveSession(Map<String, dynamic> session) async {
+    final sessionId = session['id']?.toString();
+
+    if (sessionId == null || sessionId.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
+      return;
+    }
+
+    try {
+      final halls = await ClassApiService().getSessionAvailableHalls(
+        sessionId: sessionId,
+      );
+
+      if (!mounted) return;
+
+      if (halls.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No halls were returned by the API.')),
+        );
+        return;
+      }
+
+      String? selectedHallId;
+      final reasonController = TextEditingController();
+
+      final result = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text('Move Session'),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Select an available hall:'),
+                      const SizedBox(height: 12),
+
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedHallId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Available halls',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: halls
+                            .where(
+                              (hall) =>
+                                  hall['isAvailable'] == true &&
+                                  (hall['hallId']?.toString().isNotEmpty ??
+                                      false),
+                            )
+                            .map((hall) {
+                              final hallId = hall['hallId'].toString();
+                              final hallName =
+                                  hall['name']?.toString() ?? 'Unnamed hall';
+
+                              return DropdownMenuItem<String>(
+                                value: hallId,
+                                child: Text(
+                                  '$hallName · Capacity: ${hall['seatingCapacity'] ?? 'Unknown'}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            })
+                            .toList(),
+                        onChanged: (value) {
+                          setDialogState(() {
+                            selectedHallId = value;
+                          });
+                        },
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      const Text(
+                        'Unavailable halls',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+
+                      ...halls.where((hall) => hall['isAvailable'] != true).map(
+                        (hall) {
+                          final hallName =
+                              hall['name']?.toString() ?? 'Unnamed hall';
+                          final reason =
+                              hall['reason']?.toString() ?? 'Not available';
+
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(
+                              Icons.block,
+                              color: Colors.red,
+                              size: 20,
+                            ),
+                            title: Text(
+                              hallName,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            subtitle: Text(
+                              reason,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.red,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
+                      // ...halls.map((hall) {
+                      //   final hallId = hall['hallId']?.toString() ?? '';
+                      //   final hallName = hall['name']?.toString() ?? 'Unnamed hall';
+                      //   final isAvailable = hall['isAvailable'] == true;
+                      //   final reason = hall['reason']?.toString();
+
+                      //   return RadioListTile<String>(
+                      //     contentPadding: EdgeInsets.zero,
+                      //     value: hallId,
+                      //     groupValue: selectedHallId,
+                      //     title: Text(hallName),
+                      //     subtitle: Text(
+                      //       isAvailable
+                      //           ? 'Available · Capacity: ${hall['seatingCapacity'] ?? 'Unknown'}'
+                      //           : 'Unavailable${reason != null && reason.isNotEmpty ? ' · $reason' : ''}',
+                      //       style: TextStyle(
+                      //         fontSize: 11,
+                      //         color: isAvailable ? Colors.green : Colors.red,
+                      //       ),
+                      //     ),
+                      //     onChanged: isAvailable && hallId.isNotEmpty
+                      //         ? (value) {
+                      //             setDialogState(() {
+                      //               selectedHallId = value;
+                      //             });
+                      //           }
+                      //         : null,
+                      //   );
+                      // }),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reasonController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Reason for moving',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: selectedHallId == null
+                        ? null
+                        : () {
+                            Navigator.pop(dialogContext, {
+                              'hallId': selectedHallId!,
+                              'reason': reasonController.text.trim(),
+                            });
+                          },
+                    child: const Text('Move Session'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      reasonController.dispose();
+
+      if (result == null || !mounted) return;
+
+      if (result['reason']!.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
+        return;
+      }
+
+      await ClassApiService().moveSession(
+        sessionId: sessionId,
+        hallId: result['hallId']!,
+        reason: result['reason']!,
+      );
+
+      if (!mounted) return;
+
+      await _loadSessions();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Session moved successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to move session: $error')));
+    }
+  }
+
+  Future<void> _cancelSession(Map<String, dynamic> session) async {
+    final sessionId = session['id']?.toString();
+
+    if (sessionId == null || sessionId.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
+      return;
+    }
+
+    final reasonController = TextEditingController();
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel Session'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Are you sure you want to cancel this session?'),
+            const SizedBox(height: 15),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Cancellation reason',
+                hintText: 'Enter reason for cancellation',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Back'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.pop(dialogContext, reasonController.text.trim());
+            },
+            child: const Text('Cancel Session'),
+          ),
+        ],
+      ),
+    );
+
+    reasonController.dispose();
+
+    if (result == null || !mounted) return;
+
+    if (result.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a cancellation reason.')),
+      );
+      return;
+    }
+
+    try {
+      await ClassApiService().cancelSession(
+        sessionId: sessionId,
+        reason: result,
+      );
+
+      if (!mounted) return;
+
+      await _loadSessions();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Session cancelled successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to cancel session: $error')),
+      );
+    }
+  }
+
   Future<void> _openEnrollment() async {
+    final apiClassId = _currentClass.apiId?.trim();
+
+    if (apiClassId == null || apiClassId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to open enrollment: class API ID is missing.'),
+        ),
+      );
+      return;
+    }
+
     final classProvider = context.read<ClassProvider>();
 
     final result = await Navigator.push<bool>(
@@ -69,7 +530,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           create: (_) => EnrollmentProvider(),
           child: EnrollStudentScreen(
             instituteId: _currentClass.instituteId,
-            classId: _currentClass.id,
+            apiClassId: apiClassId,
           ),
         ),
       ),
@@ -81,8 +542,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
     if (!mounted) return;
 
+    await context.read<ClassDetailProvider>().loadClassEnrollments(
+      instituteId: _currentClass.instituteId,
+      classId: apiClassId,
+    );
+
+    if (!mounted) return;
+
     for (final updated in classProvider.allClasses) {
-      if (updated.id == _currentClass.id) {
+      if (updated.apiId == apiClassId) {
         setState(() {
           _currentClass = updated;
         });
@@ -194,16 +662,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       await context.read<ClassDetailProvider>().loadClass(apiClassId);
 
-      // await ClassApiService().assignTeacher(
-      //   classId: widget.classId,
-      //   teacherId: teacher.teacherId,
-      //   isPrimary: result['isPrimary'] as bool,
-      // );
-
-      // if (!mounted) return;
-
-      // await context.read<ClassDetailProvider>().loadClass(widget.classId);
-
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -274,6 +732,199 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     }
   }
 
+  Future<void> _changeClassStatus() async {
+    const statuses = ['Active', 'Completed', 'Cancelled'];
+
+    String selectedStatus =
+        statuses.contains(
+          (_currentClass.status).toLowerCase() == 'active'
+              ? 'Active'
+              : (_currentClass.status).toLowerCase() == 'completed'
+              ? 'Completed'
+              : 'Cancelled',
+        )
+        ? (_currentClass.status[0].toUpperCase() +
+              _currentClass.status.substring(1).toLowerCase())
+        : 'Active';
+
+    final reasonController = TextEditingController();
+
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Change Class Status'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedStatus,
+                    decoration: const InputDecoration(
+                      labelText: 'Status',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: statuses.map((status) {
+                      return DropdownMenuItem(
+                        value: status,
+                        child: Text(status),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          selectedStatus = value;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 15),
+                  TextField(
+                    controller: reasonController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Reason',
+                      hintText: 'Enter reason for changing status',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, {
+                      'status': selectedStatus,
+                      'reason': reasonController.text.trim(),
+                    });
+                  },
+                  child: const Text('Update'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    reasonController.dispose();
+
+    if (result == null || !mounted) return;
+
+    if (result['reason']!.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
+      return;
+    }
+
+    try {
+      final apiClassId = _currentClass.apiId;
+
+      if (apiClassId == null || apiClassId.isEmpty) {
+        throw Exception('Backend class ID is missing.');
+      }
+
+      await ClassApiService().setClassStatus(
+        classId: apiClassId,
+        status: result['status']!,
+        reason: result['reason']!,
+      );
+
+      if (!mounted) return;
+
+      await context.read<ClassProvider>().loadClasses(
+        _currentClass.instituteId,
+      );
+
+      if (!mounted) return;
+
+      final updatedClasses = context.read<ClassProvider>().allClasses.where(
+        (item) => item.apiId == apiClassId,
+      );
+
+      if (updatedClasses.isNotEmpty) {
+        setState(() {
+          _currentClass = updatedClasses.first;
+        });
+      }
+
+      await context.read<ClassDetailProvider>().loadClass(apiClassId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Class status updated successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to update class status: $error')),
+      );
+    }
+  }
+
+  Future<void> _deleteClass() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Class'),
+        content: Text(
+          'Are you sure you want to delete "${_currentClass.name}"? '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    try {
+      final apiClassId = _currentClass.apiId;
+
+      if (apiClassId == null || apiClassId.isEmpty) {
+        throw Exception('Backend class ID is missing.');
+      }
+
+      await ClassApiService().deleteClass(apiClassId);
+
+      if (!mounted) return;
+
+      await context.read<ClassProvider>().loadClasses(
+        _currentClass.instituteId,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to delete class: $error')));
+    }
+  }
+
   Widget _sectionTitle(String title, {String? action, VoidCallback? onTap}) {
     return Padding(
       padding: const EdgeInsets.only(top: 25, bottom: 12),
@@ -314,9 +965,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       );
     }
 
-    final sessions = context.read<ClassProvider>().upcomingSessions(
-      _currentClass,
-    );
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     debugPrint("DETAIL SCREEN DATA: ${apiClass?.name}");
 
@@ -333,17 +981,22 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () {
-              // TO DO: Open Edit Class screen.
-            },
+            onPressed: _openEditClass,
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline, color: Colors.red),
+            tooltip: 'Delete Class',
+            onPressed: _deleteClass,
           ),
           PopupMenuButton<String>(
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'history', child: Text('Class history')),
+              // PopupMenuItem(value: 'history', child: Text('Class history')),
               PopupMenuItem(value: 'status', child: Text('Change status')),
             ],
-            onSelected: (_) {
-              // TO   DO: Connect class management actions.
+            onSelected: (value) {
+              if (value == 'status') {
+                _changeClassStatus();
+              }
             },
           ),
         ],
@@ -387,15 +1040,18 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${_currentClass.enrolledCount} / ${_currentClass.maxStudents} students',
+                  '${detailProvider.enrolledCount} / ${apiClass?.maxStudents ?? _currentClass.maxStudents} students',
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 5),
+
                 LinearProgressIndicator(
-                  value: _currentClass.maxStudents == 0
+                  value:
+                      (apiClass?.maxStudents ?? _currentClass.maxStudents) == 0
                       ? 0
-                      : (_currentClass.enrolledCount /
-                                _currentClass.maxStudents)
+                      : (detailProvider.enrolledCount /
+                                (apiClass?.maxStudents ??
+                                    _currentClass.maxStudents))
                             .clamp(0.0, 1.0),
                   backgroundColor: AppColors.moduleIconBackground,
                   color: AppColors.primary,
@@ -407,7 +1063,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   style: const TextStyle(fontSize: 11),
                 ),
                 Text(
-                  'Payment plan: ${_currentClass.paymentPlanName}',
+                  'Payment plan: ${apiClass?.paymentPlanName ?? _currentClass.paymentPlanName}',
                   style: const TextStyle(fontSize: 11),
                 ),
               ],
@@ -415,32 +1071,52 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           ),
 
           _sectionTitle(
-            'Students (${_currentClass.students.length})',
+            'Students (${detailProvider.enrolledCount})',
             action: '+ Enroll',
             onTap: _openEnrollment,
           ),
 
-          for (final student in _currentClass.students)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.moduleIconBackground,
-                child: Icon(Icons.person_outline, color: AppColors.authHeading),
+          if (detailProvider.isEnrollmentsLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (detailProvider.enrollmentError != null)
+            Text(
+              'Unable to load students: ${detailProvider.enrollmentError}',
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            )
+          else if (detailProvider.enrollments.isEmpty)
+            const Text(
+              'No enrollment records found.',
+              style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+            )
+          else
+            for (final enrollment in detailProvider.enrollments)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.moduleIconBackground,
+                  child: Icon(
+                    Icons.person_outline,
+                    color: AppColors.authHeading,
+                  ),
+                ),
+                title: Text(
+                  enrollment.studentName,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                subtitle: Text(
+                  '${enrollment.studentCode} · '
+                  '${enrollment.paymentPlanName}\n'
+                  'Status: ${enrollment.status}',
+                  style: const TextStyle(fontSize: 10),
+                ),
+                isThreeLine: true,
+                trailing: enrollment.balance > 0
+                    ? Text(
+                        'Rs. ${enrollment.balance.toStringAsFixed(0)}',
+                        style: const TextStyle(color: Colors.red, fontSize: 11),
+                      )
+                    : const Icon(Icons.check, color: Colors.green, size: 17),
               ),
-              title: Text(student.name, style: const TextStyle(fontSize: 12)),
-              subtitle: Text(
-                '${student.studentCode} · ${student.paymentPlan}',
-                style: const TextStyle(fontSize: 10),
-              ),
-              trailing:
-                  student.outstandingAmount != null &&
-                      student.outstandingAmount! > 0
-                  ? Text(
-                      'Rs. ${student.outstandingAmount!.toStringAsFixed(0)}',
-                      style: const TextStyle(color: Colors.red, fontSize: 11),
-                    )
-                  : const Icon(Icons.check, color: Colors.green, size: 17),
-            ),
 
           _sectionTitle('Weekly schedule'),
 
@@ -509,47 +1185,89 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 ),
               ),
 
-          // for (final teacher in _currentClass.teachers)
-          //   ListTile(
-          //     contentPadding: EdgeInsets.zero,
-          //     leading: const CircleAvatar(
-          //       backgroundColor: AppColors.moduleIconBackground,
-          //       child: Icon(Icons.person_outline, size: 18),
-          //     ),
-          //     title: Text(teacher.name),
-          //     subtitle: Text(teacher.role),
-          //     trailing: IconButton(
-          //       icon: const Icon(Icons.close, color: AppColors.primary),
-          //       onPressed: () {
-          //         // TO DO: Confirm teacher removal and update backend.
-          //       },
-          //     ),
-          //   ),
-          _sectionTitle('Next 4 weeks (${sessions.length} sessions)'),
+          _sectionTitle('Next 4 weeks (${_sessions.length} sessions)'),
 
-          if (sessions.isEmpty)
+          if (_isSessionsLoading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(15),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (_sessionsError != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Unable to load sessions: $_sessionsError',
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+                TextButton(
+                  onPressed: _loadSessions,
+                  child: const Text('Try again'),
+                ),
+              ],
+            )
+          else if (_sessions.isEmpty)
             const Text(
               'No upcoming sessions.',
-              style: TextStyle(color: AppColors.authIcon),
-            ),
+              style: TextStyle(color: AppColors.authIcon, fontSize: 12),
+            )
+          else
+            for (final session in _sessions)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.calendar_month_outlined,
+                  color: AppColors.primary,
+                ),
+                title: Text(
+                  '${_formatApiDate(session['sessionDate']?.toString() ?? '')} · '
+                  '${_formatApiTime(session['startTime']?.toString() ?? '')} – '
+                  '${_formatApiTime(session['endTime']?.toString() ?? '')}',
+                  style: const TextStyle(fontSize: 11),
+                ),
 
-          for (final session in sessions)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(
-                Icons.calendar_month_outlined,
-                color: AppColors.primary,
+                subtitle: Text(
+                  '${session['hallName'] ?? 'No hall assigned'}'
+                  ' · ${session['status'] ?? 'Unknown status'}',
+                  style: const TextStyle(fontSize: 10),
+                ),
+
+                trailing:
+                    [
+                      'completed',
+                      'cancelled',
+                    ].contains(session['status']?.toString().toLowerCase())
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Move session',
+                            icon: const Icon(
+                              Icons.swap_horiz,
+                              color: AppColors.primary,
+                            ),
+                            onPressed: () => _moveSession(session),
+                          ),
+                          IconButton(
+                            tooltip: 'Cancel session',
+                            icon: const Icon(
+                              Icons.cancel_outlined,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => _cancelSession(session),
+                          ),
+                        ],
+                      ),
+
+                // subtitle: Text(
+                //   '${session['hallName'] ?? 'No hall assigned'}'
+                //   ' · ${session['status'] ?? 'Unknown status'}',
+                //   style: const TextStyle(fontSize: 10),
+                // ),
               ),
-              title: Text(
-                '${_formatDate(session.date)} · '
-                '${_formatTime(session.startTime)} – ${_formatTime(session.endTime)}',
-                style: const TextStyle(fontSize: 11),
-              ),
-              subtitle: Text(
-                session.hallName,
-                style: const TextStyle(fontSize: 10),
-              ),
-            ),
         ],
       ),
     );

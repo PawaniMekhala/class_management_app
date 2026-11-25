@@ -114,6 +114,48 @@ class ClassApiService {
     }).toList();
   }
 
+  Future<ClassApiModel> getClassById(String classId) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final uri = Uri.parse(ApiConfig.classGetById)
+        .replace(queryParameters: {'id': classId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== CLASS GET BY ID ClassApiService ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception('Unable to load class details.');
+    }
+
+    final body = jsonDecode(response.body);
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to load class details.'
+            : 'Invalid server response.',
+      );
+    }
+
+    final result = body['data']?['data'];
+
+    if (result is! Map) {
+      throw Exception('Invalid class details response.');
+    }
+
+    return ClassApiModel.fromJson(Map<String, dynamic>.from(result));
+  }
+
   Future<Map<String, dynamic>> checkSchedule({
     String? classId,
     String? teacherId,
@@ -221,6 +263,57 @@ class ClassApiService {
     return result;
   }
 
+  Future<Map<String, dynamic>> updateClass({
+    required Map<String, dynamic> requestBody,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.classUpdate),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    debugPrint('========== CLASS UPDATE ==========');
+    debugPrint('Request Body: ${jsonEncode(requestBody)}');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to update class.'
+            : 'Unable to update class.',
+      );
+    }
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Class update failed.'
+            : 'Invalid server response.',
+      );
+    }
+
+    final result = body['data'];
+
+    if (result is! Map) {
+      throw Exception('Invalid class update response.');
+    }
+
+    return Map<String, dynamic>.from(result);
+  }
+
   Future<void> assignTeacher({
     required String classId,
     required String teacherId,
@@ -311,4 +404,277 @@ class ClassApiService {
       );
     }
   }
+
+  Future<void> setClassStatus({
+    required String classId,
+    required String status,
+    required String reason,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final requestBody = {
+      'classId': classId,
+      'status': status,
+      'reason': reason,
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.classSetStatus),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    debugPrint('========== CLASS SET STATUS ==========');
+    debugPrint('Request Body: ${jsonEncode(requestBody)}');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to update class status.'
+            : 'Unable to update class status.',
+      );
+    }
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Class status update failed.'
+            : 'Invalid server response.',
+      );
+    }
+  }
+
+  Future<void> deleteClass(String classId) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final uri = Uri.parse(ApiConfig.classDelete)
+        .replace(queryParameters: {'id': classId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== CLASS DELETE ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to delete class.'
+            : 'Unable to delete class.',
+      );
+    }
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Class deletion failed.'
+            : 'Invalid server response.',
+      );
+    }
+  }
+
+  // GET: Load class sessions
+  Future<List<Map<String, dynamic>>> getSessions({
+    required String from,
+    required String to,
+    String? hallId,
+    String? teacherId,
+    String? classId,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final uri = Uri.parse(ApiConfig.classSessions).replace(
+      queryParameters: {
+        'from': from,
+        'to': to,
+        if (hallId != null && hallId.isNotEmpty) 'hallId': hallId,
+        if (teacherId != null && teacherId.isNotEmpty) 'teacherId': teacherId,
+        if (classId != null && classId.isNotEmpty) 'classId': classId,
+      },
+    );
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== CLASS SESSIONS ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to load sessions.'
+            : 'Unable to load sessions.',
+      );
+    }
+
+    final result = body['data']?['data'];
+
+    if (result is! List) {
+      throw Exception('Invalid sessions response.');
+    }
+
+    return result
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  // GET: Find available halls for a session
+  Future<List<Map<String, dynamic>>> getSessionAvailableHalls({
+    required String sessionId,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final uri = Uri.parse(ApiConfig.classSessionAvailableHalls)
+        .replace(queryParameters: {'sessionId': sessionId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== SESSION AVAILABLE HALLS ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to load available halls.'
+            : 'Unable to load available halls.',
+      );
+    }
+
+    final result = body['data']?['data'];
+
+    if (result is! List) {
+      throw Exception('Invalid available halls response.');
+    }
+
+    return result
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  // POST: Move a session to another hall
+  Future<void> moveSession({
+    required String sessionId,
+    required String hallId,
+    required String reason,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final requestBody = {
+      'sessionId': sessionId,
+      'hallId': hallId,
+      'reason': reason,
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.classMoveSession),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    debugPrint('========== MOVE SESSION ==========');
+    debugPrint('Request Body: ${jsonEncode(requestBody)}');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to move session.'
+            : 'Unable to move session.',
+      );
+    }
+  }
+
+  // POST: Cancel a session
+  Future<void> cancelSession({
+    required String sessionId,
+    required String reason,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final requestBody = {'sessionId': sessionId, 'reason': reason};
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.classCancelSession),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    debugPrint('========== CANCEL SESSION ==========');
+    debugPrint('Request Body: ${jsonEncode(requestBody)}');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to cancel session.'
+            : 'Unable to cancel session.',
+      );
+    }
+  }
+
+  //
 }

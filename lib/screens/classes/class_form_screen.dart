@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+// import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/hall_service.dart';
 import '../../core/services/class_api_service.dart';
 import '../../core/services/reference_data_service.dart';
 import '../../models/class_model.dart';
+import '../../models/class_api_model.dart';
 import '../../models/hall_model.dart';
-import '../../providers/class_provider.dart';
+// import '../../providers/class_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 
 class ClassFormScreen extends StatefulWidget {
   final int instituteId;
+  final String? classId;
 
-  const ClassFormScreen({super.key, required this.instituteId});
+  const ClassFormScreen({super.key, required this.instituteId, this.classId});
 
   @override
   State<ClassFormScreen> createState() => _ClassFormScreenState();
@@ -24,7 +26,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   final _name = TextEditingController();
   final _capacity = TextEditingController(text: '50');
   final _description = TextEditingController();
-
+  bool get _isEditMode => widget.classId != null;
   final ReferenceDataService _referenceService = ReferenceDataService();
 
   static const Map<String, String> _categories = {
@@ -118,11 +120,151 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     return filtered;
   }
 
+  // @override
+  // void initState() {
+  //   super.initState();
+  //   _loadHalls();
+  //   _loadReferenceData();
+  // }
+
   @override
   void initState() {
     super.initState();
-    _loadHalls();
-    _loadReferenceData();
+    _initializeScreen();
+  }
+
+  DateTime _parseApiDate(String value) {
+    final parsed = DateTime.tryParse(value);
+
+    if (parsed != null) return parsed;
+
+    final parts = value.trim().split(RegExp(r'\s+'));
+
+    if (parts.length != 3) {
+      throw FormatException('Invalid date format: $value');
+    }
+
+    const months = {
+      'jan': 1,
+      'feb': 2,
+      'mar': 3,
+      'apr': 4,
+      'may': 5,
+      'jun': 6,
+      'jul': 7,
+      'aug': 8,
+      'sep': 9,
+      'oct': 10,
+      'nov': 11,
+      'dec': 12,
+    };
+
+    final day = int.parse(parts[0]);
+    final month = months[parts[1].substring(0, 3).toLowerCase()];
+    final year = int.parse(parts[2]);
+
+    if (month == null) {
+      throw FormatException('Invalid month in date: $value');
+    }
+
+    return DateTime(year, month, day);
+  }
+
+  void _populateForm(ClassApiModel data) {
+    _name.text = data.name;
+    _capacity.text = data.maxStudents.toString();
+    _description.text = data.description;
+
+    _selectedGradeId = data.gradeId;
+    _selectedGradeName = data.gradeName;
+
+    _selectedSubjectId = data.subjectId;
+    _selectedSubjectName = data.subjectName;
+
+    _selectedPaymentPlanId = data.paymentPlanId;
+    _selectedPaymentPlanName = data.paymentPlanName;
+
+    // Select the primary teacher, if available.
+    final primaryTeacher = data.teachers.where((teacher) => teacher.isPrimary);
+
+    if (primaryTeacher.isNotEmpty) {
+      _selectedTeacherId = primaryTeacher.first.teacherId;
+      _selectedTeacherName = primaryTeacher.first.fullName;
+    }
+
+    _startDate = _parseApiDate(data.startDate);
+
+    _endDate = data.endDate == null || data.endDate!.isEmpty
+        ? null
+        : _parseApiDate(data.endDate!);
+
+    _slots.clear();
+
+    for (final schedule in data.schedules) {
+      final weekday = _weekdays.indexOf(schedule.dayOfWeek) + 1;
+
+      final hallIndex = _halls.indexWhere((hall) => hall.id == schedule.hallId);
+
+      if (weekday < 1 || hallIndex < 0) {
+        debugPrint(
+          'Unable to map schedule: ${schedule.dayOfWeek}, '
+          'Hall ID: ${schedule.hallId}',
+        );
+        continue;
+      }
+
+      final hall = _halls[hallIndex];
+
+      _slots.add(
+        ClassSlot(
+          weekday: weekday,
+          startTime: schedule.startTime.substring(0, 5),
+          endTime: schedule.endTime.substring(0, 5),
+          hallId: hallIndex,
+          hallName: hall.name,
+        ),
+      );
+    }
+
+    setState(() {});
+  }
+
+  Future<void> _initializeScreen() async {
+    await _loadHalls();
+
+    if (_isEditMode) {
+      try {
+        final classData = await ClassApiService().getClassById(widget.classId!);
+
+        if (!mounted) return;
+
+        // Select the existing education category.
+        final categoryEntry = _categories.entries.firstWhere(
+          (entry) => entry.value == classData.educationCategory,
+          orElse: () => _categories.entries.first,
+        );
+
+        setState(() {
+          _level = categoryEntry.key;
+        });
+
+        // Load reference data for the selected category.
+        await _loadReferenceData();
+
+        if (!mounted) return;
+
+        _populateForm(classData);
+      } catch (error) {
+        if (!mounted) return;
+
+        setState(() {
+          _referenceError = 'Unable to load class details: $error';
+          _loadingReferenceData = false;
+        });
+      }
+    } else {
+      await _loadReferenceData();
+    }
   }
 
   Future<void> _loadHalls() async {
@@ -513,7 +655,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
                   try {
                     final result = await ClassApiService().checkSchedule(
-                      classId: null,
+                      classId: widget.classId,
                       teacherId: _selectedTeacherId,
                       maxStudents: int.parse(_capacity.text),
                       startDate: _startDate,
@@ -669,19 +811,35 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
     setState(() => _saving = true);
 
+    // try {
+    //   // Create the class through the backend API.
+    //   await ClassApiService().createClass(requestBody: requestBody);
+
     try {
-      // Create the class through the backend API.
-      await ClassApiService().createClass(requestBody: requestBody);
+      if (_isEditMode) {
+        requestBody['id'] = widget.classId;
 
-      if (!mounted) return;
+        await ClassApiService().updateClass(requestBody: requestBody);
+      } else {
+        await ClassApiService().createClass(requestBody: requestBody);
+      }
 
-      // Refresh the class list from the backend.
-      await context.read<ClassProvider>().loadClasses(widget.instituteId);
+      // if (!mounted) return;
+
+      // // Refresh the class list from the backend.
+      // await context.read<ClassProvider>().loadClasses(widget.instituteId);
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Class created successfully.')),
+        // const SnackBar(content: Text('Class created successfully.')),
+        SnackBar(
+          content: Text(
+            _isEditMode
+                ? 'Class updated successfully.'
+                : 'Class created successfully.',
+          ),
+        ),
       );
 
       Navigator.pop(context, true);
@@ -711,7 +869,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
-        title: const Text('New class'),
+        title: Text(_isEditMode ? 'Edit class' : 'New class'),
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
       ),
@@ -899,7 +1057,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
             const SizedBox(height: 18),
             PrimaryButton(
-              text: 'Save class',
+              text: _isEditMode ? 'Update class' : 'Save class',
               isLoading: _saving,
               onPressed: _save,
             ),
