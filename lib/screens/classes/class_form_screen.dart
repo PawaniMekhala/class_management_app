@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
-// import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/hall_service.dart';
 import '../../core/services/class_api_service.dart';
 import '../../core/services/reference_data_service.dart';
-import '../../models/class_model.dart';
 import '../../models/class_api_model.dart';
 import '../../models/hall_model.dart';
-// import '../../providers/class_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 
 class ClassFormScreen extends StatefulWidget {
@@ -43,18 +40,13 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   String? _selectedTeacherId;
   String? _selectedPaymentPlanId;
 
-  String? _selectedGradeName;
-  String? _selectedSubjectName;
-  String? _selectedTeacherName;
-  String? _selectedPaymentPlanName;
-
   List<Map<String, dynamic>> _grades = [];
   List<Map<String, dynamic>> _subjects = [];
   List<Map<String, dynamic>> _teachers = [];
   List<Map<String, dynamic>> _paymentPlans = [];
 
   List<HallModel> _halls = [];
-  final List<ClassSlot> _slots = [];
+  final List<ApiClassSchedule> _slots = [];
 
   bool _saving = false;
   bool _loadingHalls = true;
@@ -120,13 +112,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     return filtered;
   }
 
-  // @override
-  // void initState() {
-  //   super.initState();
-  //   _loadHalls();
-  //   _loadReferenceData();
-  // }
-
   @override
   void initState() {
     super.initState();
@@ -176,20 +161,16 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     _description.text = data.description;
 
     _selectedGradeId = data.gradeId;
-    _selectedGradeName = data.gradeName;
 
     _selectedSubjectId = data.subjectId;
-    _selectedSubjectName = data.subjectName;
 
     _selectedPaymentPlanId = data.paymentPlanId;
-    _selectedPaymentPlanName = data.paymentPlanName;
 
     // Select the primary teacher, if available.
     final primaryTeacher = data.teachers.where((teacher) => teacher.isPrimary);
 
     if (primaryTeacher.isNotEmpty) {
       _selectedTeacherId = primaryTeacher.first.teacherId;
-      _selectedTeacherName = primaryTeacher.first.fullName;
     }
 
     _startDate = _parseApiDate(data.startDate);
@@ -198,33 +179,9 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         ? null
         : _parseApiDate(data.endDate!);
 
-    _slots.clear();
-
-    for (final schedule in data.schedules) {
-      final weekday = _weekdays.indexOf(schedule.dayOfWeek) + 1;
-
-      final hallIndex = _halls.indexWhere((hall) => hall.id == schedule.hallId);
-
-      if (weekday < 1 || hallIndex < 0) {
-        debugPrint(
-          'Unable to map schedule: ${schedule.dayOfWeek}, '
-          'Hall ID: ${schedule.hallId}',
-        );
-        continue;
-      }
-
-      final hall = _halls[hallIndex];
-
-      _slots.add(
-        ClassSlot(
-          weekday: weekday,
-          startTime: schedule.startTime.substring(0, 5),
-          endTime: schedule.endTime.substring(0, 5),
-          hallId: hallIndex,
-          hallName: hall.name,
-        ),
-      );
-    }
+    _slots
+      ..clear()
+      ..addAll(data.schedules);
 
     setState(() {});
   }
@@ -333,11 +290,8 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       _level = value;
       _grades = [];
       _selectedGradeId = null;
-      _selectedGradeName = null;
       _selectedSubjectId = null;
-      _selectedSubjectName = null;
       _selectedTeacherId = null;
-      _selectedTeacherName = null;
       _loadingReferenceData = true;
       _referenceError = null;
     });
@@ -536,7 +490,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
           '${time.minute.toString().padLeft(2, '0')}';
     }
 
-    final slot = await showDialog<ClassSlot>(
+    final slot = await showDialog<ApiClassSchedule>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, update) {
@@ -622,14 +576,17 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   );
 
                   for (final existing in _slots) {
-                    if (existing.hallId !=
-                            _halls.indexWhere((h) => h.id == hall.id) ||
-                        existing.weekday != weekday) {
+                    if (existing.hallId != hall.id ||
+                        _weekdays.indexOf(existing.dayOfWeek) + 1 != weekday) {
                       continue;
                     }
 
-                    final existingStart = _minutes(existing.startTime);
-                    final existingEnd = _minutes(existing.endTime);
+                    final existingStart = _minutes(
+                      existing.startTime.substring(0, 5),
+                    );
+                    final existingEnd = _minutes(
+                      existing.endTime.substring(0, 5),
+                    );
 
                     if (startMinutes < existingEnd &&
                         endMinutes > existingStart) {
@@ -697,20 +654,17 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                       return;
                     }
 
-                    final localHallId = _halls.indexWhere(
-                      (h) => h.id == hall.id,
-                    );
-
-                    if (localHallId < 0) {
-                      throw Exception('Selected hall was not found.');
-                    }
-
-                    final newSlot = ClassSlot(
-                      weekday: weekday,
-                      startTime: formatTime(start),
-                      endTime: formatTime(end),
-                      hallId: localHallId,
+                    final newSlot = ApiClassSchedule(
+                      id: '',
+                      dayOfWeek: _weekdays[weekday - 1],
+                      startTime: '${formatTime(start)}:00',
+                      endTime: '${formatTime(end)}:00',
+                      hallId: hall.id,
                       hallName: hall.name,
+                      effectiveFrom:
+                          '${_startDate.year.toString().padLeft(4, '0')}-'
+                          '${_startDate.month.toString().padLeft(2, '0')}-'
+                          '${_startDate.day.toString().padLeft(2, '0')}',
                     );
 
                     Navigator.pop(dialogContext, newSlot);
@@ -778,19 +732,16 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
           '${date.day.toString().padLeft(2, '0')}';
     }
 
-    // Convert the selected weekly slots into the API request format.
     final schedules = _slots.map((slot) {
-      if (slot.hallId < 0 || slot.hallId >= _halls.length) {
-        throw Exception('Invalid hall selected for a weekly slot.');
-      }
-
-      final hall = _halls[slot.hallId];
-
       return {
-        'dayOfWeek': _weekdays[slot.weekday - 1],
-        'startTime': '${slot.startTime}:00',
-        'endTime': '${slot.endTime}:00',
-        'hallId': hall.id,
+        'dayOfWeek': slot.dayOfWeek,
+        'startTime': slot.startTime.length == 5
+            ? '${slot.startTime}:00'
+            : slot.startTime,
+        'endTime': slot.endTime.length == 5
+            ? '${slot.endTime}:00'
+            : slot.endTime,
+        'hallId': slot.hallId,
       };
     }).toList();
 
@@ -811,10 +762,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
     setState(() => _saving = true);
 
-    // try {
-    //   // Create the class through the backend API.
-    //   await ClassApiService().createClass(requestBody: requestBody);
-
     try {
       if (_isEditMode) {
         requestBody['id'] = widget.classId;
@@ -824,15 +771,9 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         await ClassApiService().createClass(requestBody: requestBody);
       }
 
-      // if (!mounted) return;
-
-      // // Refresh the class list from the backend.
-      // await context.read<ClassProvider>().loadClasses(widget.instituteId);
-
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        // const SnackBar(content: Text('Class created successfully.')),
         SnackBar(
           content: Text(
             _isEditMode
@@ -915,7 +856,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 onChanged: (item) {
                   setState(() {
                     _selectedGradeId = item?['id']?.toString();
-                    _selectedGradeName = item?['name']?.toString();
                   });
                 },
               ),
@@ -930,9 +870,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 onChanged: (item) {
                   setState(() {
                     _selectedSubjectId = item?['id']?.toString();
-                    _selectedSubjectName = item?['name']?.toString();
                     _selectedTeacherId = null;
-                    _selectedTeacherName = null;
                   });
                 },
               ),
@@ -947,7 +885,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 onChanged: (item) {
                   setState(() {
                     _selectedTeacherId = item?['teacherId']?.toString();
-                    _selectedTeacherName = item?['fullName']?.toString();
                   });
                 },
               ),
@@ -968,7 +905,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 onChanged: (item) {
                   setState(() {
                     _selectedPaymentPlanId = item?['id']?.toString();
-                    _selectedPaymentPlanName = item?['name']?.toString();
                   });
                 },
               ),
@@ -1044,8 +980,11 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
             for (var i = 0; i < _slots.length; i++)
               ListTile(
                 title: Text(
-                  '${_weekdays[_slots[i].weekday - 1]} · '
-                  '${_slots[i].startTime} – ${_slots[i].endTime}',
+                  '${_slots[i].dayOfWeek} · '
+                  '${_slots[i].startTime.substring(0, 5)} – '
+                  '${_slots[i].endTime.substring(0, 5)}',
+                  // '${_slots[i].dayOfWeek} · '
+                  // '${_slots[i].startTime} – ${_slots[i].endTime}',
                   style: const TextStyle(fontSize: 12),
                 ),
                 subtitle: Text(_slots[i].hallName),

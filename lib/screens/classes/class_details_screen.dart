@@ -54,22 +54,13 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           classId: apiClassId,
         );
       }
-
-      // final apiClassId = _currentClass.apiId?.trim();
-
-      // if (apiClassId != null && apiClassId.isNotEmpty) {
-      //   context.read<ClassDetailProvider>().loadClassEnrollments(
-      //     instituteId: _currentClass.instituteId,
-      //     classId: apiClassId,
-      //   );
-      // }
     });
   }
 
   Future<void> _openEditClass() async {
-    final apiClassId = _currentClass.apiId;
+    final apiClassId = widget.classId.trim();
 
-    if (apiClassId == null || apiClassId.isEmpty) {
+    if (apiClassId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Backend class ID is missing.')),
       );
@@ -115,13 +106,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     }
   }
 
-  String _formatTime(String value) {
-    final parts = value.split(':');
-    final hour = int.parse(parts[0]);
-    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} '
-        '${hour >= 12 ? 'PM' : 'AM'}';
-  }
-
   String _formatDate(DateTime date) {
     const months = [
       'Jan',
@@ -147,7 +131,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       return _formatDate(parsed);
     }
 
-    // The API may already return dates such as "29 Nov 2026".
     return value;
   }
 
@@ -164,9 +147,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _loadSessions() async {
-    final apiClassId = _currentClass.apiId?.trim();
+    final apiClassId = widget.classId.trim();
 
-    if (apiClassId == null || apiClassId.isEmpty) {
+    if (apiClassId.isEmpty) {
       setState(() {
         _sessionsError = 'Backend class ID is missing.';
         _isSessionsLoading = false;
@@ -324,35 +307,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                         },
                       ),
 
-                      // ...halls.map((hall) {
-                      //   final hallId = hall['hallId']?.toString() ?? '';
-                      //   final hallName = hall['name']?.toString() ?? 'Unnamed hall';
-                      //   final isAvailable = hall['isAvailable'] == true;
-                      //   final reason = hall['reason']?.toString();
-
-                      //   return RadioListTile<String>(
-                      //     contentPadding: EdgeInsets.zero,
-                      //     value: hallId,
-                      //     groupValue: selectedHallId,
-                      //     title: Text(hallName),
-                      //     subtitle: Text(
-                      //       isAvailable
-                      //           ? 'Available · Capacity: ${hall['seatingCapacity'] ?? 'Unknown'}'
-                      //           : 'Unavailable${reason != null && reason.isNotEmpty ? ' · $reason' : ''}',
-                      //       style: TextStyle(
-                      //         fontSize: 11,
-                      //         color: isAvailable ? Colors.green : Colors.red,
-                      //       ),
-                      //     ),
-                      //     onChanged: isAvailable && hallId.isNotEmpty
-                      //         ? (value) {
-                      //             setDialogState(() {
-                      //               selectedHallId = value;
-                      //             });
-                      //           }
-                      //         : null,
-                      //   );
-                      // }),
                       const SizedBox(height: 12),
                       TextField(
                         controller: reasonController,
@@ -510,9 +464,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _openEnrollment() async {
-    final apiClassId = _currentClass.apiId?.trim();
+    final apiClassId = widget.classId.trim();
 
-    if (apiClassId == null || apiClassId.isEmpty) {
+    if (apiClassId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Unable to open enrollment: class API ID is missing.'),
@@ -542,7 +496,13 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
     if (!mounted) return;
 
-    await context.read<ClassDetailProvider>().loadClassEnrollments(
+    final detailProvider = context.read<ClassDetailProvider>();
+
+    await detailProvider.loadClass(apiClassId);
+
+    if (!mounted) return;
+
+    await detailProvider.loadClassEnrollments(
       instituteId: _currentClass.instituteId,
       classId: apiClassId,
     );
@@ -646,9 +606,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       final teacher = result['teacher'] as TeacherModel;
 
-      final apiClassId = _currentClass.apiId;
+      final apiClassId = widget.classId.trim();
 
-      if (apiClassId == null || apiClassId.isEmpty) {
+      if (apiClassId.isEmpty) {
         throw Exception('Backend class ID is missing.');
       }
 
@@ -965,9 +925,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       );
     }
 
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    debugPrint("DETAIL SCREEN DATA: ${apiClass?.name}");
-
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -1039,17 +996,21 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+
                 Text(
-                  '${detailProvider.enrolledCount} / ${apiClass?.maxStudents ?? _currentClass.maxStudents} students',
+                  '${apiClass?.enrolledCount ?? detailProvider.enrolledCount} / '
+                  '${apiClass?.maxStudents ?? _currentClass.maxStudents} students',
                   style: const TextStyle(fontSize: 12),
                 ),
+
                 const SizedBox(height: 5),
 
                 LinearProgressIndicator(
                   value:
                       (apiClass?.maxStudents ?? _currentClass.maxStudents) == 0
                       ? 0
-                      : (detailProvider.enrolledCount /
+                      : ((apiClass?.enrolledCount ??
+                                    detailProvider.enrolledCount) /
                                 (apiClass?.maxStudents ??
                                     _currentClass.maxStudents))
                             .clamp(0.0, 1.0),
@@ -1057,15 +1018,26 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   color: AppColors.primary,
                   minHeight: 4,
                 ),
+
                 const SizedBox(height: 12),
+
                 Text(
-                  'From ${_formatDate(_currentClass.startDate)}',
+                  'From ${apiClass != null ? _formatApiDate(apiClass.startDate) : _formatDate(_currentClass.startDate)}',
                   style: const TextStyle(fontSize: 11),
                 ),
+
                 Text(
                   'Payment plan: ${apiClass?.paymentPlanName ?? _currentClass.paymentPlanName}',
                   style: const TextStyle(fontSize: 11),
                 ),
+
+                if (apiClass?.description.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    apiClass!.description,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1120,33 +1092,57 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
           _sectionTitle('Weekly schedule'),
 
-          for (final slot in _currentClass.slots)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: AppColors.moduleIconBackground,
-                child: Text(
-                  weekdays[slot.weekday - 1],
-                  style: const TextStyle(fontSize: 11),
+          if (apiClass == null)
+            const Text(
+              'Loading weekly schedule...',
+              style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+            )
+          else if (apiClass.schedules.isEmpty)
+            const Text(
+              'No weekly schedules available.',
+              style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+            )
+          else
+            for (final slot in apiClass.schedules)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.moduleIconBackground,
+                  child: Text(
+                    slot.dayOfWeek.length >= 3
+                        ? slot.dayOfWeek.substring(0, 3)
+                        : slot.dayOfWeek,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+                title: Text(
+                  '${_formatApiTime(slot.startTime)} – '
+                  '${_formatApiTime(slot.endTime)}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                subtitle: Text(slot.hallName),
+                trailing: TextButton(
+                  onPressed: () {
+                    // TO DO: Open Change Hall dialog.
+                  },
+                  child: const Text('Change hall'),
                 ),
               ),
-              title: Text(
-                '${_formatTime(slot.startTime)} – ${_formatTime(slot.endTime)}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              subtitle: Text(slot.hallName),
-              trailing: TextButton(
-                onPressed: () {
-                  // TO DO: Open Change Hall dialog.
-                },
-                child: const Text('Change hall'),
-              ),
-            ),
 
           _sectionTitle('Teachers', action: '+ Assign', onTap: _assignTeacher),
 
-          if (apiClass?.teachers.isNotEmpty == true)
-            for (final teacher in apiClass!.teachers)
+          if (apiClass == null)
+            const Text(
+              'Loading teacher information...',
+              style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+            )
+          else if (apiClass.teachers.isEmpty)
+            const Text(
+              'No teachers assigned to this class.',
+              style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+            )
+          else
+            for (final teacher in apiClass.teachers)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(
@@ -1164,23 +1160,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                       teacherId: teacher.teacherId,
                       teacherName: teacher.fullName,
                     );
-                  },
-                ),
-              )
-          else
-            for (final teacher in _currentClass.teachers)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.moduleIconBackground,
-                  child: Icon(Icons.person_outline, size: 18),
-                ),
-                title: Text(teacher.name),
-                subtitle: Text(teacher.role),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.primary),
-                  onPressed: () {
-                    // Teacher removal will be connected separately.
                   },
                 ),
               ),
@@ -1261,12 +1240,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                           ),
                         ],
                       ),
-
-                // subtitle: Text(
-                //   '${session['hallName'] ?? 'No hall assigned'}'
-                //   ' · ${session['status'] ?? 'Unknown status'}',
-                //   style: const TextStyle(fontSize: 10),
-                // ),
               ),
         ],
       ),
