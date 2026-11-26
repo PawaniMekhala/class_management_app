@@ -44,6 +44,8 @@ dependencies:
 
   intl: ^0.20.3
 
+  pdf: ^3.11.3
+
   flutter_svg: ^2.0.10+1
   font_awesome_flutter: ^11.0.0
   image_picker: ^1.2.4

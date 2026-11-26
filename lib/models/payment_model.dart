@@ -292,3 +292,172 @@ class PaymentOpenFee {
     );
   }
 }
+
+class PaymentReceipt {
+  final String id;
+  final String receiptNo;
+  final String paymentDate;
+  final String paymentTime;
+  final String studentId;
+  final String studentNo;
+  final String studentCode;
+  final String studentName;
+  final double amount;
+  final double refundedAmount;
+  final String method;
+  final String? reference;
+  final String status;
+  final String collectedByName;
+  final String? instituteName;
+  final String? instituteAddress;
+  final String? instituteContact;
+  final List<PaymentReceiptLine> lines;
+  final List<PaymentReceiptRefund> refunds;
+  final double? balanceAfter;
+
+  const PaymentReceipt({
+    required this.id,
+    required this.receiptNo,
+    required this.paymentDate,
+    required this.paymentTime,
+    required this.studentId,
+    required this.studentNo,
+    required this.studentCode,
+    required this.studentName,
+    required this.amount,
+    required this.refundedAmount,
+    required this.method,
+    this.reference,
+    required this.status,
+    required this.collectedByName,
+    this.instituteName,
+    this.instituteAddress,
+    this.instituteContact,
+    required this.lines,
+    required this.refunds,
+    this.balanceAfter,
+  });
+
+  factory PaymentReceipt.fromJson(Map<String, dynamic> json) {
+    return PaymentReceipt(
+      id: json['id']?.toString() ?? '',
+      receiptNo: json['receiptNo']?.toString() ?? '',
+      paymentDate: json['paymentDate']?.toString() ?? '',
+      paymentTime: json['paymentTime']?.toString() ?? '',
+      studentId: json['studentId']?.toString() ?? '',
+      studentNo: json['studentNo']?.toString() ?? '',
+      studentCode: json['studentCode']?.toString() ?? '',
+      studentName: json['studentName']?.toString() ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      refundedAmount: (json['refundedAmount'] as num?)?.toDouble() ?? 0,
+      method: json['method']?.toString() ?? '',
+      reference: json['reference']?.toString(),
+      status: json['status']?.toString() ?? '',
+      collectedByName: json['collectedByName']?.toString() ?? '',
+      instituteName: json['instituteName']?.toString(),
+      instituteAddress: json['instituteAddress']?.toString(),
+      instituteContact: json['instituteContact']?.toString(),
+      lines: (json['lines'] as List? ?? [])
+          .map(
+            (item) =>
+                PaymentReceiptLine.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(),
+      refunds: (json['refunds'] as List? ?? [])
+          .map(
+            (item) =>
+                PaymentReceiptRefund.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(),
+      balanceAfter: (json['balanceAfter'] as num?)?.toDouble(),
+    );
+  }
+}
+
+class PaymentReceiptLine {
+  final String studentFeeId;
+  final String description;
+  final String feeType;
+  final double amount;
+  final String feeStatus;
+  final double feeBalance;
+
+  const PaymentReceiptLine({
+    required this.studentFeeId,
+    required this.description,
+    required this.feeType,
+    required this.amount,
+    required this.feeStatus,
+    required this.feeBalance,
+  });
+
+  factory PaymentReceiptLine.fromJson(Map<String, dynamic> json) {
+    return PaymentReceiptLine(
+      studentFeeId: json['studentFeeId']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      feeType: json['feeType']?.toString() ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      feeStatus: json['feeStatus']?.toString() ?? '',
+      feeBalance: (json['feeBalance'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
+class PaymentReceiptRefund {
+  final String id;
+  final String refundNo;
+  final String paymentId;
+  final String receiptNo;
+  final String studentName;
+  final String studentNo;
+  final String studentCode;
+  final String refundType;
+  final double amount;
+  final String reason;
+  final String status;
+  final String requestedByName;
+  final String? approvedByName;
+  final String requestedDate;
+  final String? approvedDate;
+  final String? processedDate;
+
+  const PaymentReceiptRefund({
+    required this.id,
+    required this.refundNo,
+    required this.paymentId,
+    required this.receiptNo,
+    required this.studentName,
+    required this.studentNo,
+    required this.studentCode,
+    required this.refundType,
+    required this.amount,
+    required this.reason,
+    required this.status,
+    required this.requestedByName,
+    this.approvedByName,
+    required this.requestedDate,
+    this.approvedDate,
+    this.processedDate,
+  });
+
+  factory PaymentReceiptRefund.fromJson(Map<String, dynamic> json) {
+    return PaymentReceiptRefund(
+      id: json['id']?.toString() ?? '',
+      refundNo: json['refundNo']?.toString() ?? '',
+      paymentId: json['paymentId']?.toString() ?? '',
+      receiptNo: json['receiptNo']?.toString() ?? '',
+      studentName: json['studentName']?.toString() ?? '',
+      studentNo: json['studentNo']?.toString() ?? '',
+      studentCode: json['studentCode']?.toString() ?? '',
+      refundType: json['refundType']?.toString() ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      reason: json['reason']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      requestedByName: json['requestedByName']?.toString() ?? '',
+      approvedByName: json['approvedByName']?.toString(),
+      requestedDate: json['requestedDate']?.toString() ?? '',
+      approvedDate: json['approvedDate']?.toString(),
+      processedDate: json['processedDate']?.toString(),
+    );
+  }
+}

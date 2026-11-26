@@ -152,6 +152,82 @@ class PaymentService {
     }
   }
 
+  Future<List<PaymentReceipt>> getAllReceipts({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    try {
+      String formatDate(DateTime date) {
+        final year = date.year.toString().padLeft(4, '0');
+        final month = date.month.toString().padLeft(2, '0');
+        final day = date.day.toString().padLeft(2, '0');
+        return '$year-$month-$day';
+      }
+
+      final uri = Uri.parse(ApiConfig.paymentGetAll).replace(
+        queryParameters: {'from': formatDate(from), 'to': formatDate(to)},
+      );
+
+      debugPrint('[Payment Receipts] Loading receipts...');
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      debugPrint('[Payment Receipts] HTTP status: ${response.statusCode}');
+
+      final body = _decodeApiResponse(response);
+      final outerData = body['data'];
+
+      if (outerData is! Map<String, dynamic>) {
+        throw Exception('Invalid receipts response from server.');
+      }
+
+      final receiptList = outerData['data'];
+
+      if (receiptList is! List) {
+        throw Exception('Receipt list was not returned by the server.');
+      }
+
+      final receipts = receiptList
+          .map(
+            (item) =>
+                PaymentReceipt.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+
+      debugPrint('[Payment Receipts] Loaded ${receipts.length} receipt(s).');
+
+      return receipts;
+    } catch (e, stackTrace) {
+      debugPrint('[Payment Receipts] ERROR: $e');
+      debugPrint('[Payment Receipts] Stack trace: $stackTrace');
+      rethrow;
+    }
+  }
+
+  Future<PaymentReceipt> getReceiptById(String id) async {
+    try {
+      final uri = Uri.parse(ApiConfig.paymentGetById)
+          .replace(queryParameters: {'id': id});
+
+      debugPrint('[Payment Receipt Details] Loading receipt: $id');
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      debugPrint(
+        '[Payment Receipt Details] HTTP status: ${response.statusCode}',
+      );
+
+      final body = _decodeApiResponse(response);
+      final data = _getApiData(body);
+
+      return PaymentReceipt.fromJson(data);
+    } catch (e, stackTrace) {
+      debugPrint('[Payment Receipt Details] ERROR: $e');
+      debugPrint('[Payment Receipt Details] Stack trace: $stackTrace');
+      rethrow;
+    }
+  }
+
   // Collect a payment through the backend API.
   Future<Map<String, dynamic>> collectApiPayment({
     required String studentId,

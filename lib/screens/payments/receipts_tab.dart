@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/services/payment_service.dart';
-import '../../core/services/student_service.dart';
 import '../../models/payment_model.dart';
-import '../../models/student_model.dart';
-import '../../widgets/cards/receipt_card.dart';
-
 import 'receipt_details_screen.dart';
 
 class ReceiptsTab extends StatefulWidget {
@@ -20,33 +16,20 @@ class ReceiptsTab extends StatefulWidget {
 
 class _ReceiptsTabState extends State<ReceiptsTab> {
   final PaymentService _paymentService = PaymentService();
-  final StudentService _studentService = StudentService();
-
   final TextEditingController _searchController = TextEditingController();
 
-  List<StudentPayment> _payments = [];
-  List<StudentModel> _students = [];
+  List<PaymentReceipt> _receipts = [];
 
   DateTimeRange? _selectedDateRange;
 
   bool _loading = true;
   String? _error;
+  String? _loadingReceiptId;
 
   @override
   void initState() {
     super.initState();
     _loadReceipts();
-  }
-
-  @override
-  void didUpdateWidget(covariant ReceiptsTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.instituteId != widget.instituteId) {
-      _payments = [];
-      _students = [];
-      _loadReceipts();
-    }
   }
 
   Future<void> _loadReceipts() async {
@@ -56,17 +39,27 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     });
 
     try {
-      final payments = await _paymentService.getPayments(widget.instituteId);
+      final now = DateTime.now();
+      final from = _selectedDateRange?.start ?? DateTime(2020);
+      final to = _selectedDateRange?.end ?? now;
 
-      final students = await _studentService.getStudents(widget.instituteId);
+      final receipts = await _paymentService.getAllReceipts(from: from, to: to);
 
-      payments.sort((a, b) => b.paidAt.compareTo(a.paidAt));
+      receipts.sort((a, b) {
+        final dateA = DateTime.tryParse(a.paymentTime);
+        final dateB = DateTime.tryParse(b.paymentTime);
+
+        if (dateA != null && dateB != null) {
+          return dateB.compareTo(dateA);
+        }
+
+        return b.paymentDate.compareTo(a.paymentDate);
+      });
 
       if (!mounted) return;
 
       setState(() {
-        _payments = payments;
-        _students = students;
+        _receipts = receipts;
         _loading = false;
       });
     } catch (error) {
@@ -79,59 +72,21 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     }
   }
 
-  String _studentName(int studentId) {
-    for (final student in _students) {
-      if (student.id == studentId) {
-        return student.name;
-      }
-    }
-
-    return 'Student #$studentId';
-  }
-
-  StudentModel? _findStudent(int studentId) {
-    for (final student in _students) {
-      if (student.id == studentId) {
-        return student;
-      }
-    }
-
-    return null;
-  }
-
-  List<StudentPayment> get _filteredPayments {
+  List<PaymentReceipt> get _filteredReceipts {
     final query = _searchController.text.trim().toLowerCase();
 
-    return _payments.where((payment) {
-      final studentName = _studentName(payment.studentId).toLowerCase();
-
-      final student = _findStudent(payment.studentId);
-
-      final matchesSearch =
-          query.isEmpty ||
-          payment.receiptNumber.toLowerCase().contains(query) ||
-          studentName.contains(query) ||
-          (payment.referenceNumber?.toLowerCase().contains(query) ?? false) ||
-          (student?.studentCode.toLowerCase().contains(query) ?? false);
-
-      bool matchesDate = true;
-
-      if (_selectedDateRange != null) {
-        final date = DateUtils.dateOnly(payment.paidAt);
-
-        final start = DateUtils.dateOnly(_selectedDateRange!.start);
-
-        final end = DateUtils.dateOnly(_selectedDateRange!.end);
-
-        matchesDate = !date.isBefore(start) && !date.isAfter(end);
-      }
-
-      return matchesSearch && matchesDate;
+    return _receipts.where((receipt) {
+      return query.isEmpty ||
+          receipt.receiptNo.toLowerCase().contains(query) ||
+          receipt.studentName.toLowerCase().contains(query) ||
+          receipt.studentNo.toLowerCase().contains(query) ||
+          receipt.studentCode.toLowerCase().contains(query) ||
+          (receipt.reference?.toLowerCase().contains(query) ?? false);
     }).toList();
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+  String _formatAmount(double amount) {
+    return 'LKR ${amount.toStringAsFixed(2)}';
   }
 
   Future<void> _selectDateRange() async {
@@ -157,18 +112,102 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
       setState(() {
         _selectedDateRange = range;
       });
+
+      await _loadReceipts();
     }
   }
 
-  void _openReceipt(StudentPayment payment) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReceiptDetailsScreen(
-          payment: payment,
-          student: _findStudent(payment.studentId),
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Future<void> _openReceipt(PaymentReceipt receipt) async {
+    setState(() {
+      _loadingReceiptId = receipt.id;
+    });
+
+    try {
+      final details = await _paymentService.getReceiptById(receipt.id);
+
+      if (!mounted) return;
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReceiptDetailsScreen(apiReceipt: details),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to load receipt details: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingReceiptId = null;
+        });
+      }
+    }
+  }
+
+  Widget _buildReceiptCard(PaymentReceipt receipt) {
+    final isLoading = _loadingReceiptId == receipt.id;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      leading: const CircleAvatar(
+        backgroundColor: AppColors.profileBackground,
+        child: Icon(Icons.receipt_long_outlined, color: AppColors.primary),
+      ),
+      title: Text(
+        receipt.studentName,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.authHeading,
         ),
       ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${receipt.receiptNo} · ${receipt.studentNo}',
+            style: const TextStyle(fontSize: 11),
+          ),
+          Text(
+            '${receipt.paymentDate} · ${receipt.method} · ${receipt.status}',
+            style: const TextStyle(fontSize: 10, color: AppColors.authIcon),
+          ),
+        ],
+      ),
+      trailing: isLoading
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatAmount(receipt.amount),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.authHeading,
+                  ),
+                ),
+                if (receipt.refundedAmount > 0)
+                  Text(
+                    'Refunded: ${_formatAmount(receipt.refundedAmount)}',
+                    style: const TextStyle(fontSize: 9, color: Colors.red),
+                  ),
+              ],
+            ),
+      onTap: isLoading ? null : () => _openReceipt(receipt),
     );
   }
 
@@ -180,14 +219,13 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredPayments;
+    final filtered = _filteredReceipts;
 
     return RefreshIndicator(
       onRefresh: _loadReceipts,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          // Date filter
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
@@ -197,9 +235,7 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
                   color: AppColors.primary,
                   size: 19,
                 ),
-
                 const SizedBox(width: 10),
-
                 Expanded(
                   child: Text(
                     _selectedDateRange == null
@@ -213,18 +249,17 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
                     ),
                   ),
                 ),
-
                 if (_selectedDateRange != null)
                   IconButton(
                     tooltip: 'Clear date filter',
-                    onPressed: () {
+                    onPressed: () async {
                       setState(() {
                         _selectedDateRange = null;
                       });
+                      await _loadReceipts();
                     },
                     icon: const Icon(Icons.close, size: 18),
                   ),
-
                 IconButton(
                   tooltip: 'Select date range',
                   onPressed: _selectDateRange,
@@ -236,8 +271,6 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
               ],
             ),
           ),
-
-          // Search field
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: TextField(
@@ -272,7 +305,6 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
               ),
             ),
           ),
-
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(40),
@@ -320,13 +352,9 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
             )
           else
             ...filtered.map(
-              (payment) => Column(
+              (receipt) => Column(
                 children: [
-                  ReceiptCard(
-                    payment: payment,
-                    studentName: _studentName(payment.studentId),
-                    onTap: () => _openReceipt(payment),
-                  ),
+                  _buildReceiptCard(receipt),
                   const Divider(height: 1, indent: 65),
                 ],
               ),
