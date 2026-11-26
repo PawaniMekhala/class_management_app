@@ -5,6 +5,10 @@ import '../../core/services/payment_service.dart';
 import '../../models/payment_model.dart';
 import 'receipt_details_screen.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../providers/refund_provider.dart';
+
 class ReceiptsTab extends StatefulWidget {
   final int instituteId;
 
@@ -134,7 +138,11 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => ReceiptDetailsScreen(apiReceipt: details),
+          // builder: (_) => ReceiptDetailsScreen(apiReceipt: details),
+          builder: (_) => ChangeNotifierProvider(
+            create: (_) => RefundProvider(),
+            child: ReceiptDetailsScreen(apiReceipt: details),
+          ),
         ),
       );
     } catch (error) {

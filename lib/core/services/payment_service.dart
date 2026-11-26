@@ -367,6 +367,44 @@ class PaymentService {
     }
   }
 
+  Future<void> waiveApiFee({
+    required String studentFeeId,
+    required String reason,
+  }) async {
+    if (studentFeeId.trim().isEmpty) {
+      throw ArgumentError('Student fee ID is required.');
+    }
+
+    if (reason.trim().isEmpty) {
+      throw ArgumentError('A reason is required to waive a fee.');
+    }
+
+    try {
+      final uri = Uri.parse(ApiConfig.paymentWaiveFee);
+
+      debugPrint('[Payment Waive Fee] Submitting fee waiver...');
+
+      final response = await http.post(
+        uri,
+        headers: await _getApiHeaders(),
+        body: jsonEncode({
+          'studentFeeId': studentFeeId,
+          'reason': reason.trim(),
+        }),
+      );
+
+      debugPrint('[Payment Waive Fee] HTTP status: ${response.statusCode}');
+
+      _decodeApiResponse(response);
+
+      debugPrint('[Payment Waive Fee] Fee waived successfully.');
+    } catch (e, stackTrace) {
+      debugPrint('[Payment Waive Fee] ERROR: $e');
+      debugPrint('[Payment Waive Fee] Stack trace: $stackTrace');
+      rethrow;
+    }
+  }
+
   static final List<PaymentCharge> _charges = [];
   static final List<StudentPayment> _payments = [];
   static bool _demoChargesInitialized = false;

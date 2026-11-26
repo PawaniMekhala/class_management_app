@@ -120,7 +120,6 @@ class ApiConfig {
 
   static const String enrollmentCheck = '${baseUrl}Enrollment/Check';
 
-  // Payment APIs
   static const String paymentFindStudent = '${baseUrl}Payment/FindStudent';
 
   static const String paymentStudentAccount =
