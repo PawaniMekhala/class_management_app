@@ -1,6 +1,7 @@
 import '../../models/outstanding_model.dart';
 import 'payment_service.dart';
 import 'student_service.dart';
+import '../../models/payment_model.dart';
 
 class OutstandingService {
   final PaymentService _paymentService = PaymentService();
@@ -27,5 +28,18 @@ class OutstandingService {
     }
 
     return outstanding;
+  }
+
+  // Load outstanding fees from the backend API.
+  Future<List<PaymentOutstandingItem>> getApiOutstanding({
+    bool overdueOnly = false,
+    String? search,
+    String? classId,
+  }) async {
+    return await _paymentService.getApiOutstanding(
+      overdueOnly: overdueOnly,
+      search: search,
+      classId: classId,
+    );
   }
 }

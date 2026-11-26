@@ -461,3 +461,78 @@ class PaymentReceiptRefund {
     );
   }
 }
+
+class PaymentOutstandingItem {
+  final String studentId;
+  final String studentNo;
+  final String studentName;
+  final String mobile;
+  final int daysOverdue;
+  final bool isOverdue;
+  final double balance;
+
+  final String id;
+  final String? enrollmentId;
+  final String feeType;
+  final String description;
+  final int sessionsUsed;
+  final double amount;
+  final double discountAmount;
+  final double netAmount;
+  final double paidAmount;
+  final String dueDate;
+  final String status;
+  final String? className;
+  final String? periodStart;
+  final String? periodEnd;
+
+  PaymentOutstandingItem({
+    required this.studentId,
+    required this.studentNo,
+    required this.studentName,
+    required this.mobile,
+    required this.daysOverdue,
+    required this.isOverdue,
+    required this.balance,
+    required this.id,
+    this.enrollmentId,
+    required this.feeType,
+    required this.description,
+    required this.sessionsUsed,
+    required this.amount,
+    required this.discountAmount,
+    required this.netAmount,
+    required this.paidAmount,
+    required this.dueDate,
+    required this.status,
+    this.className,
+    this.periodStart,
+    this.periodEnd,
+  });
+
+  factory PaymentOutstandingItem.fromJson(Map<String, dynamic> json) {
+    return PaymentOutstandingItem(
+      studentId: json['studentId']?.toString() ?? '',
+      studentNo: json['studentNo']?.toString() ?? '',
+      studentName: json['studentName']?.toString() ?? '',
+      mobile: json['mobile']?.toString() ?? '',
+      daysOverdue: (json['daysOverdue'] as num?)?.toInt() ?? 0,
+      isOverdue: json['isOverdue'] == true,
+      balance: (json['balance'] as num?)?.toDouble() ?? 0.0,
+      id: json['id']?.toString() ?? '',
+      enrollmentId: json['enrollmentId']?.toString(),
+      feeType: json['feeType']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      sessionsUsed: (json['sessionsUsed'] as num?)?.toInt() ?? 0,
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0.0,
+      netAmount: (json['netAmount'] as num?)?.toDouble() ?? 0.0,
+      paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0.0,
+      dueDate: json['dueDate']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      className: json['className']?.toString(),
+      periodStart: json['periodStart']?.toString(),
+      periodEnd: json['periodEnd']?.toString(),
+    );
+  }
+}

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../models/outstanding_model.dart';
+import '../../models/payment_model.dart';
 import '../../providers/outstanding_provider.dart';
 import '../../widgets/cards/outstanding_card.dart';
 
@@ -18,8 +18,7 @@ class OutstandingTab extends StatefulWidget {
 class _OutstandingTabState extends State<OutstandingTab> {
   final TextEditingController _searchController = TextEditingController();
 
-  int? _selectedClassId;
-
+  String? _selectedClassId;
   bool _overdueOnly = true;
 
   @override
@@ -28,9 +27,16 @@ class _OutstandingTabState extends State<OutstandingTab> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
-      context.read<OutstandingProvider>().loadOutstanding(widget.instituteId);
+      _loadOutstanding();
     });
+  }
+
+  void _loadOutstanding() {
+    context.read<OutstandingProvider>().loadApiOutstanding(
+      overdueOnly: _overdueOnly,
+      search: _searchController.text.trim(),
+      classId: _selectedClassId,
+    );
   }
 
   @override
@@ -42,8 +48,7 @@ class _OutstandingTabState extends State<OutstandingTab> {
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-
-        context.read<OutstandingProvider>().loadOutstanding(widget.instituteId);
+        _loadOutstanding();
       });
     }
   }
@@ -58,37 +63,60 @@ class _OutstandingTabState extends State<OutstandingTab> {
     return amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2);
   }
 
-  List<OutstandingModel> _filterRecords(List<OutstandingModel> records) {
+  List<PaymentOutstandingItem> _filterRecords(
+    List<PaymentOutstandingItem> records,
+  ) {
     final query = _searchController.text.trim().toLowerCase();
 
     return records.where((item) {
       final matchesClass =
-          _selectedClassId == null || item.charge.classId == _selectedClassId;
+          _selectedClassId == null ||
+          item.className == _selectedClassName(records);
 
       final matchesOverdue = !_overdueOnly || item.isOverdue;
 
       final matchesSearch =
           query.isEmpty ||
-          item.student.name.toLowerCase().contains(query) ||
-          item.student.studentCode.toLowerCase().contains(query) ||
-          item.charge.className.toLowerCase().contains(query) ||
-          (item.student.mobile?.contains(query) ?? false);
+          item.studentName.toLowerCase().contains(query) ||
+          item.studentNo.toLowerCase().contains(query) ||
+          item.studentId.toLowerCase().contains(query) ||
+          item.feeType.toLowerCase().contains(query) ||
+          item.description.toLowerCase().contains(query) ||
+          (item.className?.toLowerCase().contains(query) ?? false) ||
+          item.mobile.toLowerCase().contains(query);
 
       return matchesClass && matchesOverdue && matchesSearch;
     }).toList();
   }
 
-  Widget _classDropdown(List<OutstandingModel> records) {
-    final classMap = <int, String>{};
+  String? _selectedClassName(List<PaymentOutstandingItem> records) {
+    if (_selectedClassId == null) return null;
 
     for (final item in records) {
-      classMap[item.charge.classId] = item.charge.className;
+      if (item.className != null &&
+          item.className!.isNotEmpty &&
+          item.className == _selectedClassId) {
+        return item.className;
+      }
     }
 
-    final classes = classMap.entries.toList()
-      ..sort((a, b) => a.value.compareTo(b.value));
+    return _selectedClassId;
+  }
 
-    return DropdownButtonFormField<int?>(
+  Widget _classDropdown(List<PaymentOutstandingItem> records) {
+    final classMap = <String, String>{};
+
+    for (final item in records) {
+      final className = item.className;
+
+      if (className != null && className.isNotEmpty) {
+        classMap[className] = className;
+      }
+    }
+
+    final classes = classMap.keys.toList()..sort();
+
+    return DropdownButtonFormField<String?>(
       key: ValueKey(_selectedClassId),
       initialValue: _selectedClassId,
       isExpanded: true,
@@ -112,15 +140,15 @@ class _OutstandingTabState extends State<OutstandingTab> {
         ),
       ),
       items: [
-        const DropdownMenuItem<int?>(
+        const DropdownMenuItem<String?>(
           value: null,
           child: Text('All classes', style: TextStyle(fontSize: 12)),
         ),
         ...classes.map(
-          (entry) => DropdownMenuItem<int?>(
-            value: entry.key,
+          (className) => DropdownMenuItem<String?>(
+            value: className,
             child: Text(
-              entry.value,
+              className,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12),
             ),
@@ -135,10 +163,10 @@ class _OutstandingTabState extends State<OutstandingTab> {
     );
   }
 
-  Widget _summaryCard(List<OutstandingModel> records) {
+  Widget _summaryCard(List<PaymentOutstandingItem> records) {
     final total = records.fold<double>(0, (sum, item) => sum + item.balance);
 
-    final studentCount = records.map((item) => item.student.id).toSet().length;
+    final studentCount = records.map((item) => item.studentId).toSet().length;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -161,8 +189,7 @@ class _OutstandingTabState extends State<OutstandingTab> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${records.length} charges · '
-                  '$studentCount students',
+                  '${records.length} charges · $studentCount students',
                   style: const TextStyle(
                     fontSize: 10,
                     color: AppColors.authIcon,
@@ -188,17 +215,17 @@ class _OutstandingTabState extends State<OutstandingTab> {
   Widget build(BuildContext context) {
     return Consumer<OutstandingProvider>(
       builder: (context, provider, _) {
-        final records = _filterRecords(provider.outstanding);
+        final records = _filterRecords(provider.apiOutstanding);
 
         return RefreshIndicator(
-          onRefresh: () => provider.loadOutstanding(widget.instituteId),
+          onRefresh: () async => _loadOutstanding(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               // Class filter
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: _classDropdown(provider.outstanding),
+                child: _classDropdown(provider.apiOutstanding),
               ),
 
               // Overdue only
@@ -222,6 +249,7 @@ class _OutstandingTabState extends State<OutstandingTab> {
                         setState(() {
                           _overdueOnly = value;
                         });
+                        _loadOutstanding();
                       },
                     ),
                   ],
@@ -241,7 +269,9 @@ class _OutstandingTabState extends State<OutstandingTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextField(
                   controller: _searchController,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) {
+                    setState(() {});
+                  },
                   style: const TextStyle(fontSize: 12),
                   decoration: InputDecoration(
                     hintText: 'Student, number or class',
@@ -274,20 +304,27 @@ class _OutstandingTabState extends State<OutstandingTab> {
 
               const SizedBox(height: 10),
 
-              if (provider.isLoading)
+              if (provider.isApiLoading)
                 const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (provider.errorMessage != null)
+              else if (provider.apiErrorMessage != null)
                 Padding(
                   padding: const EdgeInsets.all(30),
                   child: Column(
                     children: [
                       const Text('Unable to load outstanding payments'),
+                      Text(
+                        provider.apiErrorMessage!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.redAccent,
+                        ),
+                      ),
                       TextButton(
-                        onPressed: () =>
-                            provider.loadOutstanding(widget.instituteId),
+                        onPressed: _loadOutstanding,
                         child: const Text('Retry'),
                       ),
                     ],
@@ -315,7 +352,7 @@ class _OutstandingTabState extends State<OutstandingTab> {
                 ...records.map(
                   (item) => Column(
                     children: [
-                      OutstandingCard(outstanding: item),
+                      OutstandingCard(apiOutstanding: item),
                       const Divider(height: 1, indent: 16),
                     ],
                   ),
