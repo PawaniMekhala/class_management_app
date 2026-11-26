@@ -1,6 +1,239 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
 import '../../models/payment_model.dart';
+import 'token_storage_service.dart';
 
 class PaymentService {
+  final TokenStorageService _tokenStorage = TokenStorageService();
+
+  Future<Map<String, String>> _getApiHeaders() async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Authentication token not found.');
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  Map<String, dynamic> _decodeApiResponse(http.Response response) {
+    final decoded = jsonDecode(response.body);
+
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Invalid Payment API response.');
+    }
+
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        decoded['isSuccess'] != true) {
+      throw Exception(
+        decoded['message']?.toString() ?? 'Payment API request failed.',
+      );
+    }
+
+    return decoded;
+  }
+
+  Map<String, dynamic> _getApiData(Map<String, dynamic> body) {
+    final data = body['data'];
+
+    if (data is Map<String, dynamic> && data['data'] is Map<String, dynamic>) {
+      return data['data'] as Map<String, dynamic>;
+    }
+
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+
+    throw Exception('Invalid Payment API data.');
+  }
+
+  // Search students by name, student number, student code, ID or QR code.
+  Future<List<PaymentStudent>> findStudent(String query) async {
+    final searchQuery = query.trim();
+
+    if (searchQuery.isEmpty) {
+      debugPrint('[Payment Search] Empty search query.');
+      return [];
+    }
+
+    if (searchQuery.length < 2) {
+      debugPrint(
+        '[Payment Search] Search requires at least 2 characters. '
+        'Current length: ${searchQuery.length}',
+      );
+      return [];
+    }
+
+    try {
+      final uri = Uri.parse(ApiConfig.paymentFindStudent)
+          .replace(queryParameters: {'query': searchQuery});
+
+      debugPrint('[Payment Search] Sending student search request.');
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      debugPrint('[Payment Search] HTTP status: ${response.statusCode}');
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        debugPrint('[Payment Search] ERROR: Response is not a JSON object.');
+        throw Exception('Invalid Payment API response.');
+      }
+
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          decoded['isSuccess'] != true) {
+        final message =
+            decoded['message']?.toString() ?? 'Student search failed.';
+
+        debugPrint('[Payment Search] API ERROR: $message');
+
+        throw Exception(message);
+      }
+
+      final data = decoded['data'];
+
+      if (data is! Map<String, dynamic>) {
+        debugPrint('[Payment Search] ERROR: Invalid data object.');
+        throw Exception('Invalid student search data.');
+      }
+
+      final studentList = data['data'];
+
+      if (studentList is! List) {
+        debugPrint('[Payment Search] ERROR: Student results are not a list.');
+        throw Exception('Invalid student search results.');
+      }
+
+      final students = studentList
+          .map(
+            (item) =>
+                PaymentStudent.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+
+      debugPrint(
+        '[Payment Search] SUCCESS: ${students.length} student(s) found.',
+      );
+
+      return students;
+    } catch (e, stackTrace) {
+      debugPrint('[Payment Search] ERROR: $e');
+      debugPrint('[Payment Search] Stack trace: $stackTrace');
+      rethrow;
+    }
+  }
+
+  // Load a student's payment account, enrollments and open fees.
+  Future<PaymentStudentAccount> getStudentAccount(String studentId) async {
+    try {
+      final uri = Uri.parse(ApiConfig.paymentStudentAccount)
+          .replace(queryParameters: {'studentId': studentId});
+
+      final response = await http.get(uri, headers: await _getApiHeaders());
+
+      final body = _decodeApiResponse(response);
+      final data = _getApiData(body);
+
+      return PaymentStudentAccount.fromJson(data);
+    } catch (e) {
+      debugPrint('Get student payment account error: $e');
+      rethrow;
+    }
+  }
+
+  // Collect a payment through the backend API.
+  Future<Map<String, dynamic>> collectApiPayment({
+    required String studentId,
+    required String method,
+    String? reference,
+    String? remarks,
+    required List<Map<String, dynamic>> lines,
+    List<Map<String, dynamic>> advance = const [],
+  }) async {
+    try {
+      if (lines.isEmpty) {
+        throw Exception('Select at least one fee.');
+      }
+
+      const allowedMethods = {
+        'Cash',
+        'Card',
+        'BankTransfer',
+        'Online',
+        'Cheque',
+        'Other',
+      };
+
+      if (!allowedMethods.contains(method)) {
+        throw Exception('Invalid payment method.');
+      }
+
+      if (method != 'Cash' && (reference == null || reference.trim().isEmpty)) {
+        throw Exception(
+          'A reference number is required for this payment method.',
+        );
+      }
+
+      for (final line in lines) {
+        final feeId = line['studentFeeId']?.toString();
+        final amount = line['amount'];
+
+        if (feeId == null || feeId.isEmpty) {
+          throw Exception('Invalid student fee ID.');
+        }
+
+        if (amount is! num || !amount.isFinite || amount <= 0) {
+          throw Exception('Enter a valid payment amount for each fee.');
+        }
+      }
+
+      final uri = Uri.parse(ApiConfig.paymentCollect);
+
+      final payload = {
+        'studentId': studentId,
+        'method': method,
+        'reference': reference?.trim().isEmpty == true
+            ? null
+            : reference?.trim(),
+        'remarks': remarks?.trim().isEmpty == true ? null : remarks?.trim(),
+        'lines': lines,
+        'advance': advance,
+      };
+
+      debugPrint('[Payment Collect] Sending payment request.');
+
+      final response = await http.post(
+        uri,
+        headers: await _getApiHeaders(),
+        body: jsonEncode(payload),
+      );
+
+      debugPrint('[Payment Collect] HTTP status: ${response.statusCode}');
+
+      final body = _decodeApiResponse(response);
+      final receiptData = _getApiData(body);
+
+      debugPrint('[Payment Collect] Payment collected successfully.');
+
+      return receiptData;
+    } catch (e, stackTrace) {
+      debugPrint('[Payment Collect] ERROR: $e');
+      debugPrint('[Payment Collect] Stack trace: $stackTrace');
+      rethrow;
+    }
+  }
+
   static final List<PaymentCharge> _charges = [];
   static final List<StudentPayment> _payments = [];
   static bool _demoChargesInitialized = false;

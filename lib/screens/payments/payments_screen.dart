@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/services/student_service.dart';
-import '../../models/student_model.dart';
+// import '../../core/services/student_service.dart';
+// import '../../models/student_model.dart';
 import '../../widgets/common/student_search_field.dart';
 import 'student_payment_details_screen.dart';
 import '../../providers/payment_provider.dart';
 import 'receipts_tab.dart';
 import 'outstanding_tab.dart';
 import 'refunds_tab.dart';
+import '../../core/services/payment_service.dart';
+import '../../models/payment_model.dart';
 
 class PaymentsScreen extends StatefulWidget {
   final int instituteId;
@@ -26,10 +28,12 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   int _receiptsRefreshKey = 0;
   int _outstandingRefreshKey = 0;
 
-  List<StudentModel> _students = [];
-  List<StudentModel> _searchResults = [];
+  final PaymentService _paymentService = PaymentService();
 
-  bool _loading = true;
+  // PaymentStudent? _apiStudent;
+  List<PaymentStudent> _apiStudents = [];
+  bool _searching = false;
+  String? _searchError;
 
   @override
   void initState() {
@@ -54,24 +58,76 @@ class _PaymentsScreenState extends State<PaymentsScreen>
       }
     });
 
-    _loadStudents();
+    // _loadStudents();
   }
 
-  Future<void> _loadStudents() async {
+  Future<void> _searchApiStudent(String query) async {
+    final searchQuery = query.trim();
+
+    if (searchQuery.isEmpty || searchQuery.length < 2) {
+      setState(() {
+        _apiStudents = [];
+        _searchError = null;
+        _searching = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _searching = true;
+      _apiStudents = [];
+      _searchError = null;
+    });
+
+    debugPrint('[Payments Screen] Searching for: $searchQuery');
+
     try {
-      final students = await StudentService().getStudents(widget.instituteId);
+      final students = await _paymentService.findStudent(searchQuery);
 
       if (!mounted) return;
 
       setState(() {
-        _students = students;
-        _loading = false;
+        _apiStudents = students;
+        _searching = false;
+
+        if (students.isEmpty) {
+          _searchError = 'No students found.';
+        }
       });
-    } catch (_) {
+
+      debugPrint(
+        '[Payments Screen] Search completed. '
+        '${students.length} student(s) displayed.',
+      );
+    } catch (error, stackTrace) {
       if (!mounted) return;
-      setState(() => _loading = false);
+
+      debugPrint('[Payments Screen] Search error: $error');
+      debugPrint('[Payments Screen] Stack trace: $stackTrace');
+
+      setState(() {
+        _searching = false;
+        _apiStudents = [];
+        _searchError = error.toString();
+      });
     }
   }
+
+  // Future<void> _loadStudents() async {
+  //   try {
+  //     final students = await StudentService().getStudents(widget.instituteId);
+
+  //     if (!mounted) return;
+
+  //     setState(() {
+  //       _students = students;
+  //       _loading = false;
+  //     });
+  //   } catch (_) {
+  //     if (!mounted) return;
+  //     setState(() => _loading = false);
+  //   }
+  // }
 
   @override
   void dispose() {
@@ -85,17 +141,18 @@ class _PaymentsScreenState extends State<PaymentsScreen>
         Padding(
           padding: const EdgeInsets.all(16),
           child: StudentSearchField(
-            students: _students,
-            onResultsChanged: (results) {
-              setState(() {
-                _searchResults = results;
-              });
-            },
+            students: const [],
+            onResultsChanged: (_) {},
+            onApiSearch: _searchApiStudent,
           ),
         ),
 
         Expanded(
-          child: _searchResults.isEmpty
+          child: _searching
+              ? const Center(child: CircularProgressIndicator())
+              : _searchError != null
+              ? Center(child: Text(_searchError!, textAlign: TextAlign.center))
+              : _apiStudents.isEmpty
               ? const Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -117,8 +174,8 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 30),
                         child: Text(
-                          'A barcode / QR scanner types straight '
-                          'into the search box.',
+                          'Search using the student name, '
+                          'number, code, or QR code.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
@@ -130,20 +187,20 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                   ),
                 )
               : ListView.builder(
-                  itemCount: _searchResults.length,
+                  itemCount: _apiStudents.length,
                   itemBuilder: (context, index) {
-                    final student = _searchResults[index];
+                    final student = _apiStudents[index];
 
                     return ListTile(
                       leading: const CircleAvatar(
                         child: Icon(Icons.person_outline),
                       ),
-                      title: Text(student.name),
+                      title: Text(student.fullName),
                       subtitle: Text(
-                        '${student.studentCode} · ${student.grade}',
+                        '${student.studentNo} · '
+                        '${student.gradeName ?? student.studentCode}',
                       ),
                       trailing: const Icon(Icons.chevron_right),
-                      // Navigate to StudentPaymentDetailsScreen.
                       onTap: () {
                         final paymentProvider = context.read<PaymentProvider>();
 
@@ -155,7 +212,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                                   value: paymentProvider,
                                   child: StudentPaymentDetailsScreen(
                                     instituteId: widget.instituteId,
-                                    student: student,
+                                    apiStudent: student,
                                   ),
                                 ),
                           ),
@@ -196,25 +253,40 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           ],
         ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _collectTab(),
-                ReceiptsTab(
-                  key: ValueKey('${widget.instituteId}-$_receiptsRefreshKey'),
-                  instituteId: widget.instituteId,
-                ),
-                OutstandingTab(
-                  key: ValueKey(
-                    '${widget.instituteId}-$_outstandingRefreshKey',
-                  ),
-                  instituteId: widget.instituteId,
-                ),
-                RefundsTab(instituteId: widget.instituteId),
-              ],
-            ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _collectTab(),
+          ReceiptsTab(
+            key: ValueKey('${widget.instituteId}-$_receiptsRefreshKey'),
+            instituteId: widget.instituteId,
+          ),
+          OutstandingTab(
+            key: ValueKey('${widget.instituteId}-$_outstandingRefreshKey'),
+            instituteId: widget.instituteId,
+          ),
+          RefundsTab(instituteId: widget.instituteId),
+        ],
+      ),
+      // body: _loading
+      //     ? const Center(child: CircularProgressIndicator())
+      //     : TabBarView(
+      //         controller: _tabController,
+      //         children: [
+      //           _collectTab(),
+      //           ReceiptsTab(
+      //             key: ValueKey('${widget.instituteId}-$_receiptsRefreshKey'),
+      //             instituteId: widget.instituteId,
+      //           ),
+      //           OutstandingTab(
+      //             key: ValueKey(
+      //               '${widget.instituteId}-$_outstandingRefreshKey',
+      //             ),
+      //             instituteId: widget.instituteId,
+      //           ),
+      //           RefundsTab(instituteId: widget.instituteId),
+      //         ],
+      //       ),
     );
   }
 }

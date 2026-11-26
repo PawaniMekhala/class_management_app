@@ -120,5 +120,27 @@ class ApiConfig {
 
   static const String enrollmentCheck = '${baseUrl}Enrollment/Check';
 
-  // static const String enrollmentSetStatus = '${baseUrl}Enrollment/SetStatus';
+  // Payment APIs
+  static const String paymentFindStudent = '${baseUrl}Payment/FindStudent';
+
+  static const String paymentStudentAccount =
+      '${baseUrl}Payment/StudentAccount';
+
+  static const String paymentCollect = '${baseUrl}Payment/Collect';
+
+  static const String paymentGetAll = '${baseUrl}Payment/GetAll';
+
+  static const String paymentGetById = '${baseUrl}Payment/GetById';
+
+  static const String paymentDailySummary = '${baseUrl}Payment/DailySummary';
+
+  static const String paymentOutstanding = '${baseUrl}Payment/Outstanding';
+
+  static const String paymentWaiveFee = '${baseUrl}Payment/WaiveFee';
+
+  static const String paymentRefunds = '${baseUrl}Payment/Refunds';
+
+  static const String paymentRequestRefund = '${baseUrl}Payment/RequestRefund';
+
+  static const String paymentReviewRefund = '${baseUrl}Payment/ReviewRefund';
 }

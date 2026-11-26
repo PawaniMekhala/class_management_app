@@ -6,6 +6,11 @@ import '../models/payment_model.dart';
 class PaymentProvider extends ChangeNotifier {
   final PaymentService _service = PaymentService();
 
+  PaymentStudentAccount? apiStudentAccount;
+  bool isApiAccountLoading = false;
+  String? apiAccountError;
+  bool isApiCollecting = false;
+
   List<PaymentCharge> _charges = [];
   List<StudentPayment> _payments = [];
 
@@ -80,6 +85,63 @@ class PaymentProvider extends ChangeNotifier {
       rethrow;
     } finally {
       isCollecting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadApiStudentAccount(String studentId) async {
+    isApiAccountLoading = true;
+    apiAccountError = null;
+    apiStudentAccount = null;
+    notifyListeners();
+
+    try {
+      apiStudentAccount = await _service.getStudentAccount(studentId);
+    } catch (error) {
+      apiAccountError = error.toString();
+      debugPrint('Load API student account error: $error');
+    } finally {
+      isApiAccountLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> collectApiPayment({
+    required String studentId,
+    required String method,
+    String? reference,
+    String? remarks,
+    required List<Map<String, dynamic>> lines,
+    List<Map<String, dynamic>> advance = const [],
+  }) async {
+    if (isApiCollecting) {
+      throw StateError('Payment is already being processed.');
+    }
+
+    isApiCollecting = true;
+    apiAccountError = null;
+    notifyListeners();
+
+    try {
+      final receipt = await _service.collectApiPayment(
+        studentId: studentId,
+        method: method,
+        reference: reference,
+        remarks: remarks,
+        lines: lines,
+        advance: advance,
+      );
+
+      // Refresh the student's account after successful collection.
+      await loadApiStudentAccount(studentId);
+
+      return receipt;
+    } catch (error) {
+      apiAccountError = error.toString();
+      debugPrint('[Payment Provider] API collection error: $error');
+      rethrow;
+    } finally {
+      isApiCollecting = false;
       notifyListeners();
     }
   }
