@@ -30,7 +30,8 @@ class _RefundsTabState extends State<RefundsTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      context.read<RefundProvider>().loadRefunds(widget.instituteId);
+      // context.read<RefundProvider>().loadRefunds(widget.instituteId);
+      context.read<RefundProvider>().loadRefunds();
     });
   }
 
@@ -46,7 +47,8 @@ class _RefundsTabState extends State<RefundsTab> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
-        context.read<RefundProvider>().loadRefunds(widget.instituteId);
+        // context.read<RefundProvider>().loadRefunds(widget.instituteId);
+        context.read<RefundProvider>().loadRefunds();
       });
     }
   }
@@ -66,30 +68,30 @@ class _RefundsTabState extends State<RefundsTab> {
   }
 
   String _statusLabel(String status) {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'pending':
         return 'Pending';
       case 'approved':
         return 'Approved';
-      case 'completed':
-        return 'Completed';
       case 'rejected':
         return 'Rejected';
+      case 'processed':
+        return 'Processed';
       default:
         return status;
     }
   }
 
   Color _statusColor(String status) {
-    switch (status) {
-      case 'completed':
-        return Colors.green;
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return AppColors.warning;
       case 'approved':
         return AppColors.primary;
-      case 'pending':
-        return Colors.orange;
       case 'rejected':
-        return Colors.redAccent;
+        return AppColors.error;
+      case 'processed':
+        return AppColors.success;
       default:
         return AppColors.authIcon;
     }
@@ -108,7 +110,8 @@ class _RefundsTabState extends State<RefundsTab> {
           (refund.referenceNumber?.toLowerCase().contains(query) ?? false);
 
       final matchesStatus =
-          _selectedStatus == 'all' || refund.status == _selectedStatus;
+          _selectedStatus == 'all' ||
+          refund.status.toLowerCase() == _selectedStatus.toLowerCase();
 
       bool matchesDate = true;
 
@@ -229,6 +232,43 @@ class _RefundsTabState extends State<RefundsTab> {
                     const SizedBox(height: 6),
 
                     _statusChip(refund),
+
+                    if (refund.status.toLowerCase() == 'pending') ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _reviewRefund(refund, approve: true),
+                            icon: const Icon(Icons.check, size: 14),
+                            label: const Text('Approve'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.success,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              textStyle: const TextStyle(fontSize: 10),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _reviewRefund(refund, approve: false),
+                            icon: const Icon(Icons.close, size: 14),
+                            label: const Text('Reject'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              textStyle: const TextStyle(fontSize: 10),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -250,6 +290,62 @@ class _RefundsTabState extends State<RefundsTab> {
     );
   }
 
+  Future<void> _reviewRefund(
+    RefundModel refund, {
+    required bool approve,
+  }) async {
+    final action = approve ? 'approve' : 'reject';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${approve ? 'Approve' : 'Reject'} refund?'),
+        content: Text(
+          'Are you sure you want to $action refund '
+          '${refund.refundNo} for ${refund.studentName}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(approve ? 'Approve' : 'Reject'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await context.read<RefundProvider>().reviewRefund(
+        refundId: refund.id,
+        approve: approve,
+        comment: approve ? 'Approved' : 'Rejected',
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            approve
+                ? 'Refund approved successfully.'
+                : 'Refund rejected successfully.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to $action refund: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<RefundProvider>(
@@ -257,7 +353,7 @@ class _RefundsTabState extends State<RefundsTab> {
         final refunds = _filtered(provider.refunds);
 
         return RefreshIndicator(
-          onRefresh: () => provider.loadRefunds(widget.instituteId),
+          onRefresh: () => provider.loadRefunds(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 20),
@@ -340,9 +436,13 @@ class _RefundsTabState extends State<RefundsTab> {
                       child: Text('Approved'),
                     ),
                     DropdownMenuItem(
-                      value: 'completed',
-                      child: Text('Completed'),
+                      value: 'processed',
+                      child: Text('Processed'),
                     ),
+                    // DropdownMenuItem(
+                    //   value: 'completed',
+                    //   child: Text('Completed'),
+                    // ),
                     DropdownMenuItem(
                       value: 'rejected',
                       child: Text('Rejected'),
@@ -412,8 +512,7 @@ class _RefundsTabState extends State<RefundsTab> {
                       const Text('Unable to load refunds'),
                       const SizedBox(height: 10),
                       TextButton(
-                        onPressed: () =>
-                            provider.loadRefunds(widget.instituteId),
+                        onPressed: () => provider.loadRefunds(),
                         child: const Text('Retry'),
                       ),
                     ],

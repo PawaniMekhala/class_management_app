@@ -336,15 +336,32 @@ class _TeacherLeaveDecisionScreenState
         )
         .toList();
 
+    // if (!editable) {
+    //   final matches = halls.where((hall) => hall.id == item.movedHallId);
+
+    //   return Padding(
+    //     padding: const EdgeInsets.only(top: 8),
+    //     child: Text(
+    //       'Moved to: ${item.movedDate == null ? "Not set" : _date(item.movedDate!)}\n'
+    //       '${item.movedStartTime ?? "-"} - ${item.movedEndTime ?? "-"}\n'
+    //       'Hall: ${matches.isEmpty ? item.movedHallId ?? "Not set" : matches.first.name}',
+    //       style: const TextStyle(fontSize: 11),
+    //     ),
+    //   );
+    // }
     if (!editable) {
-      final matches = halls.where((hall) => hall.id == item.movedHallId);
+      final hallIndex = item.movedHallId;
+      final hallName =
+          hallIndex != null && hallIndex >= 0 && hallIndex < halls.length
+          ? halls[hallIndex].name
+          : 'Not set';
 
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
           'Moved to: ${item.movedDate == null ? "Not set" : _date(item.movedDate!)}\n'
           '${item.movedStartTime ?? "-"} - ${item.movedEndTime ?? "-"}\n'
-          'Hall: ${matches.isEmpty ? item.movedHallId ?? "Not set" : matches.first.name}',
+          'Hall: $hallName',
           style: const TextStyle(fontSize: 11),
         ),
       );
@@ -391,7 +408,10 @@ class _TeacherLeaveDecisionScreenState
           const SizedBox(height: 8),
           DropdownButtonFormField<int>(
             key: ValueKey('hall_${item.id}_${item.movedHallId}'),
-            initialValue: halls.any((hall) => hall.id == item.movedHallId)
+            initialValue:
+                item.movedHallId != null &&
+                    item.movedHallId! >= 0 &&
+                    item.movedHallId! < halls.length
                 ? item.movedHallId
                 : null,
             isExpanded: true,
@@ -399,16 +419,40 @@ class _TeacherLeaveDecisionScreenState
               labelText: 'Select hall',
               border: OutlineInputBorder(),
             ),
-            items: halls.map((hall) {
-              return DropdownMenuItem(
-                value: hall.id,
+            items: List.generate(halls.length, (index) {
+              final hall = halls[index];
+
+              return DropdownMenuItem<int>(
+                value: index,
                 child: Text('${hall.name} (${hall.number})'),
               );
-            }).toList(),
-            onChanged: (hallId) {
-              _updateArrangement(item.copyWith(movedHallId: hallId));
+            }),
+            onChanged: (hallIndex) {
+              if (hallIndex != null) {
+                _updateArrangement(item.copyWith(movedHallId: hallIndex));
+              }
             },
           ),
+          // DropdownButtonFormField<int>(
+          //   key: ValueKey('hall_${item.id}_${item.movedHallId}'),
+          //   initialValue: halls.any((hall) => hall.id == item.movedHallId)
+          //       ? item.movedHallId
+          //       : null,
+          //   isExpanded: true,
+          //   decoration: const InputDecoration(
+          //     labelText: 'Select hall',
+          //     border: OutlineInputBorder(),
+          //   ),
+          //   items: halls.map((hall) {
+          //     return DropdownMenuItem(
+          //       value: hall.id,
+          //       child: Text('${hall.name} (${hall.number})'),
+          //     );
+          //   }).toList(),
+          //   onChanged: (hallId) {
+          //     _updateArrangement(item.copyWith(movedHallId: hallId));
+          //   },
+          // ),
           const SizedBox(height: 6),
           const Text(
             'Hall and timetable availability will be verified after API integration.',

@@ -276,11 +276,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final now = DateTime.now();
 
     // Find classes in which the selected student is enrolled.
+    // final enrolledClassIds = enrollmentProvider.enrollments
+    //     .where(
+    //       (enrollment) =>
+    //           enrollment.studentId == _selectedStudent!.id &&
+    //           enrollment.status == 'enrolled',
+    //     )
+    //     .map((enrollment) => enrollment.classId)
+    //     .toSet();
     final enrolledClassIds = enrollmentProvider.enrollments
         .where(
           (enrollment) =>
-              enrollment.studentId == _selectedStudent!.id &&
-              enrollment.status == 'enrolled',
+              enrollment.studentId == _selectedStudent!.studentId &&
+              enrollment.status.toLowerCase() == 'enrolled',
         )
         .map((enrollment) => enrollment.classId)
         .toSet();
@@ -295,7 +303,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final slot = session.slot;
 
       // 1. Student must be enrolled.
-      if (!enrolledClassIds.contains(classItem.id)) {
+      // if (!enrolledClassIds.contains(classItem.id)) {
+      //   continue;
+      // }
+      if (classItem.apiId == null ||
+          !enrolledClassIds.contains(classItem.apiId)) {
         continue;
       }
 
@@ -748,13 +760,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
                         Consumer<EnrollmentProvider>(
                           builder: (context, enrollmentProvider, child) {
+                            // final studentEnrollments = enrollmentProvider
+                            //     .enrollments
+                            //     .where(
+                            //       (enrollment) =>
+                            //           enrollment.studentId ==
+                            //               _selectedStudent!.id &&
+                            //           enrollment.status == 'enrolled',
+                            //     )
+                            //     .toList();
                             final studentEnrollments = enrollmentProvider
                                 .enrollments
                                 .where(
                                   (enrollment) =>
                                       enrollment.studentId ==
-                                          _selectedStudent!.id &&
-                                      enrollment.status == 'enrolled',
+                                          _selectedStudent!.studentId &&
+                                      enrollment.status.toLowerCase() ==
+                                          'enrolled',
                                 )
                                 .toList();
 

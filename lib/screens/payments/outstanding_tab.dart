@@ -35,7 +35,7 @@ class _OutstandingTabState extends State<OutstandingTab> {
     context.read<OutstandingProvider>().loadApiOutstanding(
       overdueOnly: _overdueOnly,
       search: _searchController.text.trim(),
-      classId: _selectedClassId,
+      // classId: _selectedClassId,
     );
   }
 
@@ -68,10 +68,19 @@ class _OutstandingTabState extends State<OutstandingTab> {
   ) {
     final query = _searchController.text.trim().toLowerCase();
 
+    final availableClasses = records
+        .map((item) => item.className)
+        .whereType<String>()
+        .where((name) => name.isNotEmpty)
+        .toSet();
+
+    final selectedClass = availableClasses.contains(_selectedClassId)
+        ? _selectedClassId
+        : null;
+
     return records.where((item) {
       final matchesClass =
-          _selectedClassId == null ||
-          item.className == _selectedClassName(records);
+          selectedClass == null || item.className == selectedClass;
 
       final matchesOverdue = !_overdueOnly || item.isOverdue;
 
@@ -89,19 +98,19 @@ class _OutstandingTabState extends State<OutstandingTab> {
     }).toList();
   }
 
-  String? _selectedClassName(List<PaymentOutstandingItem> records) {
-    if (_selectedClassId == null) return null;
+  // String? _selectedClassName(List<PaymentOutstandingItem> records) {
+  //   if (_selectedClassId == null) return null;
 
-    for (final item in records) {
-      if (item.className != null &&
-          item.className!.isNotEmpty &&
-          item.className == _selectedClassId) {
-        return item.className;
-      }
-    }
+  //   for (final item in records) {
+  //     if (item.className != null &&
+  //         item.className!.isNotEmpty &&
+  //         item.className == _selectedClassId) {
+  //       return item.className;
+  //     }
+  //   }
 
-    return _selectedClassId;
-  }
+  //   return _selectedClassId;
+  // }
 
   Widget _classDropdown(List<PaymentOutstandingItem> records) {
     final classMap = <String, String>{};
@@ -116,9 +125,15 @@ class _OutstandingTabState extends State<OutstandingTab> {
 
     final classes = classMap.keys.toList()..sort();
 
+    final selectedClass = classes.contains(_selectedClassId)
+        ? _selectedClassId
+        : null;
+
     return DropdownButtonFormField<String?>(
-      key: ValueKey(_selectedClassId),
-      initialValue: _selectedClassId,
+      // key: ValueKey(_selectedClassId),
+      // initialValue: _selectedClassId,
+      key: ValueKey(selectedClass),
+      initialValue: selectedClass,
       isExpanded: true,
       decoration: InputDecoration(
         labelText: 'Class',
@@ -209,6 +224,99 @@ class _OutstandingTabState extends State<OutstandingTab> {
         ],
       ),
     );
+  }
+
+  Future<void> _showWaiveFeeDialog(PaymentOutstandingItem item) async {
+    final reasonController = TextEditingController();
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Waive Fee'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Student: ${item.studentName}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Fee: ${item.description}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Outstanding: Rs. ${_money(item.balance)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Reason for waiving',
+                  hintText: 'Enter the approval or waiver reason',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final value = reasonController.text.trim();
+                if (value.isNotEmpty) {
+                  Navigator.pop(dialogContext, value);
+                }
+              },
+              child: const Text('Waive Fee'),
+            ),
+          ],
+        );
+      },
+    );
+
+    reasonController.dispose();
+
+    if (reason == null || reason.isEmpty || !mounted) return;
+
+    try {
+      await context.read<OutstandingProvider>().waiveApiFee(
+        studentFeeId: item.id,
+        reason: reason,
+      );
+
+      if (!mounted) return;
+
+      // Reload using the currently selected filters.
+      _loadOutstanding();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Fee waived successfully.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to waive fee: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -351,8 +459,21 @@ class _OutstandingTabState extends State<OutstandingTab> {
               else
                 ...records.map(
                   (item) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       OutstandingCard(apiOutstanding: item),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 16, bottom: 8),
+                        child: TextButton.icon(
+                          onPressed: () => _showWaiveFeeDialog(item),
+                          icon: const Icon(Icons.money_off, size: 17),
+                          label: const Text('Waive Fee'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.authHeading,
+                            backgroundColor: AppColors.authHint,
+                          ),
+                        ),
+                      ),
                       const Divider(height: 1, indent: 16),
                     ],
                   ),

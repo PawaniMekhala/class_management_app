@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/services/outstanding_service.dart';
 import '../models/outstanding_model.dart';
 import '../models/payment_model.dart';
+import '../core/services/payment_service.dart';
 
 class OutstandingProvider extends ChangeNotifier {
   final OutstandingService _service = OutstandingService();
+  final PaymentService _paymentService = PaymentService();
 
   List<OutstandingModel> _outstanding = [];
 
@@ -72,6 +74,31 @@ class OutstandingProvider extends ChangeNotifier {
     } finally {
       _isApiLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> waiveApiFee({
+    required String studentFeeId,
+    required String reason,
+  }) async {
+    try {
+      _apiErrorMessage = null;
+      notifyListeners();
+
+      await _paymentService.waiveApiFee(
+        studentFeeId: studentFeeId,
+        reason: reason,
+      );
+
+      debugPrint('[Outstanding Provider] Fee waived successfully.');
+
+      // Refresh the outstanding records after the successful waiver.
+      await loadApiOutstanding();
+    } catch (error) {
+      _apiErrorMessage = error.toString();
+      debugPrint('[Outstanding Provider] Waive fee error: $error');
+      notifyListeners();
+      rethrow;
     }
   }
 }

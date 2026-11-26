@@ -7,6 +7,10 @@ import '../../core/theme/app_colors.dart';
 import '../../models/payment_model.dart';
 import '../../models/student_model.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../providers/refund_provider.dart';
+
 class ReceiptDetailsScreen extends StatelessWidget {
   final StudentPayment? payment;
   final StudentModel? student;
@@ -207,6 +211,202 @@ class ReceiptDetailsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _showRequestRefundDialog(
+    BuildContext context,
+    PaymentReceipt receipt,
+  ) async {
+    final amountController = TextEditingController();
+    final reasonController = TextEditingController();
+
+    String refundType = 'Refund';
+    String? validationError;
+
+    final remainingAmount = (receipt.amount - receipt.refundedAmount)
+        .clamp(0.0, double.infinity)
+        .toDouble();
+
+    if (remainingAmount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No refundable amount remains for this receipt.'),
+        ),
+      );
+      return;
+    }
+
+    final refundProvider = context.read<RefundProvider>();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Request Refund'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Receipt: ${receipt.receiptNo}'),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Remaining amount: Rs. ${_money(remainingAmount)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 16),
+
+                    DropdownButtonFormField<String>(
+                      initialValue: refundType,
+                      decoration: const InputDecoration(
+                        labelText: 'Request type',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Refund',
+                          child: Text('Refund'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Adjustment',
+                          child: Text('Adjustment'),
+                        ),
+                      ],
+                      onChanged: refundProvider.isSubmitting
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setDialogState(() {
+                                  refundType = value;
+                                });
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 12),
+
+                    TextField(
+                      controller: amountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Amount (Rs.)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    TextField(
+                      controller: reasonController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Reason',
+                        border: OutlineInputBorder(),
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+
+                    if (validationError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        validationError!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: refundProvider.isSubmitting
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: refundProvider.isSubmitting
+                      ? null
+                      : () async {
+                          final amount = double.tryParse(
+                            amountController.text.trim(),
+                          );
+                          final reason = reasonController.text.trim();
+
+                          if (amount == null || amount <= 0) {
+                            setDialogState(() {
+                              validationError = 'Please enter a valid amount.';
+                            });
+                            return;
+                          }
+
+                          if (amount > remainingAmount) {
+                            setDialogState(() {
+                              validationError =
+                                  'Amount cannot exceed the remaining amount.';
+                            });
+                            return;
+                          }
+
+                          if (reason.isEmpty) {
+                            setDialogState(() {
+                              validationError = 'Please enter a reason.';
+                            });
+                            return;
+                          }
+
+                          setDialogState(() {
+                            validationError = null;
+                          });
+
+                          try {
+                            await refundProvider.requestRefund(
+                              paymentId: receipt.id,
+                              refundType: refundType,
+                              amount: amount,
+                              reason: reason,
+                            );
+
+                            if (!dialogContext.mounted) return;
+
+                            Navigator.pop(dialogContext);
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Refund request submitted successfully.',
+                                ),
+                              ),
+                            );
+                          } catch (error) {
+                            if (!dialogContext.mounted) return;
+
+                            setDialogState(() {
+                              validationError = error.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
+                            });
+                          }
+                        },
+                  child: refundProvider.isSubmitting
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Submit Request'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    amountController.dispose();
+    reasonController.dispose();
+  }
+
   pw.Widget _pdfRow(String label, String value, {bool bold = false}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 4),
@@ -304,7 +504,19 @@ class ReceiptDetailsScreen extends StatelessWidget {
           receipt.receiptNo,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
+        // actions: [
+        //   IconButton(
+        //     tooltip: 'Download Receipt',
+        //     icon: const Icon(Icons.download),
+        //     onPressed: () => _downloadApiReceipt(context, receipt),
+        //   ),
+        // ],
         actions: [
+          IconButton(
+            tooltip: 'Request Refund',
+            icon: const Icon(Icons.currency_exchange),
+            onPressed: () => _showRequestRefundDialog(context, receipt),
+          ),
           IconButton(
             tooltip: 'Download Receipt',
             icon: const Icon(Icons.download),
