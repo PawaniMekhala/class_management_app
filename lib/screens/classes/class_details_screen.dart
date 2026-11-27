@@ -13,6 +13,7 @@ import '../../models/teacher_model.dart';
 import 'class_form_screen.dart';
 import '../../core/services/hall_service.dart';
 import '../../models/hall_model.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   final InstituteClass item;
@@ -63,8 +64,14 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Backend class ID is missing.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Backend class ID is missing.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Missing Class ID',
+        message: 'Backend class ID is missing.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -102,8 +109,14 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to refresh class details: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to refresh class details: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Refresh Failed',
+        message: 'Unable to refresh class details.',
+        type: AppMessageType.error,
       );
     }
   }
@@ -200,9 +213,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final sessionId = session['id']?.toString();
 
     if (sessionId == null || sessionId.isEmpty) {
-      ScaffoldMessenger.of(
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
+        title: 'Missing Session',
+        message: 'Session ID is missing.',
+        type: AppMessageType.error,
+      );
       return;
     }
 
@@ -214,8 +233,14 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       if (!mounted) return;
 
       if (halls.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No halls were returned by the API.')),
+        // ScaffoldMessenger.of(context).showSnackBar(
+        //   const SnackBar(content: Text('No halls were returned by the API.')),
+        // );
+        AppMessageDialog.show(
+          context,
+          title: 'No Halls Available',
+          message: 'No halls were returned by the API.',
+          type: AppMessageType.info,
         );
         return;
       }
@@ -349,9 +374,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       if (result == null || !mounted) return;
 
       if (result['reason']!.isEmpty) {
-        ScaffoldMessenger.of(
+        // ScaffoldMessenger.of(
+        //   context,
+        // ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
+        AppMessageDialog.show(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
+          title: 'Reason Required',
+          message: 'Please enter a reason.',
+          type: AppMessageType.info,
+        );
         return;
       }
 
@@ -367,15 +398,27 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Session moved successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Session moved successfully.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Session moved successfully.',
+        type: AppMessageType.success,
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(SnackBar(content: Text('Unable to move session: $error')));
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Unable to move session: $error')));
+        title: 'Move Failed',
+        message: 'Unable to move session.',
+        type: AppMessageType.error,
+      );
     }
   }
 
@@ -383,9 +426,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final sessionId = session['id']?.toString();
 
     if (sessionId == null || sessionId.isEmpty) {
-      ScaffoldMessenger.of(
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
+        title: 'Missing Session',
+        message: 'Session ID is missing.',
+        type: AppMessageType.error,
+      );
       return;
     }
 
@@ -435,8 +484,14 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     if (result == null || !mounted) return;
 
     if (result.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a cancellation reason.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Please enter a cancellation reason.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Cancellation Reason Required',
+        message: 'Please enter a cancellation reason.',
+        type: AppMessageType.info,
       );
       return;
     }
@@ -453,14 +508,26 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Session cancelled successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Session cancelled successfully.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Session cancelled successfully.',
+        type: AppMessageType.success,
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to cancel session: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to cancel session: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Session Cancel Failed',
+        message: 'Unable to cancel session',
+        type: AppMessageType.error,
       );
     }
   }
@@ -472,8 +539,14 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty || scheduleId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Class ID or schedule ID is missing.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Class ID or schedule ID is missing.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Missing Class ID or schedule ID',
+        message: 'Class ID or schedule ID is missing.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -494,9 +567,10 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           .toList();
 
       if (availableHalls.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No other active halls are available.')),
-        );
+        // ScaffoldMessenger.of(context).showSnackBar(
+        //   const SnackBar(content: Text('No other active halls are available.')),
+        // );
+
         return;
       }
 

@@ -88,9 +88,15 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(const SnackBar(content: Text('Unable to load subject.')));
+      await AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to load subject.')));
+        title: 'Load Failed',
+        message: 'Unable to load subject.',
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -102,8 +108,15 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     if (_educationCategory == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select education category.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Select education category.')),
+      // );
+      // return;
+      await AppMessageDialog.show(
+        context,
+        title: 'Missing Information',
+        message: 'Please select an education category.',
+        type: AppMessageType.error,
       );
       return;
     }

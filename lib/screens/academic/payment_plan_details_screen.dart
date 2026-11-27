@@ -6,6 +6,7 @@ import '../../core/services/payment_plan_service.dart';
 import '../../models/academic_payment_plan_model.dart';
 import '../../providers/payment_plan_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class PaymentPlanDetailsScreen extends StatefulWidget {
   final int instituteId;
@@ -153,8 +154,14 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
       setState(() => _isLoading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to load payment plan: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to load payment plan: $error')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Error',
+        message: 'Unable to load payment plan:\n$error',
+        type: AppMessageType.error,
       );
     }
   }
@@ -720,10 +727,16 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
     // The API does not currently support Other payments.
     if (_type == 'other') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Other payment plans are not currently supported.'),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('Other payment plans are not currently supported.'),
+      //   ),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Information',
+        message: 'Other payment plans are not currently supported.',
+        type: AppMessageType.info,
       );
       return;
     }
@@ -731,18 +744,30 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     final teacher = double.tryParse(_teacherShare.text) ?? 0;
 
     if (teacher < 0 || teacher > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Teacher percentage must be between 0 and 100.'),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('Teacher percentage must be between 0 and 100.'),
+      //   ),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Invalid Value',
+        message: 'Teacher percentage must be between 0 and 100.',
+        type: AppMessageType.error,
       );
       return;
     }
     if (_type == 'time_based' &&
         _paymentDue == 'Specific date' &&
         _dueDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a payment due date.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Select a payment due date.')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Missing Information',
+        message: 'Please select a payment due date.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -751,8 +776,14 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       final days = int.tryParse(_customPeriod.text.trim());
 
       if (days == null || days <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a valid custom period in days.')),
+        // ScaffoldMessenger.of(context).showSnackBar(
+        //   const SnackBar(content: Text('Enter a valid custom period in days.')),
+        // );
+        await AppMessageDialog.show(
+          context,
+          title: 'Invalid Value',
+          message: 'Please enter a valid custom period in days.',
+          type: AppMessageType.error,
         );
         return;
       }
@@ -791,12 +822,18 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
         );
 
         if ((total - amount).abs() > 0.01) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Installment amounts must equal the total course fee.',
-              ),
-            ),
+          // ScaffoldMessenger.of(context).showSnackBar(
+          //   const SnackBar(
+          //     content: Text(
+          //       'Installment amounts must equal the total course fee.',
+          //     ),
+          //   ),
+          // );
+          await AppMessageDialog.show(
+            context,
+            title: 'Validation Error',
+            message: 'Installment amounts must equal the total course fee.',
+            type: AppMessageType.error,
           );
           return;
         }
@@ -888,16 +925,31 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Payment plan saved successfully.')),
-      );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Payment plan saved successfully.')),
+      // );
 
-      Navigator.pop(context, true);
+      // Navigator.pop(context, true);
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Payment plan saved successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Unable to save: $error')));
+      // ScaffoldMessenger.of(context)
+      //     .showSnackBar(SnackBar(content: Text('Unable to save: $error')));
+      await AppMessageDialog.show(
+        context,
+        title: 'Save Failed',
+        message: 'Unable to save:\n$error',
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -940,8 +992,14 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      // ScaffoldMessenger.of(context)
+      //     .showSnackBar(SnackBar(content: Text(error.toString())));
+      await AppMessageDialog.show(
+        context,
+        title: 'Delete Failed',
+        message: error.toString(),
+        type: AppMessageType.error,
+      );
     }
   }
 

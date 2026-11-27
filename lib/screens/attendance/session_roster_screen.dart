@@ -6,6 +6,7 @@ import '../../providers/attendance_provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/class_model.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class SessionRosterScreen extends StatelessWidget {
   final InstituteClass classItem;
@@ -111,14 +112,26 @@ class SessionRosterScreen extends StatelessWidget {
 
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Class session ended successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Class session ended successfully.')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Class Completed',
+        message: 'The class session has been ended successfully.',
+        type: AppMessageType.success,
       );
     } catch (e) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Unable to end class: $e')));
+      // ScaffoldMessenger.of(context)
+      //     .showSnackBar(SnackBar(content: Text('Unable to end class: $e')));
+      await AppMessageDialog.show(
+        context,
+        title: 'End Class Failed',
+        message: 'Unable to end the class session.\n\n$e',
+        type: AppMessageType.error,
+      );
     }
   }
 
