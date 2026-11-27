@@ -10,7 +10,7 @@ import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/inputs/custom_text_field.dart';
 import 'select_institute_screen.dart';
 import 'register_institute_screen.dart';
-import 'change_password_screen.dart';
+import 'forgot_password_screen.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/token_storage_service.dart';
 
@@ -236,7 +236,7 @@ class _SignInScreenState extends State<SignInScreen> {
                               context,
                               MaterialPageRoute(
                                 builder: (context) =>
-                                    const ChangePasswordScreen(),
+                                    const ForgotPasswordScreen(),
                               ),
                             );
                           },

@@ -85,4 +85,98 @@ class AuthService {
       throw Exception('Connection timed out. Please try again.');
     }
   }
+
+  Future<Map<String, dynamic>> forgotPassword({
+    required String username,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('https://mcleapi.dtl.lk/api/IMS/Auth/ForgotPassword'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'username': username.trim()}),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final Map<String, dynamic> responseJson =
+          jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          responseJson['isSuccess'] != true) {
+        throw Exception(
+          responseJson['message']?.toString() ??
+              'Unable to send verification code.',
+        );
+      }
+
+      final wrapper = responseJson['data'];
+      final data = wrapper is Map ? wrapper['data'] : null;
+
+      return {
+        'message':
+            responseJson['message']?.toString() ?? 'Verification code sent.',
+        'expiresAt': data is Map ? data['expiresAt'] : null,
+        'resendAfterSeconds': data is Map
+            ? data['resendAfterSeconds'] ?? 60
+            : 60,
+      };
+    } on SocketException {
+      throw Exception(
+        'Unable to connect to the server. Check your internet connection.',
+      );
+    } on TimeoutException {
+      throw Exception('Connection timed out. Please try again.');
+    } on FormatException {
+      throw Exception('The server returned an invalid response.');
+    }
+  }
+
+  Future<String> resetPassword({
+    required String username,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('https://mcleapi.dtl.lk/api/IMS/Auth/ResetPassword'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'username': username.trim(),
+              'code': code.trim(),
+              'newPassword': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final Map<String, dynamic> responseJson =
+          jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          responseJson['isSuccess'] != true) {
+        throw Exception(
+          responseJson['message']?.toString() ?? 'Unable to reset password.',
+        );
+      }
+
+      return responseJson['message']?.toString() ??
+          'Password reset successfully.';
+    } on SocketException {
+      throw Exception(
+        'Unable to connect to the server. Check your internet connection.',
+      );
+    } on TimeoutException {
+      throw Exception('Connection timed out. Please try again.');
+    } on FormatException {
+      throw Exception('The server returned an invalid response.');
+    }
+  }
 }
