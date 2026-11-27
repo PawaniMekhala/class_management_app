@@ -9,6 +9,7 @@ import '../../providers/staff_role_provider.dart';
 import '../../widgets/cards/staff_role_card.dart';
 import '../../widgets/buttons/register_fab.dart';
 import 'role_editor_screen.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 import 'new_role_screen.dart';
 
@@ -91,11 +92,11 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
       _searchController.clear();
       roleProvider.clearSearch();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Role created successfully.'),
-          backgroundColor: Colors.green,
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Role created successfully.',
+        type: AppMessageType.success,
       );
     }
   }
@@ -104,7 +105,7 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
     final roleProvider = context.read<StaffRoleProvider>();
     final staffProvider = context.read<StaffProvider>();
 
-    final changed = await Navigator.push<bool>(
+    final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (_) => MultiProvider(
@@ -121,12 +122,19 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
 
     if (!mounted) return;
 
-    if (changed == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Role changes saved successfully.'),
-          backgroundColor: Colors.green,
-        ),
+    if (result == 'updated') {
+      await AppMessageDialog.show(
+        context,
+        title: 'Role updated',
+        message: 'Role details and permissions were updated successfully.',
+        type: AppMessageType.success,
+      );
+    } else if (result == 'deleted') {
+      await AppMessageDialog.show(
+        context,
+        title: 'Role deleted',
+        message: 'The role was deleted successfully.',
+        type: AppMessageType.success,
       );
     }
   }

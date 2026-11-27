@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/staff_role_model.dart';
 import '../../providers/staff_role_provider.dart';
 import '../../providers/staff_provider.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class RoleEditorScreen extends StatefulWidget {
   final StaffRoleModel role;
@@ -114,13 +115,13 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     if (!mounted) return;
 
     if (success) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, 'updated');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(provider.errorMessage ?? 'Unable to save role.'),
-          backgroundColor: Colors.red,
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Update failed',
+        message: provider.errorMessage ?? 'Unable to save role.',
+        type: AppMessageType.error,
       );
     }
   }
@@ -299,15 +300,13 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     }).toList();
 
     if (assignedStaff.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Cannot delete ${widget.role.name}. '
-            '${assignedStaff.length} staff member(s) are assigned '
-            'to this role. Reassign them first.',
-          ),
-          backgroundColor: Colors.red,
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Cannot delete role',
+        message:
+            '${assignedStaff.length} staff member(s) are assigned to '
+            '${widget.role.name}. Reassign them before deleting this role.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -352,19 +351,17 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     if (!mounted) return;
 
     if (success) {
-      // The role was deleted successfully.
-      // Clear unsaved-change tracking before leaving.
       setState(() {
         _hasChanges = false;
       });
 
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop('deleted');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(roleProvider.errorMessage ?? 'Unable to delete role.'),
-          backgroundColor: Colors.red,
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Deletion failed',
+        message: roleProvider.errorMessage ?? 'Unable to delete role.',
+        type: AppMessageType.error,
       );
     }
   }

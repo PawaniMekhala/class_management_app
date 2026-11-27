@@ -144,4 +144,14 @@ class ApiConfig {
   static const String paymentRequestRefund = '${baseUrl}Payment/RequestRefund';
 
   static const String paymentReviewRefund = '${baseUrl}Payment/ReviewRefund';
+
+  static const String roleGetAll = '${baseUrl}Role/GetAll';
+
+  static const String roleGetById = '${baseUrl}Role/GetById';
+
+  static const String roleCreate = '${baseUrl}Role/Create';
+
+  static const String roleUpdate = '${baseUrl}Role/Update';
+
+  static const String roleDelete = '${baseUrl}Role/Delete';
 }
