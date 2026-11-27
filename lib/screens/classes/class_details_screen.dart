@@ -11,6 +11,8 @@ import '../../core/services/class_api_service.dart';
 import '../../core/services/teacher_service.dart';
 import '../../models/teacher_model.dart';
 import 'class_form_screen.dart';
+import '../../core/services/hall_service.dart';
+import '../../models/hall_model.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   final InstituteClass item;
@@ -460,6 +462,147 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Unable to cancel session: $error')),
       );
+    }
+  }
+
+  Future<void> _changeScheduleHall({
+    required String scheduleId,
+    required String currentHallId,
+  }) async {
+    final apiClassId = widget.classId.trim();
+
+    if (apiClassId.isEmpty || scheduleId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Class ID or schedule ID is missing.')),
+      );
+      return;
+    }
+
+    final reasonController = TextEditingController();
+
+    try {
+      final halls = await HallService().getHalls(_currentClass.instituteId);
+
+      if (!mounted) return;
+
+      final availableHalls = halls
+          .where(
+            (hall) =>
+                hall.status.toLowerCase() == 'active' &&
+                hall.id != currentHallId,
+          )
+          .toList();
+
+      if (availableHalls.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No other active halls are available.')),
+        );
+        return;
+      }
+
+      HallModel? selectedHall;
+
+      final result = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text('Change Schedule Hall'),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Select a new hall:'),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<HallModel>(
+                        initialValue: selectedHall,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Available halls',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: availableHalls.map((hall) {
+                          return DropdownMenuItem<HallModel>(
+                            value: hall,
+                            child: Text(
+                              '${hall.name} · Capacity: ${hall.capacity}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setDialogState(() {
+                            selectedHall = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 15),
+                      TextField(
+                        controller: reasonController,
+                        maxLines: 3,
+                        onChanged: (_) => setDialogState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Reason for changing hall',
+                          hintText: 'Enter the reason',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed:
+                        selectedHall == null ||
+                            reasonController.text.trim().isEmpty
+                        ? null
+                        : () {
+                            Navigator.pop(dialogContext, {
+                              'hallId': selectedHall!.id,
+                              'reason': reasonController.text.trim(),
+                            });
+                          },
+                    child: const Text('Change Hall'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      if (result == null || !mounted) return;
+
+      await ClassApiService().moveClassHall(
+        classId: apiClassId,
+        scheduleId: scheduleId,
+        hallId: result['hallId']!,
+        reason: result['reason']!,
+      );
+
+      if (!mounted) return;
+
+      await context.read<ClassDetailProvider>().loadClass(apiClassId);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Schedule hall changed successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to change schedule hall: $error')),
+      );
+    } finally {
+      reasonController.dispose();
     }
   }
 
@@ -1122,9 +1265,10 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 ),
                 subtitle: Text(slot.hallName),
                 trailing: TextButton(
-                  onPressed: () {
-                    // TO DO: Open Change Hall dialog.
-                  },
+                  onPressed: () => _changeScheduleHall(
+                    scheduleId: slot.id,
+                    currentHallId: slot.hallId,
+                  ),
                   child: const Text('Change hall'),
                 ),
               ),

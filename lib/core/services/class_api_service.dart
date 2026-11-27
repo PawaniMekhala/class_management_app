@@ -12,7 +12,6 @@ import 'token_storage_service.dart';
 class ClassApiService {
   final TokenStorageService _tokenStorage = TokenStorageService();
 
-  // Returns API models directly.
   Future<List<ClassApiModel>> getApiClasses({
     String? search,
     String? status,
@@ -494,7 +493,7 @@ class ClassApiService {
     }
   }
 
-  // GET: Load class sessions
+  //Load class sessions
   Future<List<Map<String, dynamic>>> getSessions({
     required String from,
     required String to,
@@ -549,7 +548,7 @@ class ClassApiService {
         .toList();
   }
 
-  // GET: Find available halls for a session
+  // Find available halls for a session
   Future<List<Map<String, dynamic>>> getSessionAvailableHalls({
     required String sessionId,
   }) async {
@@ -593,7 +592,7 @@ class ClassApiService {
         .toList();
   }
 
-  // POST: Move a session to another hall
+  // Move a session to another hall
   Future<void> moveSession({
     required String sessionId,
     required String hallId,
@@ -637,7 +636,52 @@ class ClassApiService {
     }
   }
 
-  // POST: Cancel a session
+  // Change the hall assigned to a class schedule
+  Future<void> moveClassHall({
+    required String classId,
+    required String scheduleId,
+    required String hallId,
+    required String reason,
+  }) async {
+    final token = await _tokenStorage.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
+
+    final requestBody = {
+      'classId': classId,
+      'scheduleId': scheduleId,
+      'hallId': hallId,
+      'reason': reason,
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.classMoveClassHall),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    debugPrint('========== MOVE CLASS HALL ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    // debugPrint(response.body);
+
+    final body = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map
+            ? body['message']?.toString() ?? 'Unable to change class hall.'
+            : 'Unable to change class hall.',
+      );
+    }
+  }
+
+  // Cancel a session
   Future<void> cancelSession({
     required String sessionId,
     required String reason,

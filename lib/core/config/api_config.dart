@@ -74,6 +74,8 @@ class ApiConfig {
 
   static const String classMoveSession = '${baseUrl}Class/MoveSession';
 
+  static const String classMoveClassHall = '${baseUrl}Class/MoveClassHall';
+
   static const String classAssignTeacher = '${baseUrl}Class/AssignTeacher';
 
   static const String classRemoveTeacher = '${baseUrl}Class/RemoveTeacher';
