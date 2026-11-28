@@ -154,4 +154,16 @@ class ApiConfig {
   static const String roleUpdate = '${baseUrl}Role/Update';
 
   static const String roleDelete = '${baseUrl}Role/Delete';
+
+  static const String staffGetAll = '${baseUrl}Staff/GetAll';
+
+  static const String staffGetById = '${baseUrl}Staff/GetById';
+
+  static const String staffCreate = '${baseUrl}Staff/Create';
+
+  static const String staffUpdate = '${baseUrl}Staff/Update';
+
+  static const String staffSetStatus = '${baseUrl}Staff/SetStatus';
+
+  static const String staffResetPassword = '${baseUrl}Staff/ResetPassword';
 }

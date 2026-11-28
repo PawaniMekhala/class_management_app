@@ -8,8 +8,10 @@ import '../../models/staff_model.dart';
 import '../../widgets/cards/staff_card.dart';
 import 'staff_form_screen.dart';
 import '../../widgets/buttons/register_fab.dart';
+import 'staff_details_screen.dart';
 
 import 'roles_permissions_tab.dart';
+import '../../providers/staff_role_provider.dart';
 
 class StaffScreen extends StatefulWidget {
   const StaffScreen({super.key});
@@ -44,26 +46,27 @@ class _StaffScreenState extends State<StaffScreen> {
     super.dispose();
   }
 
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature will be implemented next.')),
+  Future<void> _openStaffDetails(StaffModel staff) async {
+    final staffProvider = context.read<StaffProvider>();
+    final instituteProvider = context.read<SelectedInstituteProvider>();
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<StaffProvider>.value(value: staffProvider),
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: instituteProvider,
+            ),
+            ChangeNotifierProvider<StaffRoleProvider>(
+              create: (_) => StaffRoleProvider(),
+            ),
+          ],
+          child: StaffDetailsScreen(staff: staff),
+        ),
+      ),
     );
-  }
-
-  void _handleStaffAction(String action, StaffModel staff) {
-    switch (action) {
-      case 'view':
-        _openStaffForm(staff: staff);
-        break;
-
-      case 'edit':
-        _openStaffForm(staff: staff);
-        break;
-
-      case 'status':
-        _showComingSoon('Manage staff status');
-        break;
-    }
   }
 
   Future<void> _openStaffForm({StaffModel? staff}) async {
@@ -79,6 +82,9 @@ class _StaffScreenState extends State<StaffScreen> {
             ChangeNotifierProvider<StaffProvider>.value(value: staffProvider),
             ChangeNotifierProvider<SelectedInstituteProvider>.value(
               value: instituteProvider,
+            ),
+            ChangeNotifierProvider<StaffRoleProvider>(
+              create: (_) => StaffRoleProvider(),
             ),
           ],
           child: StaffFormScreen(staff: staff),
@@ -180,13 +186,19 @@ class _StaffScreenState extends State<StaffScreen> {
                 itemBuilder: (context, index) {
                   final staff = staffList[index];
 
+                  // return StaffCard(
+                  //   staff: staff,
+                  //   onTap: () {
+                  //     _openStaffForm(staff: staff);
+                  //   },
+                  //   onActionSelected: (action) {
+                  //     _handleStaffAction(action, staff);
+                  //   },
+                  // );
                   return StaffCard(
                     staff: staff,
                     onTap: () {
-                      _openStaffForm(staff: staff);
-                    },
-                    onActionSelected: (action) {
-                      _handleStaffAction(action, staff);
+                      _openStaffDetails(staff);
                     },
                   );
                 },

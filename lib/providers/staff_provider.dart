@@ -16,38 +16,40 @@ class StaffProvider extends ChangeNotifier {
 
   bool isSaving = false;
 
-  // Register a new staff member.
-  Future<bool> createStaff({
+  // Register a new staff member and return the API creation result.
+  Future<Map<String, dynamic>?> createStaff({
     required int instituteId,
     required String name,
     required String mobile,
     required String email,
     required String role,
+    required String roleId,
     String? designation,
   }) async {
-    if (isSaving) return false;
+    if (isSaving) return null;
 
     isSaving = true;
     errorMessage = null;
     notifyListeners();
 
     try {
-      await _service.createStaff(
+      final creationResult = await _service.createStaff(
         instituteId: instituteId,
         name: name,
         mobile: mobile,
         email: email,
         role: role,
+        roleId: roleId,
         designation: designation,
       );
 
       _staff = await _service.getStaff(instituteId);
       _searchQuery = '';
 
-      return true;
+      return creationResult;
     } catch (error) {
       errorMessage = 'Unable to register staff: $error';
-      return false;
+      return null;
     } finally {
       isSaving = false;
       notifyListeners();
@@ -78,6 +80,55 @@ class StaffProvider extends ChangeNotifier {
     }
   }
 
+  // Activate or disable a staff member.
+  Future<bool> setStaffStatus({
+    required String staffId,
+    required String status,
+    required int instituteId,
+  }) async {
+    if (isSaving) return false;
+
+    isSaving = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _service.setStaffStatus(staffId: staffId, status: status);
+
+      _staff = await _service.getStaff(instituteId);
+      return true;
+    } catch (error) {
+      errorMessage = 'Unable to update staff status: $error';
+      return false;
+    } finally {
+      isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  // Reset a staff member's password and return temporary credentials.
+  Future<Map<String, dynamic>?> resetStaffPassword({
+    required String staffId,
+  }) async {
+    if (isSaving) return null;
+
+    isSaving = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _service.resetStaffPassword(staffId: staffId);
+
+      return result;
+    } catch (error) {
+      errorMessage = 'Unable to reset staff password: $error';
+      return null;
+    } finally {
+      isSaving = false;
+      notifyListeners();
+    }
+  }
+
   List<StaffModel> get staff {
     final query = _searchQuery.trim().toLowerCase();
 
@@ -92,6 +143,25 @@ class StaffProvider extends ChangeNotifier {
           member.staffCode.toLowerCase().contains(query) ||
           member.role.toLowerCase().contains(query);
     }).toList();
+  }
+
+  Future<StaffModel?> getStaffById({
+    required String staffId,
+    required int instituteId,
+  }) async {
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      return await _service.getStaffById(
+        staffId: staffId,
+        instituteId: instituteId,
+      );
+    } catch (error) {
+      errorMessage = 'Unable to load staff details: $error';
+      notifyListeners();
+      return null;
+    }
   }
 
   Future<void> loadStaff(int instituteId) async {

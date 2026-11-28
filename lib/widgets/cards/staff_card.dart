@@ -6,18 +6,15 @@ import '../../models/staff_model.dart';
 class StaffCard extends StatelessWidget {
   final StaffModel staff;
   final VoidCallback? onTap;
-  final ValueChanged<String>? onActionSelected;
 
-  const StaffCard({
-    super.key,
-    required this.staff,
-    this.onTap,
-    this.onActionSelected,
-  });
+  const StaffCard({super.key, required this.staff, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final initial = staff.name.isNotEmpty ? staff.name[0].toUpperCase() : '?';
+
+    final statusColor = staff.isActive ? Colors.green : Colors.red;
+    final statusText = staff.isActive ? 'Active' : 'Disabled';
 
     return Material(
       color: AppColors.surface,
@@ -39,9 +36,7 @@ class StaffCard extends StatelessWidget {
                   ),
                 ),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,9 +49,7 @@ class StaffCard extends StatelessWidget {
                         color: AppColors.authHeading,
                       ),
                     ),
-
                     const SizedBox(height: 3),
-
                     Text(
                       '${staff.role} · ${staff.staffCode}',
                       style: const TextStyle(
@@ -69,20 +62,21 @@ class StaffCard extends StatelessWidget {
                   ],
                 ),
               ),
-
-              PopupMenuButton<String>(
-                tooltip: 'Staff actions',
-                icon: const Icon(
-                  Icons.more_vert,
-                  color: AppColors.primary,
-                  size: 20,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                onSelected: onActionSelected,
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'view', child: Text('View details')),
-                  PopupMenuItem(value: 'edit', child: Text('Edit staff')),
-                  PopupMenuItem(value: 'status', child: Text('Manage status')),
-                ],
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),

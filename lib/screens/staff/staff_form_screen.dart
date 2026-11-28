@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/staff_model.dart';
 import '../../providers/staff_provider.dart';
 import '../../providers/selected_institute_provider.dart';
+import '../../providers/staff_role_provider.dart';
 
 class StaffFormScreen extends StatefulWidget {
   final StaffModel? staff;
@@ -22,19 +23,12 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
   late final TextEditingController _mobileController;
   late final TextEditingController _emailController;
   late final TextEditingController _designationController;
+  late final TextEditingController _nicController;
 
   String? _selectedRole;
+  String? _selectedRoleId;
 
   bool get _isEditing => widget.staff != null;
-
-  final List<String> _roles = [
-    'Institute Admin',
-    'Cashier',
-    'Gate Officer',
-    'Learning Material Distributor',
-    'Front Desk',
-    'Owner',
-  ];
 
   @override
   void initState() {
@@ -43,22 +37,19 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     final staff = widget.staff;
 
     _nameController = TextEditingController(text: staff?.name ?? '');
-
     _mobileController = TextEditingController(text: staff?.mobile ?? '');
-
     _emailController = TextEditingController(text: staff?.email ?? '');
-
     _designationController = TextEditingController(
       text: staff?.designation ?? '',
     );
+    _nicController = TextEditingController(text: staff?.nic ?? '');
 
     _selectedRole = staff?.role;
+    _selectedRoleId = staff?.roleId;
 
-    // Keep an existing role visible even if it is not
-    // in the temporary dummy role list.
-    if (_selectedRole != null && !_roles.contains(_selectedRole)) {
-      _roles.add(_selectedRole!);
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadRoles();
+    });
   }
 
   @override
@@ -67,6 +58,7 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     _mobileController.dispose();
     _emailController.dispose();
     _designationController.dispose();
+    _nicController.dispose();
     super.dispose();
   }
 
@@ -150,9 +142,7 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
       return 'Mobile number is required';
     }
 
-    final mobile = value.trim();
-
-    if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
+    if (!RegExp(r'^[0-9]{10}$').hasMatch(value.trim())) {
       return 'Enter a valid 10-digit mobile number';
     }
 
@@ -164,17 +154,107 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
       return 'Email is required';
     }
 
-    final email = value.trim();
-
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())) {
       return 'Enter a valid email address';
     }
 
     return null;
   }
 
+  Future<void> _loadRoles() async {
+    final instituteId = context
+        .read<SelectedInstituteProvider>()
+        .selectedInstituteId;
+
+    final provider = context.read<StaffRoleProvider>();
+
+    await provider.loadRoles(instituteId);
+
+    if (!mounted) return;
+
+    final existingRole = provider.roles.where(
+      (role) => role.id == _selectedRoleId || role.name == _selectedRole,
+    );
+
+    if (existingRole.isNotEmpty) {
+      setState(() {
+        _selectedRole = existingRole.first.name;
+        _selectedRoleId = existingRole.first.id;
+      });
+    }
+  }
+
+  Future<void> _showCreatedStaffCredentials(Map<String, dynamic> result) async {
+    final username = result['username']?.toString() ?? '';
+    final temporaryPassword = result['temporaryPassword']?.toString() ?? '';
+    final isExistingAccount = result['isExistingAccount'] == true;
+    final smsQueued = result['smsQueued'] == true;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Staff registered successfully'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (username.isNotEmpty) ...[
+                  const Text(
+                    'Username',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 5),
+                  SelectableText(username),
+                  const SizedBox(height: 16),
+                ],
+                if (temporaryPassword.isNotEmpty) ...[
+                  const Text(
+                    'Temporary password',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 5),
+                  SelectableText(temporaryPassword),
+                  const SizedBox(height: 16),
+                ],
+                if (isExistingAccount)
+                  const Text(
+                    'This staff member is linked to an existing account. '
+                    'The existing account credentials have not been changed.',
+                  )
+                else if (temporaryPassword.isEmpty)
+                  const Text(
+                    'The account was created, but no temporary password '
+                    'was returned by the server.',
+                  ),
+                const SizedBox(height: 12),
+                Text(
+                  smsQueued
+                      ? 'Credentials have been queued for SMS delivery.'
+                      : 'Credentials were not queued for SMS delivery.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Done'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _saveStaff() async {
-    if (!_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_selectedRoleId == null || _selectedRoleId!.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Please select a role.')));
       return;
     }
 
@@ -187,7 +267,7 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     final email = _emailController.text.trim();
     final designation = _designationController.text.trim();
 
-    bool success;
+    bool success = false;
 
     if (_isEditing) {
       final updatedStaff = widget.staff!.copyWith(
@@ -195,7 +275,9 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
         mobile: mobile,
         email: email,
         role: _selectedRole!,
+        roleId: _selectedRoleId!,
         designation: designation,
+        nic: _nicController.text.trim(),
       );
 
       success = await provider.updateStaff(updatedStaff);
@@ -204,14 +286,23 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
           .read<SelectedInstituteProvider>()
           .selectedInstituteId;
 
-      success = await provider.createStaff(
+      final creationResult = await provider.createStaff(
         instituteId: instituteId,
         name: name,
         mobile: mobile,
         email: email,
         role: _selectedRole!,
+        roleId: _selectedRoleId!,
         designation: designation,
       );
+
+      if (creationResult != null) {
+        success = true;
+
+        if (mounted) {
+          await _showCreatedStaffCredentials(creationResult);
+        }
+      }
     }
 
     if (!mounted) return;
@@ -232,7 +323,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.authBackground,
-
       appBar: AppBar(
         backgroundColor: AppColors.authBackground,
         elevation: 0,
@@ -249,7 +339,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
           ),
         ),
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Form(
@@ -257,7 +346,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Full name
               _buildTextField(
                 label: 'Full name',
                 hint: 'Enter full name',
@@ -265,8 +353,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
                 controller: _nameController,
                 validator: _requiredValidator,
               ),
-
-              // Mobile number
               _buildTextField(
                 label: 'Mobile number',
                 hint: 'Enter mobile number',
@@ -275,8 +361,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
                 keyboardType: TextInputType.phone,
                 validator: _mobileValidator,
               ),
-
-              // Email
               _buildTextField(
                 label: 'Email',
                 hint: 'Enter email address',
@@ -285,59 +369,73 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
                 keyboardType: TextInputType.emailAddress,
                 validator: _emailValidator,
               ),
-
-              // Role dropdown
+              if (_isEditing)
+                _buildTextField(
+                  label: 'NIC (optional)',
+                  hint: 'Enter NIC number',
+                  icon: Icons.badge_outlined,
+                  controller: _nicController,
+                ),
               _buildLabel('Role'),
+              Consumer<StaffRoleProvider>(
+                builder: (context, roleProvider, child) {
+                  final roles = roleProvider.roles;
 
-              DropdownButtonFormField<String>(
-                initialValue: _selectedRole,
-                isExpanded: true,
-                decoration: _inputDecoration(
-                  hint: 'Select role',
-                  icon: Icons.admin_panel_settings_outlined,
-                ),
-                hint: const Text(
-                  'Select role',
-                  style: TextStyle(fontSize: 12, color: AppColors.authIcon),
-                ),
-                items: _roles.map((role) {
-                  return DropdownMenuItem<String>(
-                    value: role,
-                    child: Text(
-                      role,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.authHeading,
-                      ),
+                  final selectedValue =
+                      roles.any((role) => role.id == _selectedRoleId)
+                      ? _selectedRoleId
+                      : null;
+
+                  return DropdownButtonFormField<String>(
+                    initialValue: selectedValue,
+                    isExpanded: true,
+                    decoration: _inputDecoration(
+                      hint: 'Select role',
+                      icon: Icons.admin_panel_settings_outlined,
                     ),
+                    hint: const Text(
+                      'Select role',
+                      style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+                    ),
+                    items: roles.map((role) {
+                      return DropdownMenuItem<String>(
+                        value: role.id,
+                        child: Text(
+                          role.name,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.authHeading,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      final selected = roles.where((role) => role.id == value);
+
+                      if (selected.isEmpty) return;
+
+                      setState(() {
+                        _selectedRoleId = selected.first.id;
+                        _selectedRole = selected.first.name;
+                      });
+                    },
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Please select a role';
+                      }
+                      return null;
+                    },
                   );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedRole = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please select a role';
-                  }
-                  return null;
                 },
               ),
-
               const SizedBox(height: 12),
-
-              // Designation
               _buildTextField(
                 label: 'Designation (optional)',
                 hint: 'Designation (optional)',
                 icon: Icons.work_outline,
                 controller: _designationController,
               ),
-
               const SizedBox(height: 4),
-
-              // Save button
               Consumer<StaffProvider>(
                 builder: (context, provider, child) {
                   return SizedBox(
