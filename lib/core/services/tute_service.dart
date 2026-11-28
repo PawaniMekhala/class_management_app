@@ -1,249 +1,568 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
 import '../../models/tute_model.dart';
 import '../../models/tute_distribution_model.dart';
+import '../config/api_config.dart';
+import 'token_storage_service.dart';
 
 class TuteService {
-  // Shared dummy tute data.
-  static final List<TuteModel> _tutes = [
-    TuteModel(
-      id: 101,
-      instituteId: 1,
-      classId: 1,
-      name: 'Combined Maths — Unit 01',
-      unitName: 'Unit 01',
-      releaseDate: DateTime(2026, 10, 1),
-      status: TuteStatus.active,
-    ),
-    TuteModel(
-      id: 102,
-      instituteId: 1,
-      classId: 1,
-      name: 'Combined Maths — Unit 02',
-      unitName: 'Unit 02',
-      releaseDate: DateTime(2026, 10, 8),
-      status: TuteStatus.active,
-    ),
-    TuteModel(
-      id: 103,
-      instituteId: 1,
-      classId: 1,
-      name: 'Combined Maths — Unit 03',
-      unitName: 'Unit 03',
-      releaseDate: DateTime(2026, 10, 15),
-      status: TuteStatus.active,
-    ),
-    TuteModel(
-      id: 104,
-      instituteId: 1,
-      classId: 1,
-      name: 'Combined Maths — Unit 04',
-      unitName: 'Unit 04',
-      releaseDate: DateTime(2026, 10, 22),
-      status: TuteStatus.active,
-    ),
-    TuteModel(
-      id: 105,
-      instituteId: 1,
-      classId: 2,
-      name: 'Physics — Unit 01',
-      unitName: 'Unit 01',
-      releaseDate: DateTime(2026, 10, 5),
-      status: TuteStatus.active,
-    ),
-    TuteModel(
-      id: 106,
-      instituteId: 1,
-      classId: 3,
-      name: 'Chemistry — Unit 03',
-      unitName: 'Unit 03',
-      releaseDate: DateTime(2026, 10, 10),
-      status: TuteStatus.active,
-    ),
-    TuteModel(
-      id: 107,
-      instituteId: 1,
-      classId: 3,
-      name: 'Chemistry — Unit 01',
-      unitName: 'Unit 01',
-      releaseDate: DateTime(2026, 9, 10),
-      status: TuteStatus.archived,
-    ),
-    TuteModel(
-      id: 108,
-      instituteId: 1,
-      classId: 3,
-      name: 'Chemistry — Unit 02',
-      unitName: 'Unit 02',
-      releaseDate: DateTime(2026, 9, 19),
-      status: TuteStatus.archived,
-    ),
-    TuteModel(
-      id: 109,
-      instituteId: 1,
-      classId: 4,
-      name: 'Biology — Unit 01',
-      unitName: 'Unit 01',
-      releaseDate: DateTime(2026, 9, 15),
-      status: TuteStatus.archived,
-    ),
-  ];
+  final TokenStorageService _tokenStorage = TokenStorageService();
 
-  // Shared dummy distribution records.
-  static final List<TuteDistributionModel> _distributions = [
-    // for (int tuteId = 101; tuteId <= 104; tuteId++)
-    //   for (final studentId in [6, 7])
-    //     TuteDistributionModel(
-    //       id: (tuteId - 101) * 2 + (studentId - 6) + 1,
-    //       instituteId: 1,
-    //       tuteId: tuteId,
-    //       studentId: studentId,
-    //       receivedAt: DateTime(2026, 10, 25),
-    //     ),
-    TuteDistributionModel(
-      id: 1,
-      instituteId: 1,
-      tuteId: 101,
-      studentId: 6,
-      receivedAt: DateTime(2026, 10, 1),
-      issuedById: '3',
-      issuedByName: 'Dilani Wickramasinghe',
-    ),
-    TuteDistributionModel(
-      id: 2,
-      instituteId: 1,
-      tuteId: 104,
-      studentId: 6,
-      receivedAt: DateTime(2026, 10, 8),
-      issuedById: '3',
-      issuedByName: 'Dilani Wickramasinghe',
-    ),
-    TuteDistributionModel(
-      id: 3,
-      instituteId: 1,
-      tuteId: 104,
-      studentId: 15,
-      receivedAt: DateTime(2026, 10, 8),
-      issuedById: '1',
-      issuedByName: 'eshan kumara',
-    ),
-    TuteDistributionModel(
-      id: 4,
-      instituteId: 1,
-      tuteId: 105,
-      studentId: 6,
-      receivedAt: DateTime(2026, 10, 8),
-      issuedById: '4',
-      issuedByName: 'madara ranasinghe',
-    ),
-  ];
+  Future<String> _getToken() async {
+    final token = await _tokenStorage.getAccessToken();
 
-  Future<List<TuteModel>> getTutes(int instituteId) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please log in again.');
+    }
 
-    return _tutes.where((tute) => tute.instituteId == instituteId).toList();
+    return token;
   }
 
-  Future<List<TuteDistributionModel>> getDistributions(int instituteId) async {
-    await Future.delayed(const Duration(milliseconds: 200));
+  Map<String, String> _headers(String token, {bool json = false}) {
+    return {
+      'Authorization': 'Bearer $token',
+      'Accept': 'application/json',
+      if (json) 'Content-Type': 'application/json',
+    };
+  }
 
-    return _distributions
-        .where((record) => record.instituteId == instituteId)
+  dynamic _decodeResponse(http.Response response, String fallback) {
+    final dynamic body;
+
+    try {
+      body = jsonDecode(response.body);
+    } catch (_) {
+      throw Exception('Invalid server response.');
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        body is Map ? body['message']?.toString() ?? fallback : fallback,
+      );
+    }
+
+    if (body is! Map || body['isSuccess'] != true) {
+      throw Exception(
+        body is Map ? body['message']?.toString() ?? fallback : fallback,
+      );
+    }
+
+    return body;
+  }
+
+  Map<String, dynamic> _getMaterialData(dynamic body) {
+    final result = body['data']?['data'];
+
+    if (result is! Map) {
+      throw Exception('Invalid material response.');
+    }
+
+    return Map<String, dynamic>.from(result);
+  }
+
+  List<dynamic> _getListData(dynamic body, String fallback) {
+    final result = body['data']?['data'];
+
+    if (result is! List) {
+      throw Exception(fallback);
+    }
+
+    return result;
+  }
+
+  Map<String, dynamic> _getObjectData(dynamic body, String fallback) {
+    final result = body['data']?['data'];
+
+    if (result is! Map) {
+      throw Exception(fallback);
+    }
+
+    return Map<String, dynamic>.from(result);
+  }
+
+  // MATERIAL CRUD
+  Future<List<TuteModel>> getTutes(
+    int instituteId, {
+    String? classId,
+    String? status,
+    String? type,
+    String? search,
+  }) async {
+    final token = await _getToken();
+    final query = <String, String>{};
+
+    if (classId != null && classId.trim().isNotEmpty) {
+      query['classId'] = classId.trim();
+    }
+    if (status != null && status.trim().isNotEmpty) {
+      query['status'] = status.trim();
+    }
+    if (type != null && type.trim().isNotEmpty) {
+      query['type'] = type.trim();
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+
+    final uri = Uri.parse(ApiConfig.materialGetAll)
+        .replace(queryParameters: query.isEmpty ? null : query);
+
+    final response = await http.get(uri, headers: _headers(token));
+    final body = _decodeResponse(response, 'Unable to load materials.');
+    final result = _getListData(body, 'Invalid materials response.');
+
+    return result
+        .whereType<Map>()
+        .map(
+          (json) => TuteModel.fromJson(
+            Map<String, dynamic>.from(json),
+            instituteId: instituteId,
+          ),
+        )
         .toList();
   }
 
-  Future<void> markAsReceived({
-    required int instituteId,
-    required int tuteId,
-    required List<int> studentIds,
-    String? issuedById,
-    String? issuedByName,
+  Future<TuteModel> getTuteById({
+    required String materialId,
+    int instituteId = 0,
   }) async {
-    final tute = _tutes.where(
-      (item) => item.id == tuteId && item.instituteId == instituteId,
-    );
-
-    if (tute.isEmpty) {
-      throw Exception('Tute not found.');
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
     }
 
-    if (tute.first.status == TuteStatus.archived) {
-      throw Exception('Archived tutes cannot be distributed.');
-    }
+    final token = await _getToken();
+    final uri = Uri.parse(ApiConfig.materialGetById)
+        .replace(queryParameters: {'id': materialId});
 
-    for (final studentId in studentIds) {
-      final alreadyReceived = _distributions.any(
-        (record) =>
-            record.instituteId == instituteId &&
-            record.tuteId == tuteId &&
-            record.studentId == studentId,
-      );
+    final response = await http.get(uri, headers: _headers(token));
+    final body = _decodeResponse(response, 'Unable to load material details.');
 
-      if (alreadyReceived) {
-        continue;
-      }
-
-      _distributions.add(
-        TuteDistributionModel(
-          id: _distributions.isEmpty
-              ? 1
-              : _distributions
-                        .map((record) => record.id)
-                        .reduce((a, b) => a > b ? a : b) +
-                    1,
-          instituteId: instituteId,
-          tuteId: tuteId,
-          studentId: studentId,
-          receivedAt: DateTime.now(),
-          issuedById: issuedById,
-          issuedByName: issuedByName,
-        ),
-      );
-    }
+    return TuteModel.fromJson(_getMaterialData(body), instituteId: instituteId);
   }
 
-  // Create a new tute using dummy data.
   Future<TuteModel> createTute({
     required int instituteId,
     required int classId,
+    required String classApiId,
+    String? subjectId,
     required String name,
     required String unitName,
     required DateTime releaseDate,
     required TuteStatus status,
     required TuteType type,
     String? description,
-
     String? attachmentName,
     String? attachmentPath,
     int? attachmentSize,
   }) async {
-    // TO DO: BACKEND INTEGRATION
-    // Replace this dummy implementation with the Create Tute API.
-    // The backend should return the newly created tute.
+    if (classApiId.trim().isEmpty &&
+        (subjectId == null || subjectId.trim().isEmpty)) {
+      throw Exception('Please assign the material to a class or subject.');
+    }
 
-    await Future.delayed(const Duration(milliseconds: 300));
+    final token = await _getToken();
 
-    // Generate a unique ID for the new tute.
-    final newId = _tutes.isEmpty
-        ? 1
-        : _tutes.map((tute) => tute.id).reduce((a, b) => a > b ? a : b) + 1;
+    final requestBody = {
+      'title': name.trim(),
+      'materialType': _materialType(type),
+      'unitNo': unitName.trim(),
+      'description': description?.trim() ?? '',
+      'classId': classApiId.trim().isEmpty ? null : classApiId.trim(),
+      'subjectId': subjectId?.trim().isEmpty == true ? null : subjectId?.trim(),
+      'releaseDate': _formatDate(releaseDate),
+      'status': _statusText(status),
+    };
 
-    final newTute = TuteModel(
-      id: newId,
-      instituteId: instituteId,
-      classId: classId,
-      name: name,
-      unitName: unitName,
-      releaseDate: releaseDate,
-      status: status,
-      type: type,
-      description: description,
-
-      attachmentName: attachmentName,
-      attachmentPath: attachmentPath,
-      attachmentSize: attachmentSize,
+    final response = await http.post(
+      Uri.parse(ApiConfig.materialCreate),
+      headers: _headers(token, json: true),
+      body: jsonEncode(requestBody),
     );
 
-    _tutes.add(newTute);
+    final body = _decodeResponse(response, 'Unable to create material.');
 
-    return newTute;
+    return TuteModel.fromJson(_getMaterialData(body), instituteId: instituteId);
+  }
+
+  Future<TuteModel> updateTute({
+    required String materialId,
+    required int instituteId,
+    required String name,
+    required String unitName,
+    required DateTime releaseDate,
+    required TuteStatus status,
+    required TuteType type,
+    String? classApiId,
+    String? subjectId,
+    String? description,
+  }) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    if ((classApiId == null || classApiId.trim().isEmpty) &&
+        (subjectId == null || subjectId.trim().isEmpty)) {
+      throw Exception('Please assign the material to a class or subject.');
+    }
+
+    final token = await _getToken();
+
+    final requestBody = {
+      'id': materialId,
+      'title': name.trim(),
+      'materialType': _materialType(type),
+      'unitNo': unitName.trim(),
+      'description': description?.trim() ?? '',
+      'classId': classApiId?.trim().isEmpty == true ? null : classApiId?.trim(),
+      'subjectId': subjectId?.trim().isEmpty == true ? null : subjectId?.trim(),
+      'releaseDate': _formatDate(releaseDate),
+      'status': _statusText(status),
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.materialUpdate),
+      headers: _headers(token, json: true),
+      body: jsonEncode(requestBody),
+    );
+
+    final body = _decodeResponse(response, 'Unable to update material.');
+
+    return TuteModel.fromJson(_getMaterialData(body), instituteId: instituteId);
+  }
+
+  Future<void> deleteTute({required String materialId}) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    final token = await _getToken();
+    final uri = Uri.parse(ApiConfig.materialDelete)
+        .replace(queryParameters: {'id': materialId});
+
+    final response = await http.get(uri, headers: _headers(token));
+    _decodeResponse(response, 'Unable to delete material.');
+  }
+
+  // MATERIAL FILES
+  Future<void> uploadFile({
+    required String materialId,
+    required Uint8List fileBytes,
+    required String fileName,
+  }) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    if (fileBytes.isEmpty) {
+      throw Exception('The selected file is empty.');
+    }
+
+    final token = await _getToken();
+
+    final uri = Uri.parse(ApiConfig.materialUploadFile)
+        .replace(queryParameters: {'id': materialId});
+
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(_headers(token));
+
+    request.files.add(
+      http.MultipartFile.fromBytes('file', fileBytes, filename: fileName),
+    );
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    _decodeResponse(response, 'Unable to upload material file.');
+  }
+
+  Future<void> removeFile({required String materialId}) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    final token = await _getToken();
+    final uri = Uri.parse(ApiConfig.materialRemoveFile)
+        .replace(queryParameters: {'id': materialId});
+
+    final response = await http.get(uri, headers: _headers(token));
+    _decodeResponse(response, 'Unable to remove material file.');
+  }
+
+  Future<Uint8List> downloadFile({required String materialId}) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    final token = await _getToken();
+    final uri = Uri.parse(ApiConfig.materialDownload)
+        .replace(queryParameters: {'id': materialId});
+
+    final response = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token', 'Accept': '*/*'},
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Unable to download material file.');
+    }
+
+    return response.bodyBytes;
+  }
+
+  // STUDENT MATERIALS
+  Future<Map<String, dynamic>> getStudentMaterials({
+    required String query,
+  }) async {
+    if (query.trim().isEmpty) {
+      throw Exception('Enter a QR code, student number or student code.');
+    }
+
+    final token = await _getToken();
+    final uri = Uri.parse(ApiConfig.materialStudentMaterials)
+        .replace(queryParameters: {'qr': query.trim()});
+
+    final response = await http.get(uri, headers: _headers(token));
+    final body = _decodeResponse(response, 'Unable to load student materials.');
+
+    return _getObjectData(body, 'Invalid student materials response.');
+  }
+
+  // INDIVIDUAL DISTRIBUTION
+  Future<Map<String, dynamic>> distributeTute({
+    required String materialId,
+    String? studentId,
+    String? qrCode,
+  }) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    if ((studentId == null || studentId.trim().isEmpty) &&
+        (qrCode == null || qrCode.trim().isEmpty)) {
+      throw Exception('Provide a student ID or QR code.');
+    }
+
+    final token = await _getToken();
+
+    final requestBody = {
+      'materialId': materialId,
+      if (studentId != null && studentId.trim().isNotEmpty)
+        'studentId': studentId.trim(),
+      if (qrCode != null && qrCode.trim().isNotEmpty) 'qrCode': qrCode.trim(),
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.materialDistribute),
+      headers: _headers(token, json: true),
+      body: jsonEncode(requestBody),
+    );
+
+    final body = _decodeResponse(response, 'Unable to distribute material.');
+
+    return _getObjectData(body, 'Invalid distribution response.');
+  }
+
+  // ROSTER
+  Future<Map<String, dynamic>> getRoster({
+    required String materialId,
+    String? classSessionId,
+  }) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    final token = await _getToken();
+    final query = <String, String>{'materialId': materialId.trim()};
+
+    if (classSessionId != null && classSessionId.trim().isNotEmpty) {
+      query['classSessionId'] = classSessionId.trim();
+    }
+
+    final uri = Uri.parse(ApiConfig.materialRoster)
+        .replace(queryParameters: query);
+
+    final response = await http.get(uri, headers: _headers(token));
+    final body = _decodeResponse(response, 'Unable to load material roster.');
+
+    return _getObjectData(body, 'Invalid material roster response.');
+  }
+
+  // BULK DISTRIBUTION
+  Future<Map<String, dynamic>> bulkDistribute({
+    required String materialId,
+    String? classSessionId,
+    required List<String> studentIds,
+  }) async {
+    if (materialId.trim().isEmpty) {
+      throw Exception('Invalid material ID.');
+    }
+
+    if (studentIds.isEmpty) {
+      throw Exception('Select at least one student.');
+    }
+
+    final token = await _getToken();
+
+    final requestBody = {
+      'materialId': materialId,
+      if (classSessionId != null && classSessionId.trim().isNotEmpty)
+        'classSessionId': classSessionId.trim(),
+      'studentIds': studentIds,
+    };
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.materialBulkDistribute),
+      headers: _headers(token, json: true),
+      body: jsonEncode(requestBody),
+    );
+
+    final body = _decodeResponse(response, 'Unable to distribute materials.');
+
+    return _getObjectData(body, 'Invalid bulk distribution response.');
+  }
+
+  // DISTRIBUTION HISTORY
+  Future<List<TuteDistributionModel>> getDistributions({
+    String? materialId,
+    String? studentId,
+    String? classId,
+    String? reissueStatus,
+    String? from,
+    String? to,
+  }) async {
+    final token = await _getToken();
+    final query = <String, String>{};
+
+    if (materialId != null && materialId.trim().isNotEmpty) {
+      query['materialId'] = materialId.trim();
+    }
+    if (studentId != null && studentId.trim().isNotEmpty) {
+      query['studentId'] = studentId.trim();
+    }
+    if (classId != null && classId.trim().isNotEmpty) {
+      query['classId'] = classId.trim();
+    }
+    if (reissueStatus != null && reissueStatus.trim().isNotEmpty) {
+      query['reissueStatus'] = reissueStatus.trim();
+    }
+    if (from != null && from.trim().isNotEmpty) {
+      query['from'] = from.trim();
+    }
+    if (to != null && to.trim().isNotEmpty) {
+      query['to'] = to.trim();
+    }
+
+    final uri = Uri.parse(ApiConfig.materialDistributions)
+        .replace(queryParameters: query.isEmpty ? null : query);
+
+    final response = await http.get(uri, headers: _headers(token));
+    final body = _decodeResponse(
+      response,
+      'Unable to load distribution history.',
+    );
+
+    final result = _getListData(body, 'Invalid distribution history response.');
+
+    return result
+        .whereType<Map>()
+        .map(
+          (json) =>
+              TuteDistributionModel.fromJson(Map<String, dynamic>.from(json)),
+        )
+        .toList();
+  }
+
+  // PENDING MATERIALS
+  Future<List<Map<String, dynamic>>> getPendingMaterials() async {
+    final token = await _getToken();
+
+    final response = await http.get(
+      Uri.parse(ApiConfig.materialPending),
+      headers: _headers(token),
+    );
+
+    final body = _decodeResponse(response, 'Unable to load pending materials.');
+
+    final result = _getListData(body, 'Invalid pending materials response.');
+
+    return result
+        .whereType<Map>()
+        .map((json) => Map<String, dynamic>.from(json))
+        .toList();
+  }
+
+  // REISSUE REQUESTS
+  Future<void> requestReissue({
+    required String distributionId,
+    required String reason,
+  }) async {
+    if (distributionId.trim().isEmpty) {
+      throw Exception('Invalid distribution ID.');
+    }
+
+    const allowedReasons = {'Lost', 'Damaged', 'PrintingError', 'Other'};
+
+    if (!allowedReasons.contains(reason)) {
+      throw Exception('Select a valid reissue reason.');
+    }
+
+    final token = await _getToken();
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.materialRequestReissue),
+      headers: _headers(token, json: true),
+      body: jsonEncode({'distributionId': distributionId, 'reason': reason}),
+    );
+
+    _decodeResponse(response, 'Unable to request material reissue.');
+  }
+
+  Future<void> reviewReissue({
+    required String distributionId,
+    required bool approve,
+    required String comment,
+  }) async {
+    if (distributionId.trim().isEmpty) {
+      throw Exception('Invalid distribution ID.');
+    }
+
+    final token = await _getToken();
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.materialReviewReissue),
+      headers: _headers(token, json: true),
+      body: jsonEncode({
+        'distributionId': distributionId,
+        'approve': approve,
+        'comment': comment.trim(),
+      }),
+    );
+
+    _decodeResponse(response, 'Unable to review material reissue.');
+  }
+
+  // HELPERS
+  String _materialType(TuteType type) {
+    switch (type) {
+      case TuteType.tute:
+        return 'Tute';
+      case TuteType.material:
+        return 'Notes';
+    }
+  }
+
+  String _statusText(TuteStatus status) {
+    return status == TuteStatus.active ? 'Active' : 'Archived';
+  }
+
+  String _formatDate(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
   }
 }

@@ -166,4 +166,41 @@ class ApiConfig {
   static const String staffSetStatus = '${baseUrl}Staff/SetStatus';
 
   static const String staffResetPassword = '${baseUrl}Staff/ResetPassword';
+
+  static const String materialGetAll = '${baseUrl}Material/GetAll';
+
+  static const String materialGetById = '${baseUrl}Material/GetById';
+
+  static const String materialCreate = '${baseUrl}Material/Create';
+
+  static const String materialUpdate = '${baseUrl}Material/Update';
+
+  static const String materialDelete = '${baseUrl}Material/Delete';
+
+  static const String materialUploadFile = '${baseUrl}Material/UploadFile';
+
+  static const String materialRemoveFile = '${baseUrl}Material/RemoveFile';
+
+  static const String materialDownload = '${baseUrl}Material/Download';
+
+  static const String materialStudentMaterials =
+      '${baseUrl}Material/StudentMaterials';
+
+  static const String materialDistribute = '${baseUrl}Material/Distribute';
+
+  static const String materialRoster = '${baseUrl}Material/Roster';
+
+  static const String materialDistributions =
+      '${baseUrl}Material/Distributions';
+
+  static const String materialRequestReissue =
+      '${baseUrl}Material/RequestReissue';
+
+  static const String materialReviewReissue =
+      '${baseUrl}Material/ReviewReissue';
+
+  static const String materialBulkDistribute =
+      '${baseUrl}Material/BulkDistribute';
+
+  static const String materialPending = '${baseUrl}Material/Pending';
 }

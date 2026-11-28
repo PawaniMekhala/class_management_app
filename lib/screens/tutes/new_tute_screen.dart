@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../../providers/class_provider.dart';
 import '../../providers/tute_provider.dart';
 import '../../models/tute_model.dart';
 import '../../core/theme/app_colors.dart';
 
-import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data';
 
 class NewTuteScreen extends StatefulWidget {
   const NewTuteScreen({super.key});
@@ -31,42 +32,15 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
   DateTime _releaseDate = DateTime.now();
 
-  // Future<void> _pickAttachment() async {
-  //   try {
-  //     final result = await FilePicker.platform.pickFiles(
-  //       type: FileType.custom,
-  //       allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
-  //       allowMultiple: false,
-  //     );
+  @override
+  void initState() {
+    super.initState();
 
-  //     if (result == null || result.files.isEmpty) {
-  //       return;
-  //     }
-
-  //     final file = result.files.single;
-
-  //     const maxFileSize = 25 * 1024 * 1024;
-
-  //     if (file.size > maxFileSize) {
-  //       if (!mounted) return;
-
-  //       ScaffoldMessenger.of(context).showSnackBar(
-  //         const SnackBar(content: Text('File size must not exceed 25 MB.')),
-  //       );
-
-  //       return;
-  //     }
-
-  //     setState(() {
-  //       _selectedFile = file;
-  //     });
-  //   } catch (e) {
-  //     if (!mounted) return;
-
-  //     ScaffoldMessenger.of(context)
-  //         .showSnackBar(SnackBar(content: Text('Unable to select file: $e')));
-  //   }
-  // }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ClassProvider>().loadApiClasses();
+    });
+  }
 
   Future<void> _pickAttachment() async {
     try {
@@ -77,10 +51,23 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
       if (file == null) return;
 
-      final fileSize = await file.length();
+      final fileBytes = await file.readAsBytes();
+
+      if (fileBytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to read the selected file. Please try again.',
+            ),
+          ),
+        );
+        return;
+      }
+
       const maxFileSize = 25 * 1024 * 1024;
 
-      if (fileSize > maxFileSize) {
+      if (fileBytes.length > maxFileSize) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('File size must not exceed 25 MB.')),
@@ -90,7 +77,7 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
       setState(() {
         _selectedFile = file;
-        _selectedFileSize = fileSize;
+        _selectedFileSize = fileBytes.length;
       });
     } catch (e) {
       if (!mounted) return;
@@ -139,9 +126,24 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
     });
 
     try {
-      await context.read<TuteProvider>().createTute(
-        instituteId: 1, // TO DO: Use selected institute ID
-        classId: int.parse(_selectedClass!),
+      final tuteProvider = context.read<TuteProvider>();
+
+      // Read the selected attachment using file_picker 12.
+      Uint8List? fileBytes;
+      if (_selectedFile != null) {
+        fileBytes = await _selectedFile!.readAsBytes();
+
+        if (fileBytes.isEmpty) {
+          throw Exception(
+            'The selected file is empty. Please select it again.',
+          );
+        }
+      }
+
+      await tuteProvider.createTute(
+        instituteId: 1,
+        classId: 0,
+        classApiId: _selectedClass!,
         name: _titleController.text.trim(),
         unitName: _unitController.text.trim(),
         releaseDate: _releaseDate,
@@ -150,12 +152,25 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
         description: _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
-
-        // Attachment information
-        attachmentName: _selectedFile?.name,
-        attachmentPath: _selectedFile?.path,
-        attachmentSize: _selectedFileSize,
       );
+
+      if (_selectedFile != null && fileBytes != null) {
+        if (tuteProvider.tutes.isEmpty) {
+          throw Exception('Created material could not be retrieved.');
+        }
+
+        final createdTute = tuteProvider.tutes.first;
+
+        if (createdTute.apiId.isEmpty) {
+          throw Exception('Created material has an invalid ID.');
+        }
+
+        await tuteProvider.uploadFile(
+          materialId: createdTute.apiId,
+          fileBytes: fileBytes,
+          fileName: _selectedFile!.name,
+        );
+      }
 
       if (!mounted) return;
 
@@ -163,12 +178,15 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
         const SnackBar(content: Text('Tute created successfully!')),
       );
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     } catch (e) {
+      debugPrint('Failed to create/upload tute: $e');
+
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to create tute: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to create/upload tute: $e')),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -235,9 +253,7 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
           'Digital Copy (Optional)',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
-
         const SizedBox(height: 10),
-
         InkWell(
           onTap: _pickAttachment,
           borderRadius: BorderRadius.circular(12),
@@ -259,9 +275,7 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                   size: 35,
                   color: AppColors.primary,
                 ),
-
                 const SizedBox(height: 10),
-
                 Text(
                   _selectedFile == null
                       ? 'Tap to attach a file'
@@ -269,9 +283,7 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
-
                 const SizedBox(height: 5),
-
                 Text(
                   _selectedFile == null
                       ? 'PDF, JPG or PNG (Max 25 MB)'
@@ -282,10 +294,8 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
             ),
           ),
         ),
-
         if (_selectedFile != null) ...[
           const SizedBox(height: 8),
-
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
@@ -308,7 +318,6 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
-
       appBar: AppBar(
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
@@ -318,21 +327,17 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Title
             TextField(
               controller: _titleController,
               decoration: _inputDecoration('Title'),
             ),
-
             const SizedBox(height: 12),
 
-            // Type and Unit Number
             Row(
               children: [
                 Expanded(
@@ -356,9 +361,7 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                     },
                   ),
                 ),
-
                 const SizedBox(width: 10),
-
                 Expanded(
                   child: TextField(
                     controller: _unitController,
@@ -367,32 +370,13 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 12),
 
-            // Class
-            // DropdownButtonFormField<String>(
-            //   initialValue: _selectedClass,
-            //   isExpanded: true,
-            //   decoration: _inputDecoration('Class'),
-            //   items: _classes.map((className) {
-            //     return DropdownMenuItem(
-            //       value: className,
-            //       child: Text(className, overflow: TextOverflow.ellipsis),
-            //     );
-            //   }).toList(),
-            //   onChanged: (value) {
-            //     setState(() {
-            //       _selectedClass = value;
-            //     });
-            //   },
-            // ),
-
-            // Class
+            // Classes are loaded from the backend API.
             Consumer<ClassProvider>(
               builder: (context, classProvider, child) {
-                final classes = classProvider.allClasses
-                    .where((classItem) => classItem.instituteId == 1)
+                final classes = classProvider.apiClasses
+                    .where((item) => item.status == 'Active')
                     .toList();
 
                 return DropdownButtonFormField<String>(
@@ -401,9 +385,9 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                   decoration: _inputDecoration('Class'),
                   items: classes.map((classItem) {
                     return DropdownMenuItem<String>(
-                      value: classItem.id.toString(),
+                      value: classItem.id,
                       child: Text(
-                        classItem.name,
+                        '${classItem.classCode} - ${classItem.name}',
                         overflow: TextOverflow.ellipsis,
                       ),
                     );
@@ -416,10 +400,8 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                 );
               },
             ),
-
             const SizedBox(height: 12),
 
-            // Release Date
             InkWell(
               onTap: _selectReleaseDate,
               borderRadius: BorderRadius.circular(12),
@@ -432,9 +414,7 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                 child: Row(
                   children: [
                     const Icon(Icons.event_available, color: AppColors.primary),
-
                     const SizedBox(width: 10),
-
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -460,19 +440,15 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 12),
 
-            // Description
             TextField(
               controller: _descriptionController,
               maxLines: 3,
               decoration: _inputDecoration('Description (optional)'),
             ),
-
             const SizedBox(height: 12),
 
-            // Active / Archived
             Container(
               decoration: BoxDecoration(
                 border: Border.all(color: AppColors.profileDivider),
@@ -485,15 +461,11 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                 ],
               ),
             ),
-
             const SizedBox(height: 12),
 
-            // Digital Copy
             _buildAttachmentSection(),
-
             const SizedBox(height: 16),
 
-            // Save Button
             SizedBox(
               height: 46,
               child: ElevatedButton(
@@ -505,10 +477,22 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text(
-                  'Save tute',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Save tute',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ],
