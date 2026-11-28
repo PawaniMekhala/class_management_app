@@ -12,6 +12,7 @@ import '../../providers/profile_provider.dart';
 import '../../core/services/select_institute_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/navigation/logout_handler.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class SelectInstituteScreen extends StatefulWidget {
   final String userName;
@@ -72,8 +73,11 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
         instituteId.isEmpty ||
         accessType == null ||
         accessType.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Institute information is incomplete.')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Incomplete Information',
+        message: 'Institute information is incomplete.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -105,13 +109,12 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
       if (!mounted) return;
 
       if (result.mustChangePassword) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('You must change your password before continuing.'),
-          ),
+        await AppMessageDialog.show(
+          context,
+          title: 'Password Change Required',
+          message: 'You must change your password before continuing.',
+          type: AppMessageType.info,
         );
-
-        // TO DO: Connect the authenticated change-password flow.
         return;
       }
 
@@ -165,8 +168,12 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
 
       final message = error.toString().replaceFirst('Exception: ', '');
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      await AppMessageDialog.show(
+        context,
+        title: 'Unable to Continue',
+        message: message,
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -175,22 +182,6 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
       }
     }
   }
-
-  // Temporary data until the backend is ready
-  // static const List<InstituteModel> institutes = [
-  //   InstituteModel(
-  //     id: 1,
-  //     name: 'Sipsala Institute - Gampaha',
-  //     role: 'Institute Admin',
-  //     company: 'Sipsala Education (Pvt) Ltd',
-  //   ),
-  //   InstituteModel(
-  //     id: 2,
-  //     name: 'Sipsala Institute - Kandy',
-  //     role: 'Institute Admin',
-  //     company: 'Sipsala Education (Pvt) Ltd',
-  //   ),
-  // ];
 
   @override
   Widget build(BuildContext context) {

@@ -8,7 +8,9 @@ import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  final String? initialUsername;
+
+  const ForgotPasswordScreen({super.key, this.initialUsername});
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -32,6 +34,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   String? _expiresAt;
   int _resendSeconds = 0;
   Timer? _resendTimer;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _usernameController.text = widget.initialUsername ?? '';
+  }
 
   @override
   void dispose() {

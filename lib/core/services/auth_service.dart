@@ -86,6 +86,78 @@ class AuthService {
     }
   }
 
+  Future<LoginResponseModel> googleLogin({
+    required String idToken,
+    String deviceName = 'Flutter Android App',
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('https://mcleapi.dtl.lk/api/IMS/Auth/GoogleLogin'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'idToken': idToken, 'deviceName': deviceName}),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      debugPrint('========== GOOGLE LOGIN API ==========');
+      debugPrint('HTTP Status: ${response.statusCode}');
+      debugPrint('=======================================');
+
+      final Map<String, dynamic> responseJson;
+
+      try {
+        responseJson = jsonDecode(response.body) as Map<String, dynamic>;
+      } on FormatException {
+        throw Exception('The server returned an invalid response.');
+      } on TypeError {
+        throw Exception('The server returned an unexpected response.');
+      }
+
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          responseJson['isSuccess'] != true) {
+        final errorMessage =
+            responseJson['message']?.toString() ??
+            'Google login failed. Please try again.';
+
+        debugPrint('GOOGLE LOGIN API FAILED');
+        debugPrint('Status Code: ${response.statusCode}');
+        debugPrint('Error Message: $errorMessage');
+
+        throw Exception(errorMessage);
+      }
+
+      final wrapper = responseJson['data'];
+
+      if (wrapper is! Map<String, dynamic>) {
+        throw Exception('Google login response is missing data.');
+      }
+
+      final loginData = wrapper['data'];
+
+      if (loginData is! Map<String, dynamic>) {
+        throw Exception('Google login response is incomplete.');
+      }
+
+      final result = LoginResponseModel.fromJson(loginData);
+
+      if (result.accessToken.isEmpty || result.refreshToken.isEmpty) {
+        throw Exception('Authentication tokens were not returned.');
+      }
+
+      return result;
+    } on SocketException {
+      throw Exception(
+        'Unable to connect to the server. Check your internet connection.',
+      );
+    } on TimeoutException {
+      throw Exception('Connection timed out. Please try again.');
+    }
+  }
+
   Future<Map<String, dynamic>> forgotPassword({
     required String username,
   }) async {

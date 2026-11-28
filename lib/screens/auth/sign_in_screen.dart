@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../providers/theme_provider.dart';
 
@@ -13,6 +14,7 @@ import 'register_institute_screen.dart';
 import 'forgot_password_screen.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/token_storage_service.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -28,6 +30,10 @@ class _SignInScreenState extends State<SignInScreen> {
   final AuthService _authService = AuthService();
   final TokenStorageService _tokenStorageService = TokenStorageService();
 
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+
+  bool _googleSignInInitialized = false;
+
   bool _obscurePassword = true;
   bool _isLoggingIn = false;
 
@@ -38,9 +44,17 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _showMessage(
+    String message, {
+    AppMessageType type = AppMessageType.info,
+    String title = 'Information',
+  }) async {
+    await AppMessageDialog.show(
+      context,
+      title: title,
+      message: message,
+      type: type,
+    );
   }
 
   Future<void> _login() async {
@@ -51,7 +65,11 @@ class _SignInScreenState extends State<SignInScreen> {
 
     // Validate required fields
     if (username.isEmpty || password.isEmpty) {
-      _showMessage('Please enter your username and password.');
+      _showMessage(
+        'Please enter your username and password.',
+        title: 'Missing Information',
+        type: AppMessageType.error,
+      );
       return;
     }
 
@@ -88,13 +106,23 @@ class _SignInScreenState extends State<SignInScreen> {
       );
       if (!mounted) return;
 
-      // Password change must be handled before institute selection.
       if (result.mustChangePassword) {
-        _showMessage(
-          'Your account requires a password change before continuing.',
+        await _showMessage(
+          'You are using a temporary password. You need to reset your password before accessing the system.',
+          title: 'Password Reset Required',
+          type: AppMessageType.info,
         );
 
-        // TO DO: Connect the authenticated password-change API flow.
+        if (!mounted) return;
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) =>
+                ForgotPasswordScreen(initialUsername: username),
+          ),
+        );
+
         return;
       }
 
@@ -102,6 +130,8 @@ class _SignInScreenState extends State<SignInScreen> {
       if (result.institutes.isEmpty) {
         _showMessage(
           'No accessible institutes were returned for this account.',
+          title: 'No Institutes Found',
+          type: AppMessageType.error,
         );
         return;
       }
@@ -128,7 +158,118 @@ class _SignInScreenState extends State<SignInScreen> {
 
       final errorMessage = error.toString().replaceFirst('Exception: ', '');
 
-      _showMessage(errorMessage);
+      _showMessage(
+        errorMessage,
+        title: 'Login Failed',
+        type: AppMessageType.error,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoggingIn = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _googleLogin() async {
+    if (_isLoggingIn) return;
+
+    setState(() {
+      _isLoggingIn = true;
+    });
+
+    try {
+      // Initialize Google Sign-In once.
+      if (!_googleSignInInitialized) {
+        await _googleSignIn.initialize(
+          serverClientId: '214235151824-aaqiu7d962l82r4pv3nva7innnpke74id.apps.googleusercontent.com',
+        );
+
+        _googleSignInInitialized = true;
+      }
+
+      // Open Google account selection.
+      final googleUser = await _googleSignIn.authenticate();
+
+      // Get Google ID token.
+      final googleAuth = googleUser.authentication;
+      final idToken = googleAuth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Unable to obtain Google authentication token.');
+      }
+
+      // Send Google token to IMS backend.
+      final result = await _authService.googleLogin(
+        idToken: idToken,
+        deviceName: 'Flutter Android App',
+      );
+
+      if (!mounted) return;
+
+      // Store account-level tokens.
+      await _tokenStorageService.clearTokens();
+
+      await _tokenStorageService.saveAccountTokens(
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      );
+
+      await _tokenStorageService.saveTokens(
+        accessToken: result.accessToken,
+        refreshToken: result.refreshToken,
+      );
+
+      if (!mounted) return;
+
+      // Check password-change requirement.
+      if (result.mustChangePassword) {
+        _showMessage(
+          'Your account requires a password change before continuing.',
+          title: 'Password Change Required',
+          type: AppMessageType.info,
+        );
+        return;
+      }
+
+      // Check institute access.
+      if (result.institutes.isEmpty) {
+        _showMessage(
+          'No accessible institutes were returned for this account.',
+          title: 'No Institutes Found',
+          type: AppMessageType.error,
+        );
+        return;
+      }
+
+      // Navigate to Select Institute.
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          settings: const RouteSettings(name: '/select-institute'),
+          builder: (context) => SelectInstituteScreen(
+            userName: result.fullName.isNotEmpty
+                ? result.fullName
+                : result.username,
+          ),
+        ),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('========== GOOGLE SIGN IN ERROR ==========');
+      debugPrint('Error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      debugPrint('==========================================');
+
+      if (!mounted) return;
+
+      final errorMessage = error.toString().replaceFirst('Exception: ', '');
+
+      _showMessage(
+        errorMessage,
+        title: 'Login Failed',
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -181,12 +322,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
                       const SizedBox(height: 62),
 
-                      // Institute logo
-                      // Icon(
-                      //   Icons.account_balance_outlined,
-                      //   size: 43,
-                      //   color: AppColors.primary,
-                      // ),
                       Image.asset(
                         'assets/images/class_logo.png',
                         width: 150,
@@ -292,11 +427,8 @@ class _SignInScreenState extends State<SignInScreen> {
                         width: double.infinity,
                         height: 34,
                         child: OutlinedButton(
-                          onPressed: () {
-                            _showMessage(
-                              'Google sign-in will be configured later.',
-                            );
-                          },
+                          onPressed: _isLoggingIn ? null : _googleLogin,
+
                           style: OutlinedButton.styleFrom(
                             backgroundColor: Theme.of(context)
                                 .colorScheme
@@ -320,7 +452,7 @@ class _SignInScreenState extends State<SignInScreen> {
                               const SizedBox(width: 5),
                               Flexible(
                                 child: Text(
-                                  'Google සමඟින් ඉදිරියට යන්න',
+                                  'Log In with Google',
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTextStyles.caption.copyWith(
                                     fontSize: 10,
@@ -340,10 +472,6 @@ class _SignInScreenState extends State<SignInScreen> {
                         height: 29,
                         child: OutlinedButton.icon(
                           onPressed: () {
-                            // _showMessage(
-                            //   'Institute registration will be added later.',
-                            // );
-
                             Navigator.push(
                               context,
                               MaterialPageRoute(
