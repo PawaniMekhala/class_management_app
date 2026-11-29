@@ -12,6 +12,7 @@ import 'new_tute_screen.dart';
 import 'distribute_tab.dart';
 import 'history_tab.dart';
 import 'pending_tab.dart';
+import 'reissue_tab.dart';
 
 class TutesScreen extends StatefulWidget {
   const TutesScreen({super.key});
@@ -119,17 +120,7 @@ class _TutesScreenState extends State<TutesScreen> {
                 DistributeTab(key: _distributeTabKey),
                 const HistoryTab(),
                 const PendingTab(),
-                // for (int i = 3; i < _tabs.length; i++)
-                Center(
-                  child: Text(
-                    // '${_tabs[i]} screen will be implemented next.',
-                    '${_tabs[4]} screen will be implemented next.',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.authIcon,
-                    ),
-                  ),
-                ),
+                const ReissueTab(),
               ],
             ),
           ),
