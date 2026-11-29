@@ -20,7 +20,7 @@ class InstituteSettingsProvider extends ChangeNotifier {
 
   int _requestId = 0;
 
-  Future<void> loadInstitute(int instituteId) async {
+  Future<void> loadInstitute() async {
     final requestId = ++_requestId;
 
     _institute = null;
@@ -29,17 +29,14 @@ class InstituteSettingsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _service.getInstitute(instituteId);
+      final result = await _service.getCurrentInstitute();
 
       if (requestId != _requestId) return;
 
       _institute = result;
-
-      if (result == null) {
-        _errorMessage = 'Institute information not found.';
-      }
     } catch (error) {
       if (requestId != _requestId) return;
+
       _errorMessage = error.toString();
     } finally {
       if (requestId == _requestId) {

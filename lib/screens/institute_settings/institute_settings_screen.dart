@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../providers/institute_settings_provider.dart';
-import '../../providers/selected_institute_provider.dart';
 import 'institute_profile_tab.dart';
 import '../../providers/institute_branch_provider.dart';
 import 'institute_branches_tab.dart';
@@ -34,24 +33,18 @@ class _InstituteSettingsView extends StatefulWidget {
 }
 
 class _InstituteSettingsViewState extends State<_InstituteSettingsView> {
-  int? _loadedInstituteId;
+  // int? _loadedInstituteId;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    final instituteId = context
-        .watch<SelectedInstituteProvider>()
-        .selectedInstituteId;
-
-    if (_loadedInstituteId == instituteId) return;
-
-    _loadedInstituteId = instituteId;
+  void initState() {
+    super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      context.read<InstituteSettingsProvider>().loadInstitute(instituteId);
+      context.read<InstituteSettingsProvider>().loadInstitute();
+
+      context.read<InstituteBranchProvider>().loadBranches();
     });
   }
 
@@ -79,8 +72,6 @@ class _InstituteSettingsViewState extends State<_InstituteSettingsView> {
     debugPrint('Profile email: ${profile.email}');
     debugPrint('======================================');
 
-    // TO DO: Replace this check with backend role/permission
-    // validation when authentication is integrated.
     final normalizedRole = profile.role.trim().toLowerCase().replaceAll(
       RegExp(r'[\s_-]'),
       '',

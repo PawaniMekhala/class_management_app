@@ -203,4 +203,24 @@ class ApiConfig {
       '${baseUrl}Material/BulkDistribute';
 
   static const String materialPending = '${baseUrl}Material/Pending';
+
+  // Institute
+  static const String instituteCurrent = '${baseUrl}Institute/Current';
+
+  static const String instituteUpdateCurrent =
+      '${baseUrl}Institute/UpdateCurrent';
+
+  static const String instituteBranches = '${baseUrl}Institute/Branches';
+
+  static const String instituteAddBranch = '${baseUrl}Institute/AddBranch';
+
+  static const String instituteUpdateBranch =
+      '${baseUrl}Institute/UpdateBranch';
+
+  static const String instituteSettings = '${baseUrl}Institute/Settings';
+
+  static const String instituteUpdateSettings =
+      '${baseUrl}Institute/UpdateSettings';
+
+  static const String currentInstitute = '${baseUrl}Institute/Current';
 }

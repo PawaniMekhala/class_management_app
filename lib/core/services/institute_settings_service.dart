@@ -1,49 +1,83 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import '../services/token_storage_service.dart';
 import '../../models/institute_settings_model.dart';
 
 class InstituteSettingsService {
-  static final Map<int, InstituteSettingsModel> _institutes = {
-    1: InstituteSettingsModel(
-      id: 1,
-      name: 'Sipsala Institute - Gampaha',
-      code: 'SIPGAM',
-      organization: 'Sipsala Education (Pvt) Ltd',
-      email: 'gampaha@sipsala.demo.ims.lk',
-      contact: '0332220001',
-      address: 'No. 25, Colombo Road, Gampaha',
-      postalCode: '',
-      districtId: '',
-      cityId: '',
-      establishedDate: DateTime(2012, 1, 15),
-    ),
-    2: InstituteSettingsModel(
-      id: 2,
-      name: 'Sipsala Institute - Kandy',
-      code: 'SIPKAN',
-      organization: 'Sipsala Education (Pvt) Ltd',
-      email: 'kandy@sipsala.demo.ims.lk',
-      contact: '0812220001',
-      address: 'Kandy, Sri Lanka',
-      postalCode: '',
-      districtId: '',
-      cityId: '',
-      establishedDate: DateTime(2016, 3, 10),
-    ),
-  };
+  final TokenStorageService _tokenStorageService = TokenStorageService();
 
-  // TO DO: API GET /institute/{id}
-  Future<InstituteSettingsModel?> getInstitute(int instituteId) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return _institutes[instituteId];
-  }
+  Future<InstituteSettingsModel> getCurrentInstitute() async {
+    final token = await _tokenStorageService.getAccessToken();
 
-  // TO DO: API PUT /institute/{id}
-  Future<void> updateInstitute(InstituteSettingsModel institute) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    if (!_institutes.containsKey(institute.id)) {
-      throw Exception('Institute not found');
+    if (token == null || token.isEmpty) {
+      throw Exception('User is not authenticated.');
     }
 
-    _institutes[institute.id] = institute;
+    final response = await http.get(
+      Uri.parse(ApiConfig.currentInstitute),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    debugPrint('========== CURRENT INSTITUTE ==========');
+    debugPrint('URL: ${ApiConfig.currentInstitute}');
+    debugPrint('Status: ${response.statusCode}');
+    debugPrint(response.body);
+    debugPrint('=======================================');
+
+    final json = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || json['isSuccess'] != true) {
+      throw Exception(json['message'] ?? 'Unable to load institute.');
+    }
+
+    final data = json['data']['data'];
+
+    return InstituteSettingsModel.fromJson(data);
+  }
+
+  Future<void> updateInstitute(InstituteSettingsModel institute) async {
+    final token = await _tokenStorageService.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('User is not authenticated.');
+    }
+
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}Institute/UpdateCurrent'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        "name": institute.name,
+        "email": institute.email,
+        "contactNo": institute.contactNo,
+        "address": institute.address,
+        "postalCode": institute.postalCode,
+        "districtId": institute.districtId,
+        "cityId": institute.cityId,
+        "latitude": null,
+        "longitude": null,
+        "logoPath": null,
+        "establishedDate": institute.establishedDate
+            ?.toIso8601String()
+            .substring(0, 10),
+      }),
+    );
+
+    debugPrint('========== UPDATE INSTITUTE ==========');
+    debugPrint(response.body);
+    debugPrint('======================================');
+
+    final json = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || json['isSuccess'] != true) {
+      throw Exception(json['message'] ?? 'Unable to update institute');
+    }
   }
 }

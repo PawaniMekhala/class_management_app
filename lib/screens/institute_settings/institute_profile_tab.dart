@@ -147,7 +147,7 @@ class _InstituteProfileTabState extends State<InstituteProfileTab> {
               SettingsDetailRow(
                 icon: Icons.business_outlined,
                 label: 'Organization',
-                value: institute.organization,
+                value: institute.organizationName,
               ),
               SettingsDetailRow(
                 icon: Icons.mail_outline,
@@ -157,7 +157,7 @@ class _InstituteProfileTabState extends State<InstituteProfileTab> {
               SettingsDetailRow(
                 icon: Icons.phone_outlined,
                 label: 'Contact',
-                value: institute.contact,
+                value: institute.contactNo,
               ),
               SettingsDetailRow(
                 icon: Icons.location_on_outlined,

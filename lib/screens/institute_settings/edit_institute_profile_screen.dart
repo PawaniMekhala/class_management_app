@@ -54,10 +54,10 @@ class _EditInstituteProfileScreenState
 
     _nameController = TextEditingController(text: institute.name);
     _organizationController = TextEditingController(
-      text: institute.organization,
+      text: institute.organizationName,
     );
     _emailController = TextEditingController(text: institute.email);
-    _contactController = TextEditingController(text: institute.contact);
+    _contactController = TextEditingController(text: institute.contactNo);
     _addressController = TextEditingController(text: institute.address);
     _postalCodeController = TextEditingController(
       text: widget.institute.postalCode,
@@ -227,9 +227,9 @@ class _EditInstituteProfileScreenState
 
     final updated = widget.institute.copyWith(
       name: _nameController.text.trim(),
-      organization: _organizationController.text.trim(),
+      organizationName: _organizationController.text.trim(),
       email: _emailController.text.trim(),
-      contact: _contactController.text.trim(),
+      contactNo: _contactController.text.trim(),
       address: _addressController.text.trim(),
       postalCode: _postalCodeController.text.trim(),
       establishedDate: _establishedDate,
