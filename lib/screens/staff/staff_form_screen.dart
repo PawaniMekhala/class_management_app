@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/staff_model.dart';
 import '../../providers/staff_provider.dart';
@@ -253,8 +254,14 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedRoleId == null || _selectedRoleId!.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Please select a role.')));
+      // ScaffoldMessenger.of(context)
+      //     .showSnackBar(const SnackBar(content: Text('Please select a role.')));
+      await AppMessageDialog.show(
+        context,
+        title: 'Role Required',
+        message: 'Please select a role before saving staff details.',
+        type: AppMessageType.warning,
+      );
       return;
     }
 
@@ -310,11 +317,17 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     if (success) {
       Navigator.pop(context, true);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(provider.errorMessage ?? 'Unable to save staff.'),
-          backgroundColor: Colors.red,
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(provider.errorMessage ?? 'Unable to save staff.'),
+      //     backgroundColor: Colors.red,
+      //   ),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Error',
+        message: provider.errorMessage ?? 'Unable to save staff.',
+        type: AppMessageType.error,
       );
     }
   }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 
-enum AppMessageType { success, error, info }
+enum AppMessageType { success, error, info, warning }
 
 class AppMessageDialog {
   static Future<void> show(
@@ -17,15 +17,19 @@ class AppMessageDialog {
 
     switch (type) {
       case AppMessageType.success:
-        color = const Color(0xFF22C55E);
+        color = AppColors.success;
         icon = Icons.check_circle_outline;
         break;
       case AppMessageType.error:
-        color = const Color(0xFFEF4444);
+        color = AppColors.error;
         icon = Icons.error_outline;
         break;
       case AppMessageType.info:
         color = AppColors.primary;
+        icon = Icons.info_outline;
+        break;
+      case AppMessageType.warning:
+        color = AppColors.warning;
         icon = Icons.info_outline;
         break;
     }
@@ -34,7 +38,7 @@ class AppMessageDialog {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.authBackground,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -68,7 +72,7 @@ class AppMessageDialog {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.authBackground,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

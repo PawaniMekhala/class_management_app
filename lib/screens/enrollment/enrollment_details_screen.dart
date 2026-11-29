@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../providers/enrollment_provider.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class EnrollmentDetailsScreen extends StatefulWidget {
   final String enrollmentId;
@@ -37,14 +38,26 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
 
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enrollment status updated')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Enrollment status updated')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Enrollment status updated successfully.',
+        type: AppMessageType.success,
       );
     } catch (e) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to update enrollment: $e')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to update enrollment: $e')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Error',
+        message: 'Unable to update enrollment: $e',
+        type: AppMessageType.error,
       );
     }
   }

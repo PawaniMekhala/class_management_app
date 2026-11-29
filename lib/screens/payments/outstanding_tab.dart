@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/payment_model.dart';
 import '../../providers/outstanding_provider.dart';
 import '../../widgets/cards/outstanding_card.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class OutstandingTab extends StatefulWidget {
   final int instituteId;
@@ -301,20 +302,32 @@ class _OutstandingTabState extends State<OutstandingTab> {
       // Reload using the currently selected filters.
       _loadOutstanding();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Fee waived successfully.'),
-          backgroundColor: Colors.green,
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('Fee waived successfully.'),
+      //     backgroundColor: Colors.green,
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Fee waived successfully.',
+        type: AppMessageType.success,
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to waive fee: $error'),
-          backgroundColor: Colors.red,
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text('Unable to waive fee: $error'),
+      //     backgroundColor: Colors.red,
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Waiver Failed',
+        message: 'Unable to waive fee: $error',
+        type: AppMessageType.error,
       );
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/staff_model.dart';
 import '../../providers/staff_provider.dart';
@@ -98,11 +99,17 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
     }
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Staff details updated successfully.'),
-          backgroundColor: Colors.green,
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      // const SnackBar(
+      //   content: Text('Staff details updated successfully.'),
+      //   backgroundColor: Colors.green,
+      // ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Staff details updated successfully.',
+        type: AppMessageType.success,
       );
     }
   }
@@ -153,16 +160,25 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
       }
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? '${_staff.name} has been $newStatus successfully.'
-              : provider.errorMessage ?? 'Unable to update staff status.',
-        ),
-        backgroundColor: success ? Colors.green : Colors.red,
-      ),
+    await AppMessageDialog.show(
+      context,
+      title: success ? 'Success' : 'Error',
+      message: success
+          ? '${_staff.name} has been $newStatus successfully.'
+          : provider.errorMessage ?? 'Unable to update staff status.',
+      type: success ? AppMessageType.success : AppMessageType.error,
     );
+
+    // ScaffoldMessenger.of(context).showSnackBar(
+    //   SnackBar(
+    //     content: Text(
+    //       success
+    //           ? '${_staff.name} has been $newStatus successfully.'
+    //           : provider.errorMessage ?? 'Unable to update staff status.',
+    //     ),
+    //     backgroundColor: success ? Colors.green : Colors.red,
+    //   ),
+    // );
   }
 
   Future<void> _resetPassword() async {
@@ -199,13 +215,19 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
     setState(() => _isResettingPassword = false);
 
     if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            provider.errorMessage ?? 'Unable to reset staff password.',
-          ),
-          backgroundColor: Colors.red,
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(
+      //       provider.errorMessage ?? 'Unable to reset staff password.',
+      //     ),
+      //     backgroundColor: Colors.red,
+      //   ),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Password Reset Failed',
+        message: provider.errorMessage ?? 'Unable to reset staff password.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -272,7 +294,7 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
         actions: [
           if (username.isNotEmpty && temporaryPassword.isNotEmpty)
             TextButton.icon(
-              onPressed: () {
+              onPressed: () async {
                 Clipboard.setData(
                   ClipboardData(
                     text:
@@ -280,8 +302,16 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
                         'Temporary Password: $temporaryPassword',
                   ),
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Credentials copied.')),
+                // ScaffoldMessenger.of(context).showSnackBar(
+                //   const SnackBar(content: Text('Credentials copied.')),
+                // );
+                if (!mounted) return;
+
+                await AppMessageDialog.show(
+                  context,
+                  title: 'Copied',
+                  message: 'Credentials copied successfully.',
+                  type: AppMessageType.success,
                 );
               },
               icon: const Icon(Icons.copy),

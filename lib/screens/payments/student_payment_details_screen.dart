@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/student_model.dart';
 import '../../models/payment_model.dart';
@@ -221,9 +222,19 @@ class _StudentPaymentDetailsScreenState
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _showMessage(
+    String message, {
+    AppMessageType type = AppMessageType.info,
+    String title = 'Notification',
+  }) async {
+    if (!mounted) return;
+
+    await AppMessageDialog.show(
+      context,
+      title: title,
+      message: message,
+      type: type,
+    );
   }
 
   // Existing demo payment methods
@@ -303,14 +314,23 @@ class _StudentPaymentDetailsScreenState
                   value <= 0 ||
                   value > charge.balance ||
                   (value * 100).roundToDouble() != value * 100) {
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  SnackBar(
-                    content: Text(
+                // ScaffoldMessenger.of(dialogContext).showSnackBar(
+                //   SnackBar(
+                //     content: Text(
+                //       'Enter an amount from Rs. 0.01 to '
+                //       'Rs. ${_money(charge.balance)} '
+                //       'with at most 2 decimal places.',
+                //     ),
+                //   ),
+                // );
+                AppMessageDialog.show(
+                  dialogContext,
+                  title: 'Invalid Amount',
+                  message:
                       'Enter an amount from Rs. 0.01 to '
                       'Rs. ${_money(charge.balance)} '
                       'with at most 2 decimal places.',
-                    ),
-                  ),
+                  type: AppMessageType.warning,
                 );
                 return;
               }
@@ -409,12 +429,17 @@ class _StudentPaymentDetailsScreenState
         _cashController.clear();
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Demo payment saved. Receipt: ${payment.receiptNumber}',
-          ),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(
+      //       'Demo payment saved. Receipt: ${payment.receiptNumber}',
+      //     ),
+      //   ),
+      // );
+      await _showMessage(
+        'Payment saved. Receipt: ${payment.receiptNumber}',
+        type: AppMessageType.success,
+        title: 'Payment Successful',
       );
     } catch (error) {
       if (mounted) _showMessage('Payment failed: $error');

@@ -6,6 +6,7 @@ import 'package:file_saver/file_saver.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/payment_model.dart';
 import '../../models/student_model.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 import 'package:provider/provider.dart';
 
@@ -199,14 +200,26 @@ class ReceiptDetailsScreen extends StatelessWidget {
 
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Receipt PDF saved successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Receipt PDF saved successfully.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Receipt PDF saved successfully.',
+        type: AppMessageType.success,
       );
     } catch (error) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to download receipt: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to download receipt: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Download Failed',
+        message: 'Unable to download receipt: $error',
+        type: AppMessageType.error,
       );
     }
   }
@@ -226,10 +239,16 @@ class ReceiptDetailsScreen extends StatelessWidget {
         .toDouble();
 
     if (remainingAmount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No refundable amount remains for this receipt.'),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('No refundable amount remains for this receipt.'),
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Refund Unavailable',
+        message: 'No refundable amount remains for this receipt.',
+        type: AppMessageType.warning,
       );
       return;
     }
@@ -370,12 +389,18 @@ class ReceiptDetailsScreen extends StatelessWidget {
 
                             Navigator.pop(dialogContext);
 
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Refund request submitted successfully.',
-                                ),
-                              ),
+                            // ScaffoldMessenger.of(context).showSnackBar(
+                            //   const SnackBar(
+                            //     content: Text(
+                            //       'Refund request submitted successfully.',
+                            //     ),
+                            //   ),
+                            // );
+                            AppMessageDialog.show(
+                              context,
+                              title: 'Success',
+                              message: 'Refund request submitted successfully.',
+                              type: AppMessageType.success,
                             );
                           } catch (error) {
                             if (!dialogContext.mounted) return;

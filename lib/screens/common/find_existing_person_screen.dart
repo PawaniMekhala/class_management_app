@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/common/qr_scan_button.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class FindExistingPersonScreen extends StatefulWidget {
   final String title;
@@ -65,8 +66,14 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
         _results = [];
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter at least 2 characters to search.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Enter at least 2 characters to search.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Search Required',
+        message: 'Enter at least 2 characters to search.',
+        type: AppMessageType.info,
       );
       return;
     }
@@ -96,10 +103,16 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(error.toString().replaceFirst('Exception: ', '')),
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Search Failed',
+        message: error.toString().replaceFirst('Exception: ', ''),
+        type: AppMessageType.error,
       );
     } finally {
       if (mounted && requestVersion == _searchVersion) {

@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/services/payment_service.dart';
 import '../../models/payment_model.dart';
 import 'receipt_details_screen.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 import 'package:provider/provider.dart';
 
@@ -148,8 +149,14 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to load receipt details: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to load receipt details: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Error',
+        message: 'Unable to load receipt details: $error',
+        type: AppMessageType.error,
       );
     } finally {
       if (mounted) {

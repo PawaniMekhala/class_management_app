@@ -7,6 +7,7 @@ import '../../core/services/reference_data_service.dart';
 import '../../models/class_api_model.dart';
 import '../../models/hall_model.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class ClassFormScreen extends StatefulWidget {
   final int instituteId;
@@ -473,8 +474,14 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         .toList();
 
     if (activeHalls.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add an active hall first.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Add an active hall first.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'No Active Halls',
+        message: 'Please add an active hall before adding a schedule slot.',
+        type: AppMessageType.info,
       );
       return;
     }
@@ -563,10 +570,16 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   final endMinutes = end.hour * 60 + end.minute;
 
                   if (endMinutes <= startMinutes) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('End time must be after start time.'),
-                      ),
+                    // ScaffoldMessenger.of(context).showSnackBar(
+                    //   const SnackBar(
+                    //     content: Text('End time must be after start time.'),
+                    //   ),
+                    // );
+                    AppMessageDialog.show(
+                      dialogContext,
+                      title: 'Invalid Time',
+                      message: 'End time must be after start time.',
+                      type: AppMessageType.error,
                     );
                     return;
                   }
@@ -703,15 +716,27 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     if (_saving || !_formKey.currentState!.validate()) return;
 
     if (_slots.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add at least one weekly slot.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Add at least one weekly slot.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Schedule Required',
+        message: 'Please add at least one weekly schedule slot.',
+        type: AppMessageType.info,
       );
       return;
     }
 
     if (_endDate != null && _endDate!.isBefore(_startDate)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('End date cannot be before start date.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('End date cannot be before start date.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Invalid Date',
+        message: 'End date cannot be before start date.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -720,8 +745,14 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     if (_selectedGradeId == null ||
         _selectedSubjectId == null ||
         _selectedPaymentPlanId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select all required details.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Please select all required details.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Missing Information',
+        message: 'Please select all required details.',
+        type: AppMessageType.info,
       );
       return;
     }
@@ -773,23 +804,37 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditMode
-                ? 'Class updated successfully.'
-                : 'Class created successfully.',
-          ),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(
+      //       _isEditMode
+      //           ? 'Class updated successfully.'
+      //           : 'Class created successfully.',
+      //     ),
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: _isEditMode
+            ? 'Class updated successfully.'
+            : 'Class created successfully.',
+        type: AppMessageType.success,
       );
 
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(SnackBar(content: Text('Unable to save class: $error')));
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Unable to save class: $error')));
+        title: 'Save Failed',
+        message: 'Unable to save class: $error',
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() => _saving = false);

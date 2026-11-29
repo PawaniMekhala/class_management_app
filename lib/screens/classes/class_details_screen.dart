@@ -666,14 +666,26 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Schedule hall changed successfully.')),
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Schedule hall changed successfully.',
+        type: AppMessageType.success,
       );
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Schedule hall changed successfully.')),
+      // );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to change schedule hall: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to change schedule hall: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Change Hall Failed',
+        message: 'Unable to change schedule hall: $error',
+        type: AppMessageType.error,
       );
     } finally {
       reasonController.dispose();
@@ -684,10 +696,16 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to open enrollment: class API ID is missing.'),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('Unable to open enrollment: class API ID is missing.'),
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Enrollment Failed',
+        message: 'Unable to open enrollment: class API ID is missing.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -745,9 +763,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       if (!mounted) return;
 
       if (teachers.isEmpty) {
-        ScaffoldMessenger.of(
+        // ScaffoldMessenger.of(
+        //   context,
+        // ).showSnackBar(const SnackBar(content: Text('No teachers available.')));
+        AppMessageDialog.show(
           context,
-        ).showSnackBar(const SnackBar(content: Text('No teachers available.')));
+          title: 'No Teachers Available',
+          message: 'No teachers are available to assign.',
+          type: AppMessageType.info,
+        );
         return;
       }
 
@@ -841,15 +865,27 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Teacher assigned successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Teacher assigned successfully.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Teacher assigned successfully.',
+        type: AppMessageType.success,
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Unable to assign teacher: $e')));
+        title: 'Assignment Failed',
+        message: 'Unable to assign teacher: $e',
+        type: AppMessageType.error,
+      );
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(SnackBar(content: Text('Unable to assign teacher: $e')));
     }
   }
 
@@ -897,15 +933,27 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$teacherName removed successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('$teacherName removed successfully.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: '$teacherName removed successfully.',
+        type: AppMessageType.success,
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Unable to remove teacher: $e')));
+        title: 'Remove Teacher Failed',
+        message: 'Unable to remove teacher: $e',
+        type: AppMessageType.error,
+      );
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(SnackBar(content: Text('Unable to remove teacher: $e')));
     }
   }
 
@@ -994,9 +1042,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     if (result == null || !mounted) return;
 
     if (result['reason']!.isEmpty) {
-      ScaffoldMessenger.of(
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
+        title: 'Reason Required',
+        message: 'Please enter a reason.',
+        type: AppMessageType.info,
+      );
       return;
     }
 
@@ -1035,14 +1089,26 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Class status updated successfully.')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Class status updated successfully.')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Class status updated successfully.',
+        type: AppMessageType.success,
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to update class status: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to update class status: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Status Update Failed',
+        message: 'Unable to update class status: $error',
+        type: AppMessageType.error,
       );
     }
   }
@@ -1096,9 +1162,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      AppMessageDialog.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Unable to delete class: $error')));
+        title: 'Delete Failed',
+        message: 'Unable to delete class: $error',
+        type: AppMessageType.error,
+      );
+      // ScaffoldMessenger.of(
+      //   context,
+      // ).showSnackBar(SnackBar(content: Text('Unable to delete class: $error')));
     }
   }
 

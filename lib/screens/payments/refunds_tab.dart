@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/refund_model.dart';
 import '../../providers/refund_provider.dart';
-
+import '../../widgets/dialogs/app_message_dialog.dart';
 import 'refund_details_screen.dart';
 
 class RefundsTab extends StatefulWidget {
@@ -328,20 +328,34 @@ class _RefundsTabState extends State<RefundsTab> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            approve
-                ? 'Refund approved successfully.'
-                : 'Refund rejected successfully.',
-          ),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(
+      //     content: Text(
+      //       approve
+      //           ? 'Refund approved successfully.'
+      //           : 'Refund rejected successfully.',
+      //     ),
+      //   ),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: approve
+            ? 'Refund approved successfully.'
+            : 'Refund rejected successfully.',
+        type: AppMessageType.success,
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to $action refund: $error')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text('Unable to $action refund: $error')),
+      // );
+      AppMessageDialog.show(
+        context,
+        title: 'Update Failed',
+        message: 'Unable to $action refund: $error',
+        type: AppMessageType.error,
       );
     }
   }

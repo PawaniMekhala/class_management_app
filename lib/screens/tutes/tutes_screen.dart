@@ -4,15 +4,16 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/tute_model.dart';
 import '../../models/class_api_model.dart';
-import '../../core/mappers/class_mapper.dart';
+// import '../../core/mappers/class_mapper.dart';
 import '../../providers/tute_provider.dart';
 import '../../providers/class_provider.dart';
-import 'bulk_tute_distribution_screen.dart';
+// import 'bulk_tute_distribution_screen.dart';
 import 'new_tute_screen.dart';
 import 'distribute_tab.dart';
 import 'history_tab.dart';
 import 'pending_tab.dart';
 import 'reissue_tab.dart';
+import 'tute_details_screen.dart';
 
 class TutesScreen extends StatefulWidget {
   const TutesScreen({super.key});
@@ -342,31 +343,25 @@ class _TutesScreenState extends State<TutesScreen> {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () {
-                        if (classItem == null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Associated class not found.'),
-                            ),
-                          );
-                          return;
-                        }
-
                         final currentTuteProvider = context
                             .read<TuteProvider>();
+                        final currentClassProvider = context
+                            .read<ClassProvider>();
 
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
+                            builder: (_) => MultiProvider(
+                              providers: [
                                 ChangeNotifierProvider<TuteProvider>.value(
                                   value: currentTuteProvider,
-                                  child: BulkTuteDistributionScreen(
-                                    tute: tute,
-                                    instituteClass: ClassMapper.fromApi(
-                                      classItem,
-                                    ),
-                                  ),
                                 ),
+                                ChangeNotifierProvider<ClassProvider>.value(
+                                  value: currentClassProvider,
+                                ),
+                              ],
+                              child: TuteDetailsScreen(tute: tute),
+                            ),
                           ),
                         );
                       },

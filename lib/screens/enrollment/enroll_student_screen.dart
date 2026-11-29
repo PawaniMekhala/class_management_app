@@ -12,6 +12,7 @@ import '../../providers/enrollment_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/common/qr_scan_button.dart';
 import '../../widgets/common/payment_plan_dropdown.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class EnrollStudentScreen extends StatefulWidget {
   final int instituteId;
@@ -95,8 +96,14 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
 
       setState(() => _loading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to load enrollment options')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Unable to load enrollment options')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Loading Failed',
+        message: 'Unable to load enrollment options.',
+        type: AppMessageType.error,
       );
     }
   }
@@ -348,19 +355,31 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     final classGuid = selectedClass.apiId?.trim();
 
     if (studentGuid == null || studentGuid.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This student does not have a valid API student ID.'),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('This student does not have a valid API student ID.'),
+      //   ),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Invalid Student',
+        message: 'This student does not have a valid API student ID.',
+        type: AppMessageType.error,
       );
       return;
     }
 
     if (classGuid == null || classGuid.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This class does not have a valid API class ID.'),
-        ),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(
+      //     content: Text('This class does not have a valid API class ID.'),
+      //   ),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Invalid Class',
+        message: 'This class does not have a valid API class ID.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -413,16 +432,30 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Student enrolled successfully')),
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Student enrolled successfully')),
+      // );
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Student enrolled successfully.',
+        type: AppMessageType.success,
       );
+
+      if (!mounted) return;
 
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Unable to enroll: $error')));
+      await AppMessageDialog.show(
+        context,
+        title: 'Enrollment Failed',
+        message: 'Unable to enroll: $error',
+        type: AppMessageType.error,
+      );
+      // ScaffoldMessenger.of(context)
+      //     .showSnackBar(SnackBar(content: Text('Unable to enroll: $error')));
     }
   }
 

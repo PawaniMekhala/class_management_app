@@ -10,7 +10,11 @@ import '../../core/theme/app_colors.dart';
 import 'dart:typed_data';
 
 class NewTuteScreen extends StatefulWidget {
-  const NewTuteScreen({super.key});
+  final TuteModel? tute;
+
+  const NewTuteScreen({super.key, this.tute});
+
+  bool get isEditing => tute != null;
 
   @override
   State<NewTuteScreen> createState() => _NewTuteScreenState();
@@ -36,10 +40,26 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
   void initState() {
     super.initState();
 
+    _populateForm();
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<ClassProvider>().loadApiClasses();
     });
+  }
+
+  void _populateForm() {
+    final tute = widget.tute;
+    if (tute == null) return;
+
+    _titleController.text = tute.name;
+    _unitController.text = tute.unitName;
+    _descriptionController.text = tute.description ?? '';
+
+    _selectedType = tute.type == TuteType.tute ? 'Tute' : 'Material';
+    _selectedClass = tute.classApiId;
+    _isActive = tute.status == TuteStatus.active;
+    _releaseDate = tute.releaseDate;
   }
 
   Future<void> _pickAttachment() async {
@@ -121,6 +141,14 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
       return;
     }
 
+    final existingTute = widget.tute;
+
+    if (existingTute != null && existingTute.apiId.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Invalid tute ID.')));
+      return;
+    }
+
     setState(() {
       _isSaving = true;
     });
@@ -128,8 +156,8 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
     try {
       final tuteProvider = context.read<TuteProvider>();
 
-      // Read the selected attachment using file_picker 12.
       Uint8List? fileBytes;
+
       if (_selectedFile != null) {
         fileBytes = await _selectedFile!.readAsBytes();
 
@@ -140,53 +168,82 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
         }
       }
 
-      await tuteProvider.createTute(
-        instituteId: 1,
-        classId: 0,
-        classApiId: _selectedClass!,
-        name: _titleController.text.trim(),
-        unitName: _unitController.text.trim(),
-        releaseDate: _releaseDate,
-        status: _isActive ? TuteStatus.active : TuteStatus.archived,
-        type: _selectedType == 'Tute' ? TuteType.tute : TuteType.material,
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
-      );
-
-      if (_selectedFile != null && fileBytes != null) {
-        if (tuteProvider.tutes.isEmpty) {
-          throw Exception('Created material could not be retrieved.');
-        }
-
-        final createdTute = tuteProvider.tutes.first;
-
-        if (createdTute.apiId.isEmpty) {
-          throw Exception('Created material has an invalid ID.');
-        }
-
-        await tuteProvider.uploadFile(
-          materialId: createdTute.apiId,
-          fileBytes: fileBytes,
-          fileName: _selectedFile!.name,
+      if (existingTute == null) {
+        await tuteProvider.createTute(
+          instituteId: 1,
+          classId: 0,
+          classApiId: _selectedClass!,
+          name: _titleController.text.trim(),
+          unitName: _unitController.text.trim(),
+          releaseDate: _releaseDate,
+          status: _isActive ? TuteStatus.active : TuteStatus.archived,
+          type: _selectedType == 'Tute' ? TuteType.tute : TuteType.material,
+          description: _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
         );
+
+        if (_selectedFile != null && fileBytes != null) {
+          if (tuteProvider.tutes.isEmpty) {
+            throw Exception('Created material could not be retrieved.');
+          }
+
+          final createdTute = tuteProvider.tutes.first;
+
+          if (createdTute.apiId.isEmpty) {
+            throw Exception('Created material has an invalid ID.');
+          }
+
+          await tuteProvider.uploadFile(
+            materialId: createdTute.apiId,
+            fileBytes: fileBytes,
+            fileName: _selectedFile!.name,
+          );
+        }
+      } else {
+        await tuteProvider.updateTute(
+          materialId: existingTute.apiId,
+          instituteId: 1,
+          classApiId: _selectedClass!,
+          name: _titleController.text.trim(),
+          unitName: _unitController.text.trim(),
+          releaseDate: _releaseDate,
+          status: _isActive ? TuteStatus.active : TuteStatus.archived,
+          type: _selectedType == 'Tute' ? TuteType.tute : TuteType.material,
+          description: _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
+        );
+
+        if (_selectedFile != null && fileBytes != null) {
+          await tuteProvider.uploadFile(
+            materialId: existingTute.apiId,
+            fileBytes: fileBytes,
+            fileName: _selectedFile!.name,
+          );
+        }
       }
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tute created successfully!')),
+        SnackBar(
+          content: Text(
+            existingTute == null
+                ? 'Tute created successfully!'
+                : 'Tute updated successfully!',
+          ),
+        ),
       );
 
       Navigator.pop(context, true);
     } catch (e) {
-      debugPrint('Failed to create/upload tute: $e');
+      debugPrint('Failed to save tute: $e');
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create/upload tute: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to save tute: $e')));
     } finally {
       if (mounted) {
         setState(() {

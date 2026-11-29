@@ -36,6 +36,7 @@ import '../staff/staff_screen.dart';
 import '../../providers/staff_role_provider.dart';
 import '../institute_settings/institute_settings_screen.dart';
 import '../../providers/teacher_leave_provider.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class ModulesScreen extends StatelessWidget {
   const ModulesScreen({super.key});
@@ -84,12 +85,19 @@ class ModulesScreen extends StatelessWidget {
                 return;
               }
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
+              // ScaffoldMessenger.of(context).showSnackBar(
+              //   const SnackBar(
+              //     content: Text(
+              //       'Please use Switch Institute to change your institute.',
+              //     ),
+              //   ),
+              // );
+              AppMessageDialog.show(
+                context,
+                title: 'Switch Institute',
+                message:
                     'Please use Switch Institute to change your institute.',
-                  ),
-                ),
+                type: AppMessageType.info,
               );
             },
           ),
