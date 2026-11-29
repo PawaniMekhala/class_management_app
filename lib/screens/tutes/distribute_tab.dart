@@ -1,377 +1,229 @@
-// import 'package:flutter/material.dart';
-// import 'package:provider/provider.dart';
-
-// import '../../core/theme/app_colors.dart';
-// import '../../models/student_model.dart';
-// import '../../models/enrollment_model.dart';
-// import '../../models/tute_model.dart';
-// import '../../providers/student_provider.dart';
-// import '../../providers/enrollment_provider.dart';
-// import '../../providers/tute_provider.dart';
-// import '../../widgets/common/student_search_field.dart';
-// import '../../providers/profile_provider.dart';
-// import 'widgets/distribution_student_card.dart';
-// import 'widgets/distribution_tute_tile.dart';
-
-// class DistributeTab extends StatefulWidget {
-//   const DistributeTab({super.key});
-
-//   @override
-//   State<DistributeTab> createState() => _DistributeTabState();
-// }
-
-// class _DistributeTabState extends State<DistributeTab> {
-//   StudentModel? _selectedStudent;
-//   List<StudentModel> _results = [];
-
-//   int? _issuingTuteId;
-
-//   // Confirm before issuing a tute.
-//   Future<void> _confirmIssue(TuteModel tute, StudentModel student) async {
-//     if (_issuingTuteId != null) return;
-
-//     if (tute.status != TuteStatus.active ||
-//         tute.releaseDate.isAfter(DateTime.now())) {
-//       return;
-//     }
-
-//     final confirmed = await showDialog<bool>(
-//       context: context,
-//       builder: (dialogContext) => AlertDialog(
-//         title: const Text('Issue tute?'),
-//         content: Text('Issue "${tute.name}" to ${student.name}?'),
-//         actions: [
-//           TextButton(
-//             onPressed: () {
-//               Navigator.pop(dialogContext, false);
-//             },
-//             child: const Text('Cancel'),
-//           ),
-//           FilledButton(
-//             onPressed: () {
-//               Navigator.pop(dialogContext, true);
-//             },
-//             child: const Text('Confirm Issue'),
-//           ),
-//         ],
-//       ),
-//     );
-
-//     if (confirmed != true || !mounted) return;
-
-//     setState(() {
-//       _issuingTuteId = tute.id;
-//     });
-
-//     try {
-//       // Get the currently logged-in user's profile.
-//       final profile = context.read<ProfileProvider>().profile;
-
-//       debugPrint('Current user: ${profile?.name}');
-//       debugPrint('Current user ID: ${profile?.id}');
-
-//       if (profile == null) {
-//         throw Exception(
-//           'User profile is not available. Please reload your profile.',
-//         );
-//       }
-
-//       // TO DO: BACKEND INTEGRATION
-//       // The backend should identify the issuing staff member
-//       // using the authenticated user's access token.
-//       await context.read<TuteProvider>().markAsReceived(
-//         instituteId: student.instituteId,
-//         tuteId: tute.id,
-//         studentIds: [student.id],
-//         issuedById: profile.id,
-//         issuedByName: profile.name,
-//       );
-
-//       if (!mounted) return;
-
-//       ScaffoldMessenger.of(context).showSnackBar(
-//         const SnackBar(content: Text('Tute issued successfully.')),
-//       );
-//     } catch (error) {
-//       if (!mounted) return;
-
-//       ScaffoldMessenger.of(
-//         context,
-//       ).showSnackBar(SnackBar(content: Text('Could not issue tute: $error')));
-//     } finally {
-//       if (mounted) {
-//         setState(() {
-//           _issuingTuteId = null;
-//         });
-//       }
-//     }
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     return Consumer3<StudentProvider, EnrollmentProvider, TuteProvider>(
-//       builder:
-//           (
-//             context,
-//             studentsProvider,
-//             enrollmentsProvider,
-//             tutesProvider,
-//             child,
-//           ) {
-//             if (studentsProvider.isLoading ||
-//                 enrollmentsProvider.isLoading ||
-//                 tutesProvider.isLoading) {
-//               return const Center(
-//                 child: CircularProgressIndicator(color: AppColors.primary),
-//               );
-//             }
-
-//             if (studentsProvider.errorMessage != null ||
-//                 enrollmentsProvider.errorMessage != null ||
-//                 tutesProvider.errorMessage != null) {
-//               return Center(
-//                 child: Text(
-//                   studentsProvider.errorMessage ??
-//                       enrollmentsProvider.errorMessage ??
-//                       tutesProvider.errorMessage!,
-//                 ),
-//               );
-//             }
-
-//             final students = studentsProvider.students;
-//             final student = _selectedStudent;
-
-//             final selectedExists =
-//                 student != null &&
-//                 students.any(
-//                   (s) =>
-//                       s.id == student.id &&
-//                       s.instituteId == student.instituteId,
-//                 );
-
-//             return ListView(
-//               padding: const EdgeInsets.all(16),
-//               children: [
-//                 const Text(
-//                   'Scan QR or enter student no. / code',
-//                   style: TextStyle(fontSize: 11, color: AppColors.authIcon),
-//                 ),
-
-//                 const SizedBox(height: 6),
-
-//                 // Reuse the existing student search widget.
-//                 StudentSearchField(
-//                   students: students,
-//                   onResultsChanged: (results) {
-//                     setState(() {
-//                       _results = results;
-//                       _selectedStudent = null;
-//                     });
-//                   },
-//                 ),
-
-//                 // Search results.
-//                 if (_results.isNotEmpty && _selectedStudent == null) ...[
-//                   const SizedBox(height: 8),
-
-//                   ..._results
-//                       .take(8)
-//                       .map(
-//                         (result) => ListTile(
-//                           tileColor: AppColors.surface,
-//                           leading: const Icon(
-//                             Icons.person_outline,
-//                             color: AppColors.primary,
-//                           ),
-//                           title: Text(result.name),
-//                           subtitle: Text(result.studentCode),
-//                           onTap: () {
-//                             setState(() {
-//                               _selectedStudent = result;
-//                               _results = [];
-//                             });
-//                           },
-//                         ),
-//                       ),
-//                 ],
-
-//                 if (!selectedExists) ...[
-//                   const SizedBox(height: 28),
-
-//                   const Center(
-//                     child: Text(
-//                       'Search and select a student to view tutes.',
-//                       textAlign: TextAlign.center,
-//                     ),
-//                   ),
-//                 ] else ...[
-//                   const SizedBox(height: 12),
-
-//                   // Selected student information.
-//                   DistributionStudentCard(student: student),
-
-//                   const SizedBox(height: 16),
-
-//                   // Student's class-wise tute list.
-//                   ..._classSections(
-//                     student,
-//                     enrollmentsProvider.enrollments,
-//                     tutesProvider,
-//                   ),
-//                 ],
-//               ],
-//             );
-//           },
-//     );
-//   }
-
-//   List<Widget> _classSections(
-//     StudentModel student,
-//     List<EnrollmentModel> enrollments,
-//     TuteProvider provider,
-//   ) {
-//     // Find classes in which this student is enrolled.
-//     final studentEnrollments = enrollments
-//         .where(
-//           (e) =>
-//               e.instituteId == student.instituteId &&
-//               e.studentId == student.id &&
-//               e.status == 'enrolled',
-//         )
-//         .toList();
-
-//     // Avoid displaying the same class multiple times.
-//     final uniqueClasses = <int, EnrollmentModel>{};
-
-//     for (final enrollment in studentEnrollments) {
-//       uniqueClasses[enrollment.classId] = enrollment;
-//     }
-
-//     if (uniqueClasses.isEmpty) {
-//       return [
-//         const Text('No active class enrollments found for this student.'),
-//       ];
-//     }
-
-//     final sections = <Widget>[];
-
-//     for (final enrollment in uniqueClasses.values) {
-//       // Find tutes belonging to this class.
-//       final classTutes =
-//           provider.tutes
-//               .where(
-//                 (tute) =>
-//                     tute.instituteId == student.instituteId &&
-//                     tute.classId == enrollment.classId,
-//               )
-//               .toList()
-//             ..sort((a, b) => a.releaseDate.compareTo(b.releaseDate));
-
-//       // Class heading.
-//       sections.add(
-//         Padding(
-//           padding: const EdgeInsets.only(top: 10, bottom: 8),
-//           child: Text(
-//             '${enrollment.className} (${enrollment.classCode})',
-//             style: const TextStyle(
-//               color: AppColors.primary,
-//               fontWeight: FontWeight.w600,
-//               fontSize: 12,
-//             ),
-//           ),
-//         ),
-//       );
-
-//       if (classTutes.isEmpty) {
-//         sections.add(
-//           const Padding(
-//             padding: EdgeInsets.only(bottom: 10),
-//             child: Text('No tutes for this class.'),
-//           ),
-//         );
-//       }
-
-//       for (final tute in classTutes) {
-//         // Check whether the selected student received this tute.
-//         final distribution = provider.getDistribution(
-//           instituteId: student.instituteId,
-//           tuteId: tute.id,
-//           studentId: student.id,
-//         );
-
-//         final available =
-//             distribution == null &&
-//             tute.status == TuteStatus.active &&
-//             !tute.releaseDate.isAfter(DateTime.now());
-
-//         sections.add(
-//           DistributionTuteTile(
-//             tute: tute,
-//             receivedAt: distribution?.receivedAt,
-//             issuedByName: distribution?.issuedByName,
-//             isIssuing: _issuingTuteId == tute.id,
-//             onTap: available ? () => _confirmIssue(tute, student) : null,
-
-//             // TO DO: Connect to Reissue Tute form.
-//             onReissue: distribution != null
-//                 ? () {
-//                     ScaffoldMessenger.of(context).showSnackBar(
-//                       const SnackBar(
-//                         content: Text('Reissue form will be implemented next.'),
-//                       ),
-//                     );
-//                   }
-//                 : null,
-//           ),
-//         );
-//       }
-//     }
-
-//     return sections;
-//   }
-// }
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../models/student_model.dart';
-import '../../models/enrollment_model.dart';
-import '../../models/tute_model.dart';
-import '../../providers/student_provider.dart';
-import '../../providers/enrollment_provider.dart';
 import '../../providers/tute_provider.dart';
 import '../../widgets/common/student_search_field.dart';
-import '../../providers/profile_provider.dart';
-import 'widgets/distribution_student_card.dart';
-import 'widgets/distribution_tute_tile.dart';
 
 class DistributeTab extends StatefulWidget {
   const DistributeTab({super.key});
 
   @override
-  State<DistributeTab> createState() => _DistributeTabState();
+  DistributeTabState createState() => DistributeTabState();
 }
 
-class _DistributeTabState extends State<DistributeTab> {
-  StudentModel? _selectedStudent;
-  List<StudentModel> _results = [];
+class DistributeTabState extends State<DistributeTab>
+    with AutomaticKeepAliveClientMixin {
+  Timer? _searchDebounce;
 
-  int? _issuingTuteId;
+  Map<String, dynamic>? _studentData;
+  String _lastSearchQuery = '';
 
-  Future<void> _confirmIssue(TuteModel tute, StudentModel student) async {
-    if (_issuingTuteId != null) return;
+  bool _isSearching = false;
+  String? _searchError;
+  String? _issuingMaterialId;
 
-    if (tute.status != TuteStatus.active ||
-        tute.releaseDate.isAfter(DateTime.now())) {
+  @override
+  bool get wantKeepAlive => true;
+
+  Future<void> refreshStudentMaterials() async {
+    final query = _lastSearchQuery.trim();
+
+    if (query.isEmpty || _isSearching || !mounted) return;
+
+    setState(() {
+      _isSearching = true;
+      _searchError = null;
+    });
+
+    try {
+      final refreshed = await context.read<TuteProvider>().getStudentMaterials(
+        query: query,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _studentData = refreshed;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _searchError = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isSearching = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
+  // API STUDENT SEARCH
+  void _searchApiStudent(String query) {
+    _searchDebounce?.cancel();
+
+    if (query.trim().isEmpty) {
+      setState(() {
+        _studentData = null;
+        _searchError = null;
+        _isSearching = false;
+        _lastSearchQuery = '';
+      });
       return;
     }
+
+    setState(() {
+      _studentData = null;
+      _searchError = null;
+      _isSearching = true;
+    });
+
+    _lastSearchQuery = query.trim();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 500),
+      () => _performStudentSearch(query.trim()),
+    );
+  }
+
+  Future<void> _performStudentSearch(String query) async {
+    try {
+      final result = await context.read<TuteProvider>().getStudentMaterials(
+        query: query,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _studentData = result;
+        _searchError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _studentData = null;
+        _searchError = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isSearching = false);
+      }
+    }
+  }
+
+  List<Map<String, dynamic>> _mapList(dynamic value) {
+    if (value is! List) return [];
+
+    return value
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  Map<String, dynamic> _markMaterialReceived(
+    Map<String, dynamic> student,
+    String materialId,
+  ) {
+    final updatedStudent = Map<String, dynamic>.from(student);
+    final updatedClasses = _mapList(student['classes']);
+
+    updatedStudent['classes'] = updatedClasses.map((classItem) {
+      final updatedClass = Map<String, dynamic>.from(classItem);
+      final materials = _mapList(classItem['materials']);
+
+      updatedClass['materials'] = materials.map((material) {
+        final currentId = (material['materialId'] ?? material['id'] ?? '')
+            .toString();
+
+        if (currentId != materialId) return material;
+
+        return {...material, 'received': true, 'isReceived': true};
+      }).toList();
+
+      return updatedClass;
+    }).toList();
+
+    return updatedStudent;
+  }
+
+  String _formatDate(dynamic value) {
+    if (value == null || value.toString().isEmpty) {
+      return '-';
+    }
+
+    final date = DateTime.tryParse(value.toString());
+
+    if (date != null) {
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+
+      return '${date.day} ${months[date.month - 1]} ${date.year}';
+    }
+
+    return value.toString();
+  }
+
+  // INDIVIDUAL DISTRIBUTION
+  Future<void> _issueMaterial(Map<String, dynamic> material) async {
+    final student = _studentData;
+
+    if (student == null || _issuingMaterialId != null) return;
+
+    final materialId = (material['materialId'] ?? material['id'] ?? '')
+        .toString();
+
+    if (materialId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Material ID is missing from the API response.'),
+        ),
+      );
+      return;
+    }
+
+    final studentCode = (student['studentCode'] ?? student['studentNo'] ?? '')
+        .toString();
+
+    if (studentCode.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Student code is missing from the API response.'),
+        ),
+      );
+      return;
+    }
+
+    final title = (material['title'] ?? material['materialTitle'] ?? 'Material')
+        .toString();
+
+    final studentName = (student['fullName'] ?? 'Student').toString();
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Issue tute?'),
-        content: Text('Issue "${tute.name}" to ${student.name}?'),
+        title: const Text('Issue material?'),
+        content: Text('Issue "$title" to $studentName?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -387,264 +239,349 @@ class _DistributeTabState extends State<DistributeTab> {
 
     if (confirmed != true || !mounted) return;
 
-    setState(() {
-      _issuingTuteId = tute.id;
-    });
+    setState(() => _issuingMaterialId = materialId);
 
     try {
-      final profile = context.read<ProfileProvider>().profile;
-
-      debugPrint('Current user: ${profile?.name}');
-      debugPrint('Current user ID: ${profile?.id}');
-
-      if (profile == null) {
-        throw Exception(
-          'User profile is not available. Please reload your profile.',
-        );
-      }
-
-      await context.read<TuteProvider>().markAsReceived(
-        instituteId: student.instituteId,
-        tuteId: tute.id,
-        studentIds: [student.id],
-        issuedById: profile.id,
-        issuedByName: profile.name,
+      await context.read<TuteProvider>().distributeTute(
+        materialId: materialId,
+        qrCode: studentCode,
       );
 
       if (!mounted) return;
 
+      // Update the UI immediately after the API confirms the issue.
+      setState(() {
+        _studentData = _markMaterialReceived(_studentData!, materialId);
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tute issued successfully.')),
+        const SnackBar(content: Text('Material issued successfully.')),
       );
+
+      // Refresh using the original search query.
+      try {
+        final refreshed = await context
+            .read<TuteProvider>()
+            .getStudentMaterials(
+              query: _lastSearchQuery.isNotEmpty
+                  ? _lastSearchQuery
+                  : studentCode,
+            );
+
+        if (!mounted) return;
+
+        // Keep the issued state even if the API response is temporarily stale.
+        setState(() {
+          _studentData = _markMaterialReceived(refreshed, materialId);
+        });
+      } catch (refreshError) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Material was issued, but the latest details could not be refreshed.',
+            ),
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not issue tute: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not issue material: $error')),
+      );
     } finally {
       if (mounted) {
-        setState(() {
-          _issuingTuteId = null;
-        });
+        setState(() => _issuingMaterialId = null);
       }
     }
+  }
+
+  // STUDENT DETAILS
+  Widget _buildStudentDetails(Map<String, dynamic> student) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.profileDivider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            (student['fullName'] ?? 'Student').toString(),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.authHeading,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Student No: ${student['studentNo'] ?? '-'}',
+            style: const TextStyle(fontSize: 12, color: AppColors.authIcon),
+          ),
+          Text(
+            'Student Code: ${student['studentCode'] ?? '-'}',
+            style: const TextStyle(fontSize: 12, color: AppColors.authIcon),
+          ),
+          if (student['gradeName'] != null)
+            Text(
+              'Grade: ${student['gradeName']}',
+              style: const TextStyle(fontSize: 12, color: AppColors.authIcon),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // MATERIAL CARD
+  Widget _buildMaterialCard(Map<String, dynamic> material) {
+    final materialId = (material['materialId'] ?? material['id'] ?? '')
+        .toString();
+
+    final title = (material['title'] ?? material['materialTitle'] ?? 'Untitled')
+        .toString();
+
+    final unitNo = (material['unitNo'] ?? '').toString();
+    final status = (material['status'] ?? 'Active').toString();
+
+    // final isReceived =
+    //     material['received'] == true || material['isReceived'] == true;
+
+    final distributionId = (material['distributionId'] ?? '').toString();
+    final receivedDate = (material['receivedDate'] ?? '').toString();
+
+    final isReceived =
+        material['received'] == true ||
+        material['isReceived'] == true ||
+        distributionId.isNotEmpty ||
+        receivedDate.isNotEmpty;
+
+    final isReleased =
+        material['isReleased'] == true || material['eligible'] == true;
+
+    final canIssue =
+        materialId.isNotEmpty &&
+        !isReceived &&
+        status.toLowerCase() == 'active' &&
+        isReleased;
+
+    final isIssuing = _issuingMaterialId == materialId;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.profileDivider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.authHeading,
+            ),
+          ),
+          if (unitNo.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Unit: $unitNo',
+              style: const TextStyle(fontSize: 11, color: AppColors.authIcon),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                isReceived ? Icons.check_circle : Icons.schedule,
+                size: 14,
+                color: isReceived ? Colors.green : Colors.orange,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                isReceived ? 'Received' : 'Not received',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isReceived ? Colors.green : Colors.orange,
+                ),
+              ),
+              const Spacer(),
+              if (canIssue)
+                FilledButton(
+                  onPressed: isIssuing ? null : () => _issueMaterial(material),
+                  child: isIssuing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Issue'),
+                )
+              else if (isReceived)
+                const Text(
+                  'Already issued',
+                  style: TextStyle(fontSize: 11, color: Colors.green),
+                )
+              else
+                const Text(
+                  'Not available',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // CLASS MATERIALS
+  Widget _buildStudentClasses(Map<String, dynamic> student) {
+    final classes = _mapList(student['classes']);
+
+    if (classes.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 20),
+        child: Center(
+          child: Text('No class materials found for this student.'),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: classes.map((classItem) {
+        final materials = _mapList(classItem['materials']);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 20, bottom: 8),
+              child: Text(
+                '${classItem['className'] ?? 'Class'}'
+                ' (${classItem['classCode'] ?? ''})',
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            if (materials.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: Text('No materials available for this class.'),
+              ),
+            ...materials.map(_buildMaterialCard),
+          ],
+        );
+      }).toList(),
+    );
+  }
+
+  // DISTRIBUTION HISTORY
+  Widget _buildHistory(Map<String, dynamic> student) {
+    final history = _mapList(student['history']);
+
+    if (history.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 20, bottom: 8),
+          child: Text(
+            'DISTRIBUTION HISTORY',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.authHeading,
+            ),
+          ),
+        ),
+        ...history.map((item) {
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(
+              Icons.check_circle_outline,
+              color: Colors.green,
+            ),
+            title: Text(
+              (item['materialTitle'] ?? item['title'] ?? 'Material').toString(),
+              style: const TextStyle(fontSize: 12),
+            ),
+            subtitle: Text(
+              _formatDate(item['distributedDate'] ?? item['releaseDate']),
+              style: const TextStyle(fontSize: 11),
+            ),
+          );
+        }),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer3<StudentProvider, EnrollmentProvider, TuteProvider>(
-      builder:
-          (
-            context,
-            studentsProvider,
-            enrollmentsProvider,
-            tutesProvider,
-            child,
-          ) {
-            if (studentsProvider.isLoading ||
-                enrollmentsProvider.isLoading ||
-                tutesProvider.isLoading) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              );
-            }
+    super.build(context);
+    final student = _studentData;
 
-            if (studentsProvider.errorMessage != null ||
-                enrollmentsProvider.errorMessage != null ||
-                tutesProvider.errorMessage != null) {
-              return Center(
-                child: Text(
-                  studentsProvider.errorMessage ??
-                      enrollmentsProvider.errorMessage ??
-                      tutesProvider.errorMessage!,
-                ),
-              );
-            }
-
-            final students = studentsProvider.students;
-            final student = _selectedStudent;
-
-            final selectedExists =
-                student != null &&
-                students.any(
-                  (s) =>
-                      s.id == student.id &&
-                      s.instituteId == student.instituteId,
-                );
-
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text(
-                  'Scan QR or enter student no. / code',
-                  style: TextStyle(fontSize: 11, color: AppColors.authIcon),
-                ),
-                const SizedBox(height: 6),
-
-                StudentSearchField(
-                  students: students,
-                  onResultsChanged: (results) {
-                    setState(() {
-                      _results = results;
-                      _selectedStudent = null;
-                    });
-                  },
-                ),
-
-                if (_results.isNotEmpty && _selectedStudent == null) ...[
-                  const SizedBox(height: 8),
-                  ..._results
-                      .take(8)
-                      .map(
-                        (result) => ListTile(
-                          tileColor: AppColors.surface,
-                          leading: const Icon(
-                            Icons.person_outline,
-                            color: AppColors.primary,
-                          ),
-                          title: Text(result.name),
-                          subtitle: Text(result.studentCode),
-                          onTap: () {
-                            setState(() {
-                              _selectedStudent = result;
-                              _results = [];
-                            });
-                          },
-                        ),
-                      ),
-                ],
-
-                if (!selectedExists) ...[
-                  const SizedBox(height: 28),
-                  const Center(
-                    child: Text(
-                      'Search and select a student to view tutes.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 12),
-                  DistributionStudentCard(student: student),
-                  const SizedBox(height: 16),
-                  ..._classSections(
-                    student,
-                    enrollmentsProvider.enrollments,
-                    tutesProvider,
-                  ),
-                ],
-              ],
-            );
-          },
-    );
-  }
-
-  List<Widget> _classSections(
-    StudentModel student,
-    List<EnrollmentModel> enrollments,
-    TuteProvider provider,
-  ) {
-    // Match the selected student using the backend student GUID.
-    final studentEnrollments = enrollments
-        .where(
-          (enrollment) =>
-              student.studentId != null &&
-              student.studentId!.isNotEmpty &&
-              enrollment.studentId == student.studentId &&
-              enrollment.status.toLowerCase() == 'enrolled',
-        )
-        .toList();
-
-    // Use String keys because Enrollment class IDs are GUIDs.
-    final uniqueClasses = <String, EnrollmentModel>{};
-
-    for (final enrollment in studentEnrollments) {
-      uniqueClasses[enrollment.classId] = enrollment;
-    }
-
-    if (uniqueClasses.isEmpty) {
-      return [
-        const Text('No active class enrollments found for this student.'),
-      ];
-    }
-
-    final sections = <Widget>[];
-
-    for (final enrollment in uniqueClasses.values) {
-      // Temporary compatibility with the old demo Tute data.
-      // API class GUIDs cannot be matched to integer demo class IDs.
-      final legacyClassId = int.tryParse(enrollment.classId);
-
-      final classTutes =
-          legacyClassId == null
-                ? <TuteModel>[]
-                : provider.tutes
-                      .where(
-                        (tute) =>
-                            tute.instituteId == student.instituteId &&
-                            tute.classId == legacyClassId,
-                      )
-                      .toList()
-            ..sort((a, b) => a.releaseDate.compareTo(b.releaseDate));
-
-      sections.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 8),
-          child: Text(
-            '${enrollment.className} (${enrollment.classCode})',
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Scan QR or enter student no. / code',
+          style: TextStyle(fontSize: 11, color: AppColors.authIcon),
         ),
-      );
+        const SizedBox(height: 6),
 
-      if (classTutes.isEmpty) {
-        sections.add(
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
+        // Reuses the original search UI and QR scanner.
+        StudentSearchField(
+          students: const [],
+          onResultsChanged: (_) {},
+          onApiSearch: _searchApiStudent,
+        ),
+
+        if (_isSearching) ...[
+          const SizedBox(height: 20),
+          const Center(child: CircularProgressIndicator()),
+        ],
+
+        if (_searchError != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _searchError!,
+            style: const TextStyle(color: Colors.red, fontSize: 12),
+          ),
+        ],
+
+        if (student != null) ...[
+          const SizedBox(height: 16),
+          _buildStudentDetails(student),
+          _buildStudentClasses(student),
+          _buildHistory(student),
+        ],
+
+        if (!_isSearching && student == null && _searchError == null) ...[
+          const SizedBox(height: 28),
+          const Center(
             child: Text(
-              'Class-specific tutes will be available after Tute API integration.',
+              'Search and select a student to view tutes.',
+              textAlign: TextAlign.center,
             ),
           ),
-        );
-      }
-
-      for (final tute in classTutes) {
-        final distribution = provider.getDistribution(
-          instituteId: student.instituteId,
-          tuteId: tute.id,
-          studentId: student.id,
-        );
-
-        final available =
-            distribution == null &&
-            tute.status == TuteStatus.active &&
-            !tute.releaseDate.isAfter(DateTime.now());
-
-        sections.add(
-          DistributionTuteTile(
-            tute: tute,
-            receivedAt: distribution?.receivedAt,
-            issuedByName: distribution?.issuedByName,
-            isIssuing: _issuingTuteId == tute.id,
-            onTap: available ? () => _confirmIssue(tute, student) : null,
-            onReissue: distribution != null
-                ? () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Reissue form will be implemented next.'),
-                      ),
-                    );
-                  }
-                : null,
-          ),
-        );
-      }
-    }
-
-    return sections;
+        ],
+      ],
+    );
   }
 }

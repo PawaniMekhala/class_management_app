@@ -32,6 +32,9 @@ class _TutesScreenState extends State<TutesScreen> {
     'Reissue',
   ];
 
+  final GlobalKey<DistributeTabState> _distributeTabKey =
+      GlobalKey<DistributeTabState>();
+
   @override
   void initState() {
     super.initState();
@@ -107,11 +110,23 @@ class _TutesScreenState extends State<TutesScreen> {
           _buildTabs(),
           const Divider(height: 1, color: AppColors.profileDivider),
           Expanded(
-            child: _selectedTab == 0
-                ? _buildTutesTab()
-                : _selectedTab == 1
-                ? const DistributeTab()
-                : _buildPlaceholderTab(),
+            child: IndexedStack(
+              index: _selectedTab,
+              children: [
+                _buildTutesTab(),
+                DistributeTab(key: _distributeTabKey),
+                for (int i = 2; i < _tabs.length; i++)
+                  Center(
+                    child: Text(
+                      '${_tabs[i]} screen will be implemented next.',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.authIcon,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -161,9 +176,18 @@ class _TutesScreenState extends State<TutesScreen> {
 
           return InkWell(
             onTap: () {
+              final shouldRefresh = index == 1 && _selectedTab != 1;
+
               setState(() {
                 _selectedTab = index;
               });
+
+              if (shouldRefresh) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  _distributeTabKey.currentState?.refreshStudentMaterials();
+                });
+              }
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -517,12 +541,12 @@ class _TutesScreenState extends State<TutesScreen> {
     );
   }
 
-  Widget _buildPlaceholderTab() {
-    return Center(
-      child: Text(
-        '${_tabs[_selectedTab]} screen will be implemented next.',
-        style: const TextStyle(fontSize: 13, color: AppColors.authIcon),
-      ),
-    );
-  }
+  // Widget _buildPlaceholderTab() {
+  //   return Center(
+  //     child: Text(
+  //       '${_tabs[_selectedTab]} screen will be implemented next.',
+  //       style: const TextStyle(fontSize: 13, color: AppColors.authIcon),
+  //     ),
+  //   );
+  // }
 }
