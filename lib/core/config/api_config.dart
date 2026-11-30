@@ -220,4 +220,27 @@ class ApiConfig {
       '${baseUrl}Institute/UpdateSettings';
 
   static const String currentInstitute = '${baseUrl}Institute/Current';
+
+  static const String attendanceScan = '${baseUrl}Attendance/Scan';
+
+  static const String attendanceCheckIn = '${baseUrl}Attendance/CheckIn';
+
+  static const String attendanceCheckOut = '${baseUrl}Attendance/CheckOut';
+
+  static const String attendanceInside = '${baseUrl}Attendance/Inside';
+
+  static const String attendanceSessions = '${baseUrl}Attendance/Sessions';
+
+  static const String attendanceSession = '${baseUrl}Attendance/Session';
+
+  static const String attendanceCorrect = '${baseUrl}Attendance/Correct';
+
+  static const String attendanceCorrections =
+      '${baseUrl}Attendance/Corrections';
+
+  static const String attendanceEndClass = '${baseUrl}Attendance/EndClass';
+
+  static const String attendanceEndClasses = '${baseUrl}Attendance/EndClasses';
+
+  static const String attendanceHistory = '${baseUrl}Attendance/History';
 }

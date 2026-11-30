@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+// import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../providers/theme_provider.dart';
@@ -443,23 +443,23 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const FaIcon(
-                                FontAwesomeIcons.google,
-                                // color: Color(0xFF4285F4),
-                                size: 18,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  'Log In with Google',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.caption.copyWith(
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            // children: [
+                            //   const FaIcon(
+                            //     FontAwesomeIcons.google,
+                            //     // color: Color(0xFF4285F4),
+                            //     size: 18,
+                            //   ),
+                            //   const SizedBox(width: 5),
+                            //   Flexible(
+                            //     child: Text(
+                            //       'Log In with Google',
+                            //       overflow: TextOverflow.ellipsis,
+                            //       style: AppTextStyles.caption.copyWith(
+                            //         fontSize: 10,
+                            //       ),
+                            //     ),
+                            //   ),
+                            // ],
                           ),
                         ),
                       ),
@@ -495,30 +495,29 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 12),
+                      // const SizedBox(height: 12),
 
                       // Server address
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.dns_outlined,
-                            size: 12,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              'Server: mcleapi.dtl.lk',
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.caption.copyWith(
-                                fontSize: 9,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
+                      // Row(
+                      //   mainAxisAlignment: MainAxisAlignment.center,
+                      //   children: [
+                      //     Icon(
+                      //       Icons.dns_outlined,
+                      //       size: 12,
+                      //       color: AppColors.primary,
+                      //     ),
+                      //     const SizedBox(width: 5),
+                      //     Flexible(
+                      //       child: Text(
+                      //         'Server: mcleapi.dtl.lk',
+                      //         overflow: TextOverflow.ellipsis,
+                      //         style: AppTextStyles.caption.copyWith(
+                      //           fontSize: 9,
+                      //         ),
+                      //       ),
+                      //     ),
+                      //   ],
+                      // ),
                       const SizedBox(height: 20),
                     ],
                   ),

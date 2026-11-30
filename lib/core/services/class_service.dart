@@ -14,13 +14,13 @@ class ClassService {
       paymentPlanName: 'A/L monthly fee',
       startDate: DateTime(2026, 9, 1),
       slots: [
-        ClassSlot(
-          weekday: DateTime.monday,
-          startTime: '07:00',
-          endTime: '18:00',
-          hallId: 4,
-          hallName: 'Main Hall',
-        ),
+        // ClassSlot(
+        //   weekday: DateTime.monday,
+        //   startTime: '07:00',
+        //   endTime: '18:00',
+        //   hallId: 4,
+        //   hallName: 'Main Hall',
+        // ),
         // Temporary slot for attendance testing
         ClassSlot(
           weekday: DateTime.now().weekday,

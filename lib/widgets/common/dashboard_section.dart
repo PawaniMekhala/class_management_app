@@ -43,7 +43,8 @@ class DashboardSection extends StatelessWidget {
             crossAxisCount: 2,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            mainAxisExtent: 110,
+            // mainAxisExtent: 110,
+            childAspectRatio: 1,
           ),
 
           itemBuilder: (context, index) {

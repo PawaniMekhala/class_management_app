@@ -71,7 +71,7 @@ class ClassApiService {
         .toList();
   }
 
-  // OLD: Temporarily retained for existing screens.
+  //Temporarily retained for existing screens.
   Future<List<InstituteClass>> getClasses({
     String? search,
     String? status,

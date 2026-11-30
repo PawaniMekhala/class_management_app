@@ -85,13 +85,6 @@ class ModulesScreen extends StatelessWidget {
                 return;
               }
 
-              // ScaffoldMessenger.of(context).showSnackBar(
-              //   const SnackBar(
-              //     content: Text(
-              //       'Please use Switch Institute to change your institute.',
-              //     ),
-              //   ),
-              // );
               AppMessageDialog.show(
                 context,
                 title: 'Switch Institute',

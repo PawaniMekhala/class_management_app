@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/student_model.dart';
-import '../../providers/student_provider.dart';
-import '../../models/class_model.dart';
-import '../../providers/class_provider.dart';
-import '../../providers/enrollment_provider.dart';
 import 'session_roster_screen.dart';
 import '../../providers/attendance_provider.dart';
-import '../../models/attendance_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/common/qr_scan_button.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
+import '../../models/attendance_api_model.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -23,10 +18,11 @@ class AttendanceScreen extends StatefulWidget {
 class _AttendanceScreenState extends State<AttendanceScreen> {
   int _selectedTab = 0;
   bool _isEntry = true;
-  StudentModel? _selectedStudent;
+  AttendanceScanModel? _selectedStudent;
+  EligibleAttendanceSession? _selectedSession;
   String? _studentSearchError;
-  InstituteClass? _selectedClass;
-  ClassSlot? _selectedSlot;
+  bool _isScanning = false;
+  bool _isSubmitting = false;
   DateTime _selectedDate = DateTime.now();
 
   final TextEditingController _qrController = TextEditingController();
@@ -34,17 +30,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   void initState() {
     super.initState();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-
-      // Temporary institute ID for testing.
-      const instituteId = 1;
-
-      context.read<StudentProvider>().loadStudents(instituteId);
-      context.read<ClassProvider>().loadClasses(instituteId);
-      context.read<EnrollmentProvider>().load(instituteId);
-    });
   }
 
   @override
@@ -56,42 +41,62 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   void _clearSelectedStudent() {
     setState(() {
       _selectedStudent = null;
-      _selectedClass = null;
-      _selectedSlot = null;
+      _selectedSession = null;
       _studentSearchError = null;
       _qrController.clear();
     });
   }
 
-  void _searchStudent(String value) {
-    final searchValue = value.trim().toLowerCase();
+  Future<void> _searchStudent(String value) async {
+    final searchValue = value.trim();
 
-    final students = context.read<StudentProvider>().students;
-
-    StudentModel? foundStudent;
-
-    for (final student in students) {
-      if (student.studentCode.toLowerCase() == searchValue ||
-          (student.qrCode?.toLowerCase() == searchValue)) {
-        foundStudent = student;
-        break;
-      }
+    if (searchValue.isEmpty) {
+      setState(() {
+        _selectedStudent = null;
+        _selectedSession = null;
+        _studentSearchError = 'Please enter a student code or scan a QR code.';
+      });
+      return;
     }
 
     setState(() {
-      _selectedStudent = foundStudent;
-      _selectedClass = null;
-      _studentSearchError = foundStudent == null ? 'Student not found.' : null;
+      _isScanning = true;
+      _selectedStudent = null;
+      _selectedSession = null;
+      _studentSearchError = null;
     });
+
+    try {
+      final result = await context.read<AttendanceProvider>().scanStudent(
+        searchValue,
+      );
+
+      if (!mounted) return;
+
+      if (!result.valid) {
+        throw Exception('Invalid student details.');
+      }
+
+      setState(() {
+        _selectedStudent = result;
+        _isScanning = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isScanning = false;
+        _selectedStudent = null;
+        _studentSearchError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   Future<void> _confirmStudentEntry() async {
     final student = _selectedStudent;
-    final classItem = _selectedClass;
-    final slot = _selectedSlot;
+    final session = _selectedSession;
 
-    // Make sure the admin selected a student and class session.
-    if (student == null || classItem == null || slot == null) {
+    if (student == null || session == null) {
       await AppMessageDialog.show(
         context,
         title: 'Missing Information',
@@ -101,58 +106,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return;
     }
 
-    // Check the session is still eligible at confirmation time.
-    final isStillEligible = _getEligibleSessions().any(
-      (session) =>
-          session.classItem.id == classItem.id &&
-          session.slot.startTime == slot.startTime &&
-          session.slot.hallId == slot.hallId,
-    );
-
-    if (!isStillEligible) {
+    if (session.alreadyInside) {
       await AppMessageDialog.show(
         context,
-        title: 'Session Unavailable',
-        message: 'This class session is no longer eligible.',
-        type: AppMessageType.error,
-      );
-      return;
-    }
-
-    final attendanceProvider = context.read<AttendanceProvider>();
-
-    // Prevent duplicate attendance.
-    final existingRecords = attendanceProvider.getSessionRecords(
-      instituteId: classItem.instituteId,
-      classId: classItem.id,
-      date: DateTime.now(),
-      startTime: slot.startTime,
-    );
-
-    final alreadyRecorded = existingRecords.any(
-      (record) => record.studentId == student.id,
-    );
-
-    if (alreadyRecorded) {
-      await AppMessageDialog.show(
-        context,
-        title: 'Attendance Already Recorded',
-        message: 'Attendance has already been recorded for this student.',
+        title: 'Already Inside',
+        message: 'This student is already inside the selected class.',
         type: AppMessageType.info,
       );
       return;
     }
 
-    // Ask for confirmation before recording attendance.
     final shouldConfirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Confirm Student Entry'),
         content: Text(
-          'Student: ${student.name}\n'
-          'Class: ${classItem.name}\n'
-          'Time: ${_formatClassTime(slot.startTime)}'
-          ' – ${_formatClassTime(slot.endTime)}\n\n'
+          'Student: ${student.fullName}\n'
+          'Class: ${session.className}\n\n'
           'Mark this student as entered?',
         ),
         actions: [
@@ -170,37 +140,149 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     if (shouldConfirm != true || !mounted) return;
 
-    try {
-      final record = AttendanceRecord(
-        instituteId: classItem.instituteId,
-        classId: classItem.id,
-        studentId: student.id,
-        sessionDate: DateTime.now(),
-        sessionStartTime: slot.startTime,
+    // Ask for over-limit approval BEFORE calling the API.
+    bool allowOverLimit = false;
+
+    if (session.graceExceeded) {
+      final approval = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Entry Limit Exceeded'),
+          content: Text(
+            session.paymentNote.isNotEmpty ? session.paymentNote : 'The student has exceeded the allowed unpaid entry limit. Do you want to allow entry?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Allow Entry'),
+            ),
+          ],
+        ),
       );
 
-      await attendanceProvider.checkIn(record);
+      if (approval != true || !mounted) return;
+
+      allowOverLimit = true;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final result = await context.read<AttendanceProvider>().apiCheckIn(
+        qrCode: _qrController.text.trim(),
+        studentId: student.studentId,
+        classSessionId: session.classSessionId,
+        allowOverLimit: allowOverLimit,
+      );
 
       if (!mounted) return;
 
       setState(() {
-        _selectedClass = null;
-        _selectedSlot = null;
+        _selectedStudent = null;
+        _selectedSession = null;
+        _qrController.clear();
+        _isSubmitting = false;
       });
 
       await AppMessageDialog.show(
         context,
         title: 'Entry Recorded',
-        message: '${student.name} successfully entered ${classItem.name}.',
+        message:
+            '${result.studentName} successfully entered ${result.className}.',
         type: AppMessageType.success,
       );
     } catch (e) {
       if (!mounted) return;
 
+      setState(() => _isSubmitting = false);
+
       await AppMessageDialog.show(
         context,
         title: 'Attendance Failed',
         message: 'Unable to record attendance:\n$e',
+        type: AppMessageType.error,
+      );
+    }
+  }
+
+  Future<void> _confirmStudentExit() async {
+    final student = _selectedStudent;
+    final session = _selectedSession;
+
+    if (student == null || session == null) return;
+
+    if (!session.alreadyInside) {
+      await AppMessageDialog.show(
+        context,
+        title: 'Not Checked In',
+        message: 'This student is not currently inside this class.',
+        type: AppMessageType.info,
+      );
+      return;
+    }
+
+    final shouldConfirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm Student Exit'),
+        content: Text(
+          'Student: ${student.fullName}\n'
+          'Class: ${session.className}\n\n'
+          'Record this student as checked out?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm Exit'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldConfirm != true || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      await context.read<AttendanceProvider>().apiCheckOut(
+        qrCode: _qrController.text.trim(),
+        studentId: student.studentId,
+        reason: 'Other',
+        remarks: 'Student checked out through attendance screen',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _selectedStudent = null;
+        _selectedSession = null;
+        _qrController.clear();
+        _isSubmitting = false;
+      });
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Exit Recorded',
+        message: '${student.fullName} successfully checked out.',
+        type: AppMessageType.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _isSubmitting = false);
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Exit Failed',
+        message: 'Unable to record checkout:\n$e',
         type: AppMessageType.error,
       );
     }
@@ -242,133 +324,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  List<({InstituteClass classItem, ClassSlot slot})> _getEligibleSessions() {
-    if (_selectedStudent == null) return [];
-
-    // final classProvider = context.read<ClassProvider>();
-    final enrollmentProvider = context.read<EnrollmentProvider>();
-    final attendanceProvider = context.read<AttendanceProvider>();
-
-    final now = DateTime.now();
-
-    // Find classes in which the selected student is enrolled.
-    final enrolledClassIds = enrollmentProvider.enrollments
-        .where(
-          (enrollment) =>
-              enrollment.studentId == _selectedStudent!.studentId &&
-              enrollment.status.toLowerCase() == 'enrolled',
-        )
-        .map((enrollment) => enrollment.classId)
-        .toSet();
-
-    final eligibleSessions = <({InstituteClass classItem, ClassSlot slot})>[];
-
-    // Reuse the existing schedule method from the Classes tab.
-    final todaySessions = _getScheduledClassesForDate(now);
-
-    for (final session in todaySessions) {
-      final classItem = session.classItem;
-      final slot = session.slot;
-
-      // 1. Student must be enrolled.
-
-      if (classItem.apiId == null ||
-          !enrolledClassIds.contains(classItem.apiId)) {
-        continue;
-      }
-
-      // 2. Validate the scheduled start time.
-      final parts = slot.startTime.split(':');
-
-      if (parts.length != 2) continue;
-
-      final hour = int.tryParse(parts[0]);
-      final minute = int.tryParse(parts[1]);
-
-      if (hour == null ||
-          minute == null ||
-          hour < 0 ||
-          hour > 23 ||
-          minute < 0 ||
-          minute > 59) {
-        continue;
-      }
-
-      final classStart = DateTime(now.year, now.month, now.day, hour, minute);
-
-      // 3. Apply the approved ±1-hour entry window.
-      final allowedStart = classStart.subtract(const Duration(hours: 1));
-
-      final allowedEnd = classStart.add(const Duration(hours: 1));
-
-      final isWithinWindow =
-          !now.isBefore(allowedStart) && !now.isAfter(allowedEnd);
-
-      if (!isWithinWindow) {
-        continue;
-      }
-
-      // 4. Exclude completed sessions.
-      final isEnded = attendanceProvider.isSessionEnded(
-        instituteId: classItem.instituteId,
-        classId: classItem.id,
-        date: now,
-        startTime: slot.startTime,
-      );
-
-      if (isEnded) {
-        continue;
-      }
-
-      eligibleSessions.add(session);
-    }
-
-    return eligibleSessions;
-  }
-
-  List<({InstituteClass classItem, ClassSlot slot})>
-  _getScheduledClassesForDate(DateTime date) {
-    final classes = context.read<ClassProvider>().allClasses;
-
-    final scheduledClasses = <({InstituteClass classItem, ClassSlot slot})>[];
-
-    for (final classItem in classes) {
-      final selectedDay = DateTime(date.year, date.month, date.day);
-
-      final classStartDate = DateTime(
-        classItem.startDate.year,
-        classItem.startDate.month,
-        classItem.startDate.day,
-      );
-
-      if (selectedDay.isBefore(classStartDate)) {
-        continue;
-      }
-
-      if (classItem.endDate != null) {
-        final classEndDate = DateTime(
-          classItem.endDate!.year,
-          classItem.endDate!.month,
-          classItem.endDate!.day,
-        );
-
-        if (selectedDay.isAfter(classEndDate)) {
-          continue;
-        }
-      }
-
-      for (final slot in classItem.slots) {
-        if (slot.weekday == selectedDay.weekday) {
-          scheduledClasses.add((classItem: classItem, slot: slot));
-        }
-      }
-    }
-
-    scheduledClasses.sort(
-      (a, b) => a.slot.startTime.compareTo(b.slot.startTime),
-    );
-
-    return scheduledClasses;
+  List<EligibleAttendanceSession> _getEligibleSessions() {
+    return _selectedStudent?.eligibleClasses ?? <EligibleAttendanceSession>[];
   }
 
   String _formatSelectedDate(DateTime date) {
@@ -408,22 +365,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]} ${date.year}';
 
     return isToday ? '$formattedDate · Today' : formattedDate;
-  }
-
-  String _formatClassTime(String time) {
-    final parts = time.split(':');
-
-    if (parts.length != 2) return time;
-
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-
-    if (hour == null || minute == null) return time;
-
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour % 12 == 0 ? 12 : hour % 12;
-
-    return '$displayHour:${minute.toString().padLeft(2, '0')} $period';
   }
 
   Widget _buildTab({required String title, required int index}) {
@@ -593,6 +534,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ),
           ),
 
+          if (_isScanning)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            ),
+
           if (_studentSearchError != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -622,118 +571,47 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Student name
                         Text(
-                          _selectedStudent!.name,
+                          _selectedStudent!.fullName,
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: 4),
+                        Text('Student No: ${_selectedStudent!.studentNo}'),
+                        Text('Student Code: ${_selectedStudent!.studentCode}'),
+                        Text('Student Status: ${_selectedStudent!.status}'),
 
-                        // Student code and grade
-                        Text(_selectedStudent!.studentCode),
-                        Text(_selectedStudent!.grade),
-
-                        const SizedBox(height: 6),
-
-                        //  Active / Inactive Attendance Status widget
-                        Consumer<AttendanceProvider>(
-                          builder: (context, attendanceProvider, child) {
-                            final activeAttendance = attendanceProvider
-                                .getActiveAttendance(
-                                  instituteId: _selectedStudent!.instituteId,
-                                  studentId: _selectedStudent!.id,
-                                );
-
-                            final isActive = activeAttendance != null;
-
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isActive
-                                    ? const Color(0xFFE8F5E9)
-                                    : const Color(0xFFF5F5F5),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                isActive ? 'Active' : 'Inactive',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: isActive
-                                      ? Colors.green
-                                      : AppColors.authIcon,
-                                ),
-                              ),
-                            );
-                          },
+                        Text(
+                          'Attendance Status: ${_selectedStudent!.eligibleClasses.any((session) => session.alreadyInside) ? 'Currently Inside' : 'Not Currently Inside'}',
+                          style: TextStyle(
+                            color:
+                                _selectedStudent!.eligibleClasses.any(
+                                  (session) => session.alreadyInside,
+                                )
+                                ? Colors.green
+                                : AppColors.authIcon,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-
-                        // ADD ENROLLED CLASSES HERE
                         const SizedBox(height: 12),
-
                         const Text(
-                          'Enrolled Classes',
+                          'Payment Information',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.authHeading,
                           ),
                         ),
-
-                        const SizedBox(height: 5),
-
-                        Consumer<EnrollmentProvider>(
-                          builder: (context, enrollmentProvider, child) {
-                            final studentEnrollments = enrollmentProvider
-                                .enrollments
-                                .where(
-                                  (enrollment) =>
-                                      enrollment.studentId ==
-                                          _selectedStudent!.studentId &&
-                                      enrollment.status.toLowerCase() ==
-                                          'enrolled',
-                                )
-                                .toList();
-
-                            if (studentEnrollments.isEmpty) {
-                              return const Text(
-                                'No enrolled classes found.',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.authIcon,
-                                ),
-                              );
-                            }
-
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: studentEnrollments.map((enrollment) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 5),
-                                  child: Text(
-                                    '• ${enrollment.className}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.authIcon,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            );
-                          },
-                        ),
+                        Text('Due: ${_selectedStudent!.totalDue}'),
+                        Text('Overdue: ${_selectedStudent!.totalOverdue}'),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+
             const SizedBox(height: 20),
 
             // Enrolled and available classes
@@ -744,8 +622,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
             const SizedBox(height: 10),
 
-            Consumer<AttendanceProvider>(
-              builder: (context, attendanceProvider, child) {
+            Builder(
+              builder: (context) {
                 final eligibleSessions = _getEligibleSessions();
 
                 if (eligibleSessions.isEmpty) {
@@ -756,30 +634,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       color: const Color(0xFFFFEBEE),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.info_outline, color: Colors.red),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'No eligible classes available at this time.',
-                            style: TextStyle(fontSize: 12, color: Colors.red),
-                          ),
-                        ),
-                      ],
+                    child: const Text(
+                      'No eligible classes available at this time.',
+                      style: TextStyle(fontSize: 12, color: Colors.red),
                     ),
                   );
                 }
 
                 return Column(
                   children: eligibleSessions.map((session) {
-                    final classItem = session.classItem;
-                    final slot = session.slot;
-
                     final isSelected =
-                        _selectedClass?.id == classItem.id &&
-                        _selectedSlot?.startTime == slot.startTime &&
-                        _selectedSlot?.hallId == slot.hallId;
+                        _selectedSession?.classSessionId ==
+                        session.classSessionId;
+
+                    final alreadyInside = session.alreadyInside;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -789,36 +657,56 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       child: ListTile(
                         onTap: () {
                           setState(() {
-                            _selectedClass = classItem;
-                            _selectedSlot = slot;
+                            _selectedSession = session;
                           });
                         },
                         leading: Icon(
-                          isSelected
+                          alreadyInside
                               ? Icons.check_circle
+                              : isSelected
+                              ? Icons.radio_button_checked
                               : Icons.radio_button_unchecked,
-                          color: isSelected
+                          color: alreadyInside
+                              ? Colors.green
+                              : isSelected
                               ? AppColors.primary
                               : AppColors.authIcon,
                         ),
                         title: Text(
-                          classItem.name,
+                          session.className,
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        subtitle: Text(
-                          '${_formatClassTime(slot.startTime)}'
-                          ' – ${_formatClassTime(slot.endTime)}'
-                          '\n${slot.hallName}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.authIcon,
-                          ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${session.teacherName}\n'
+                              '${session.hallName}\n'
+                              '${session.paymentNote}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.authIcon,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            if (alreadyInside)
+                              const Text(
+                                'Already Entered · Attendance recorded',
+                                style: TextStyle(
+                                  color: Colors.green,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
                         ),
                         isThreeLine: true,
-                        trailing: isSelected
+                        trailing: alreadyInside
+                            ? const Icon(Icons.verified, color: Colors.green)
+                            : isSelected
                             ? const Icon(
                                 Icons.check_circle,
                                 color: AppColors.primary,
@@ -833,20 +721,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 );
               },
             ),
-
-            // CONFIRM ENTRY BUTTON HERE
-            if (_isEntry &&
-                _selectedClass != null &&
-                _selectedSlot != null) ...[
+            // ENTRY / EXIT BUTTON
+            if (_selectedSession != null &&
+                ((_isEntry && !_selectedSession!.alreadyInside) ||
+                    (!_isEntry && _selectedSession!.alreadyInside))) ...[
               const SizedBox(height: 16),
-
               SizedBox(
                 width: double.infinity,
                 height: 44,
                 child: ElevatedButton.icon(
-                  onPressed: _confirmStudentEntry,
-                  icon: const Icon(Icons.login),
-                  label: const Text('Confirm Entry'),
+                  onPressed: _isSubmitting
+                      ? null
+                      : (_isEntry ? _confirmStudentEntry : _confirmStudentExit),
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(_isEntry ? Icons.login : Icons.logout),
+                  label: Text(
+                    _isSubmitting
+                        ? 'Processing...'
+                        : (_isEntry ? 'Confirm Entry' : 'Confirm Exit'),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -914,10 +815,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _buildClassesTab() {
-    return Consumer<ClassProvider>(
-      builder: (context, classProvider, child) {
-        final scheduledClasses = _getScheduledClassesForDate(_selectedDate);
-
+    return FutureBuilder<List<AttendanceSessionModel>>(
+      future: context.read<AttendanceProvider>().loadAttendanceSessions(
+        date: _selectedDate,
+      ),
+      builder: (context, snapshot) {
         return Column(
           children: [
             // Date navigation
@@ -938,7 +840,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       });
                     },
                   ),
-
                   Expanded(
                     child: Text(
                       _formatSelectedDate(_selectedDate),
@@ -950,7 +851,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                     ),
                   ),
-
                   IconButton(
                     icon: const Icon(
                       Icons.chevron_right,
@@ -970,17 +870,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
             const Divider(height: 1, color: AppColors.profileDivider),
 
-            // Scheduled classes
             Expanded(
-              child: classProvider.isLoading
+              child: snapshot.connectionState == ConnectionState.waiting
                   ? const Center(
                       child: CircularProgressIndicator(
                         color: AppColors.primary,
                       ),
                     )
-                  : classProvider.errorMessage != null
-                  ? Center(child: Text(classProvider.errorMessage!))
-                  : scheduledClasses.isEmpty
+                  : snapshot.hasError
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Unable to load classes.\n${snapshot.error}',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: () {
+                              setState(() {});
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : (snapshot.data ?? []).isEmpty
                   ? const Center(
                       child: Text(
                         'No classes scheduled for this date.',
@@ -992,17 +908,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),
-                      itemCount: scheduledClasses.length,
+                      itemCount: snapshot.data!.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
-                        final session = scheduledClasses[index];
-
-                        final classItem = session.classItem;
-                        final slot = session.slot;
-
-                        final teacherName = classItem.teachers.isNotEmpty
-                            ? classItem.teachers.first.name
-                            : 'No teacher assigned';
+                        final session = snapshot.data![index];
 
                         return Material(
                           color: AppColors.surface,
@@ -1025,7 +934,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 ),
                               ),
                               title: Text(
-                                classItem.name,
+                                session.className,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -1034,17 +943,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                               subtitle: Padding(
                                 padding: const EdgeInsets.only(top: 5),
                                 child: Text(
-                                  '${_formatClassTime(slot.startTime)}'
-                                  ' – ${_formatClassTime(slot.endTime)}'
-                                  ' · ${slot.hallName}'
-                                  ' · $teacherName'
-                                  ' · ${classItem.enrolledCount} enrolled',
+                                  '${session.classCode}\n'
+                                  '${session.teacherName} · '
+                                  '${session.hallName}\n'
+                                  '${session.status} · '
+                                  '${session.inside} inside / '
+                                  '${session.enrolled} enrolled',
                                   style: const TextStyle(
                                     fontSize: 11,
                                     color: AppColors.authIcon,
                                   ),
                                 ),
                               ),
+                              isThreeLine: true,
                               trailing: const Icon(
                                 Icons.chevron_right,
                                 size: 18,
@@ -1063,9 +974,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                         >.value(
                                           value: attendanceProvider,
                                           child: SessionRosterScreen(
-                                            classItem: classItem,
-                                            slot: slot,
-                                            sessionDate: _selectedDate,
+                                            session: session,
                                           ),
                                         ),
                                   ),

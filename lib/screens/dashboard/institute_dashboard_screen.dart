@@ -245,6 +245,8 @@ class InstituteDashboardScreen extends StatelessWidget {
                     stats: dashboard.stats['Tutes'] ?? [],
                   ),
 
+                  const SizedBox(height: 20),
+
                   // finance
                   DashboardSection(
                     title: 'Finance',
