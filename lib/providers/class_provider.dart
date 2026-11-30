@@ -9,10 +9,8 @@ class ClassProvider extends ChangeNotifier {
   final ClassApiService _apiService = ClassApiService();
   final ClassService _localService = ClassService();
 
-  // Existing legacy class list — retained for compatibility.
   List<InstituteClass> _classes = [];
 
-  // New API class list — uses backend data directly.
   List<ClassApiModel> _apiClasses = [];
 
   String _query = '';
@@ -39,7 +37,6 @@ class ClassProvider extends ChangeNotifier {
 
   List<InstituteClass> get allClasses => List.unmodifiable(_classes);
 
-  // Direct API-model data for the new Classes screen.
   List<ClassApiModel> get apiClasses => List.unmodifiable(_apiClasses);
 
   void searchClasses(String value) {
@@ -47,7 +44,6 @@ class ClassProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Existing loader — retained for screens using InstituteClass.
   Future<void> loadClasses(int instituteId) async {
     _instituteId = instituteId;
     _classes = [];
@@ -75,7 +71,6 @@ class ClassProvider extends ChangeNotifier {
     }
   }
 
-  // New loader — fetches ClassApiModel directly without converting it.
   Future<void> loadApiClasses() async {
     isApiLoading = true;
     apiErrorMessage = null;
@@ -93,7 +88,6 @@ class ClassProvider extends ChangeNotifier {
     }
   }
 
-  // Retained for compatibility with existing local workflows.
   Future<void> addClass(InstituteClass item) async {
     final created = await _localService.createClass(item);
 
@@ -103,7 +97,6 @@ class ClassProvider extends ChangeNotifier {
     }
   }
 
-  // Retained for screens that currently generate upcoming sessions locally.
   List<ClassSession> upcomingSessions(InstituteClass item, {int days = 28}) {
     final sessions = <ClassSession>[];
     final today = DateTime.now();

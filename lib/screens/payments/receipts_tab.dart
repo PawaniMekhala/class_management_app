@@ -149,9 +149,6 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to load receipt details: $error')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Error',

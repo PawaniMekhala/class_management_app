@@ -7,7 +7,6 @@ class StudentGuardianInput {
   final String? nic;
   final String? occupation;
 
-  // Retained for compatibility with your current form.
   final bool isPrimary;
   final bool isEmergency;
 
@@ -35,8 +34,6 @@ class StudentGuardianInput {
 }
 
 class StudentRegistrationInput {
-  // Retained for compatibility with your existing form.
-  // The selected institute is identified by the access token.
   final int instituteId;
 
   final String fullName;
@@ -61,7 +58,6 @@ class StudentRegistrationInput {
   final bool sendLoginSms;
   final List<StudentGuardianInput> guardians;
 
-  // Optional backend fields.
   final String? stream;
   final String? higherCourseType;
   final String? ageGroup;

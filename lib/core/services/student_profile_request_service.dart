@@ -26,8 +26,6 @@ class StudentProfileRequestService {
   ];
 
   Future<List<StudentProfileRequestModel>> getRequests(int instituteId) async {
-    // TO DO: BACKEND
-    // GET /api/institutes/{instituteId}/student-profile-requests
     await Future.delayed(const Duration(milliseconds: 300));
 
     return _demoRequests
@@ -40,13 +38,6 @@ class StudentProfileRequestService {
     required int requestId,
     required bool approve,
   }) async {
-    // TO DO: BACKEND
-    // POST /api/institutes/{instituteId}/student-profile-requests/{requestId}/review
-    // Body: { "decision": "approved" } or { "decision": "rejected" }
-    //
-    // The backend must authorize the admin, validate the request,
-    // and apply approved changes atomically with the status update.
-
     await Future.delayed(const Duration(milliseconds: 350));
 
     final request = _demoRequests.firstWhere(

@@ -38,9 +38,6 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
 
       if (!context.mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Enrollment status updated')),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Success',
@@ -50,9 +47,6 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
     } catch (e) {
       if (!context.mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to update enrollment: $e')),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Error',

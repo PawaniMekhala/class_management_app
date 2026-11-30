@@ -22,10 +22,8 @@ class TuteProvider extends ChangeNotifier {
   bool isDistributionLoading = false;
   bool isPendingLoading = false;
 
-  // Error for the main Tutes/materials list.
   String? errorMessage;
 
-  // Errors belonging to other API sections.
   String? operationErrorMessage;
   String? rosterErrorMessage;
   String? distributionErrorMessage;
@@ -54,7 +52,6 @@ class TuteProvider extends ChangeNotifier {
         .toList();
   }
 
-  // MATERIALS
   Future<void> loadTutes(
     int instituteId, {
     String? classId,
@@ -203,7 +200,6 @@ class TuteProvider extends ChangeNotifier {
     }
   }
 
-  // MATERIAL FILES
   Future<void> uploadFile({
     required String materialId,
     required Uint8List fileBytes,
@@ -263,12 +259,10 @@ class TuteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // STUDENT MATERIALS
   Future<Map<String, dynamic>> getStudentMaterials({required String query}) {
     return _service.getStudentMaterials(query: query);
   }
 
-  // INDIVIDUAL DISTRIBUTION
   Future<Map<String, dynamic>> distributeTute({
     required String materialId,
     String? studentId,
@@ -298,7 +292,6 @@ class TuteProvider extends ChangeNotifier {
     }
   }
 
-  // ROSTER
   Future<void> loadRoster({
     required String materialId,
     String? classSessionId,
@@ -326,7 +319,6 @@ class TuteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // BULK DISTRIBUTION
   Future<Map<String, dynamic>> bulkDistribute({
     required String materialId,
     String? classSessionId,
@@ -359,7 +351,6 @@ class TuteProvider extends ChangeNotifier {
     }
   }
 
-  // DISTRIBUTION HISTORY
   Future<void> loadDistributions({
     String? materialId,
     String? studentId,
@@ -390,7 +381,6 @@ class TuteProvider extends ChangeNotifier {
     }
   }
 
-  // PENDING MATERIALS
   Future<void> loadPendingMaterials() async {
     isPendingLoading = true;
     pendingErrorMessage = null;
@@ -407,9 +397,6 @@ class TuteProvider extends ChangeNotifier {
     }
   }
 
-  // REISSUE REQUESTS
-
-  // REISSUE REQUESTS
   Future<String> requestReissue({
     required String distributionId,
     required String reason,
@@ -426,14 +413,10 @@ class TuteProvider extends ChangeNotifier {
         reason: reason,
       );
 
-      // Refresh the relevant distribution history.
-      // Do not treat a refresh failure as a failed reissue request.
       if (materialId != null && materialId.trim().isNotEmpty) {
         try {
           await loadDistributions(materialId: materialId, studentId: studentId);
-        } catch (_) {
-          // The reissue API may already have succeeded.
-        }
+        } catch (_) {}
       }
 
       return message;

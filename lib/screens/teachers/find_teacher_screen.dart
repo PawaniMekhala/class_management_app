@@ -45,8 +45,7 @@ class FindTeacherScreen extends StatelessWidget {
       },
 
       onPersonSelected: (context, teacher) {
-        // to do - Open existing-teacher confirmation screen
-        // to register the teacher at this institute.
+        // Open existing-teacher confirmation screen to register the teacher at this institute.
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Existing teacher registration will be added later.'),

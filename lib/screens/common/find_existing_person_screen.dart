@@ -45,10 +45,8 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
   Future<void> _search(String query) async {
     final text = query.trim();
 
-    // Identify the latest search request.
     final requestVersion = ++_searchVersion;
 
-    // Empty input: clear previous results.
     if (text.isEmpty) {
       setState(() {
         _isSearching = false;
@@ -58,7 +56,6 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
       return;
     }
 
-    // Student search requires at least 2 characters.
     if (widget.enableQrScanner && text.length < 2) {
       setState(() {
         _isSearching = false;
@@ -66,9 +63,6 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
         _results = [];
       });
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Enter at least 2 characters to search.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Search Required',
@@ -78,7 +72,6 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
       return;
     }
 
-    // Start loading.
     setState(() {
       _isSearching = true;
       _hasSearched = false;
@@ -86,10 +79,8 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
     });
 
     try {
-      // Call the API only once.
       final results = await widget.onSearch(text);
 
-      // Ignore old responses.
       if (!mounted || requestVersion != _searchVersion) {
         return;
       }
@@ -103,11 +94,6 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
         return;
       }
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(error.toString().replaceFirst('Exception: ', '')),
-      //   ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Search Failed',
@@ -180,7 +166,6 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
                   size: 19,
                 ),
 
-                // Show QR scanner only for students.
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -228,7 +213,6 @@ class _FindExistingPersonScreenState extends State<FindExistingPersonScreen> {
 
             const SizedBox(height: 25),
 
-            // Reuse the existing primary button.
             PrimaryButton(
               text: widget.registerButtonText,
               icon: Icons.person_add_alt_1,

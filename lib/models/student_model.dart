@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 class StudentModel {
-  // Existing fields used by UI.
+  // Existing demo fields
   final int id;
   final int instituteId;
   final String name;
@@ -14,7 +14,7 @@ class StudentModel {
   final String? nic;
   final String? qrCode;
 
-  // Backend identifiers and additional data.
+  // Backend identifiers
   final String? studentId;
   final String? instituteStudentId;
   final String? accountId;

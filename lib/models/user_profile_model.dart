@@ -17,7 +17,6 @@ class UserProfileModel {
 
     final imagePath = path.trim();
 
-    // Already a complete URL.
     final uri = Uri.tryParse(imagePath);
 
     if (uri != null &&
@@ -26,8 +25,6 @@ class UserProfileModel {
       return imagePath;
     }
 
-    // Relative image path.
-    // TO DO: Confirm the public image base URL with backend developer.
     return null;
   }
 

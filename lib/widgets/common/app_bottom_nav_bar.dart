@@ -48,8 +48,7 @@ class AppBottomNavBar extends StatelessWidget {
               selectedIcon: Icons.person,
               label: 'Profile',
 
-              // Show profile picture if available.
-              // Otherwise show the default person icon.
+              // Show profile picture if available. Otherwise show the default person icon.
               customIcon:
                   (profilePhotoBytes != null &&
                           profilePhotoBytes!.isNotEmpty) ||

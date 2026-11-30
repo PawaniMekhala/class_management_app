@@ -99,12 +99,6 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
     }
 
     if (mounted) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      // const SnackBar(
-      //   content: Text('Staff details updated successfully.'),
-      //   backgroundColor: Colors.green,
-      // ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -168,17 +162,6 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
           : provider.errorMessage ?? 'Unable to update staff status.',
       type: success ? AppMessageType.success : AppMessageType.error,
     );
-
-    // ScaffoldMessenger.of(context).showSnackBar(
-    //   SnackBar(
-    //     content: Text(
-    //       success
-    //           ? '${_staff.name} has been $newStatus successfully.'
-    //           : provider.errorMessage ?? 'Unable to update staff status.',
-    //     ),
-    //     backgroundColor: success ? Colors.green : Colors.red,
-    //   ),
-    // );
   }
 
   Future<void> _resetPassword() async {
@@ -215,14 +198,6 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
     setState(() => _isResettingPassword = false);
 
     if (result == null) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(
-      //       provider.errorMessage ?? 'Unable to reset staff password.',
-      //     ),
-      //     backgroundColor: Colors.red,
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Password Reset Failed',
@@ -302,9 +277,7 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
                         'Temporary Password: $temporaryPassword',
                   ),
                 );
-                // ScaffoldMessenger.of(context).showSnackBar(
-                //   const SnackBar(content: Text('Credentials copied.')),
-                // );
+
                 if (!mounted) return;
 
                 await AppMessageDialog.show(
@@ -407,22 +380,6 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
                     ),
                     child: Column(
                       children: [
-                        // CircleAvatar(
-                        //   radius: 32,
-                        //   backgroundColor: AppColors.primary.withValues(
-                        //     alpha: 0.10,
-                        //   ),
-                        //   child: Text(
-                        //     _staff.name.isNotEmpty
-                        //         ? _staff.name[0].toUpperCase()
-                        //         : '?',
-                        //     style: const TextStyle(
-                        //       fontSize: 24,
-                        //       fontWeight: FontWeight.w600,
-                        //       color: AppColors.primary,
-                        //     ),
-                        //   ),
-                        // ),
                         const SizedBox(height: 12),
                         Text(
                           _staff.name,

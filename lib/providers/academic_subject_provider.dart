@@ -76,14 +76,9 @@ class AcademicSubjectProvider extends ChangeNotifier {
     if (_currentInstituteId != null) {
       await loadSubjects(_currentInstituteId!);
     }
-
-    // Refresh later when create/update API is added
-    // because subject no longer contains instituteId.
   }
 
   Future<void> deleteSubject(int instituteId, String subjectId) async {
     await _service.deleteSubject(instituteId, subjectId);
-
-    // Refresh later when delete API is added.
   }
 }

@@ -13,6 +13,7 @@ import 'history_tab.dart';
 import 'pending_tab.dart';
 import 'reissue_tab.dart';
 import 'tute_details_screen.dart';
+import '../../providers/selected_institute_provider.dart';
 
 class TutesScreen extends StatefulWidget {
   const TutesScreen({super.key});
@@ -45,7 +46,9 @@ class _TutesScreenState extends State<TutesScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      const instituteId = 1;
+      final instituteId = context
+          .read<SelectedInstituteProvider>()
+          .selectedInstituteId;
 
       context.read<TuteProvider>().loadTutes(instituteId);
       context.read<ClassProvider>().loadApiClasses();
@@ -93,6 +96,9 @@ class _TutesScreenState extends State<TutesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canCreateTute = context
+        .watch<SelectedInstituteProvider>()
+        .canCreateModule('Materials');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -126,7 +132,7 @@ class _TutesScreenState extends State<TutesScreen> {
           ),
         ],
       ),
-      floatingActionButton: _selectedTab == 0
+      floatingActionButton: _selectedTab == 0 && canCreateTute
           ? FloatingActionButton.extended(
               onPressed: () {
                 final classProvider = context.read<ClassProvider>();
@@ -368,7 +374,11 @@ class _TutesScreenState extends State<TutesScreen> {
                         if (!mounted || result == null) return;
 
                         // Refresh the Tutes list.
-                        await currentTuteProvider.loadTutes(1);
+                        final instituteId = this.context
+                            .read<SelectedInstituteProvider>()
+                            .selectedInstituteId;
+
+                        await currentTuteProvider.loadTutes(instituteId);
 
                         if (!mounted) return;
 

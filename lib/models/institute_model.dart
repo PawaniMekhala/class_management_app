@@ -9,7 +9,6 @@ class InstituteModel {
   final String role;
   final String company;
 
-  // Required when calling SelectInstitute API.
   final String? accessType;
 
   final String? roleCode;

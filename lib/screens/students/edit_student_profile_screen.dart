@@ -242,9 +242,6 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
       'medium': _medium,
       'schoolName': _school.text.trim(),
 
-      // Education-specific fields.
-      // Preserve existing values when they become available
-      // in the StudentDetailModel.
       'stream': null,
       'higherCourseType': null,
       'ageGroup': null,
@@ -269,8 +266,7 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
       'admissionDate': _formatApiDate(_admissionDate),
       'registrationFee': double.tryParse(_fee.text.trim()),
 
-      // Guardian information is intentionally excluded for now.
-      // We must confirm how the backend handles existing guardians.
+      // Guardian information
       'sendCredentialsBySms': false,
     };
   }
@@ -757,16 +753,13 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   Future<void> _saveStudentChanges() async {
     if (_isSaving || _isUploadingPhoto) return;
 
-    // Validate the form before saving.
     if (!_validateStudentUpdate()) return;
 
     setState(() => _isSaving = true);
 
     try {
-      // Build the update request.
       final studentData = _buildStudentUpdateData();
 
-      // Send the request to Student/Update API.
       await _studentUpdateService.updateStudent(studentData: studentData);
 
       if (!mounted) return;

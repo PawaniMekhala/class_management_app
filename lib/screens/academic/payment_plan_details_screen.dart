@@ -76,12 +76,10 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
         _apiOriginal = plan;
 
-        // Load discounts returned by the API.
         _discounts
           ..clear()
           ..addAll(plan.discounts);
 
-        // Load installment amounts returned by the API.
         _syncInstallmentFields(plan.installments.length);
 
         for (var i = 0; i < plan.installments.length; i++) {
@@ -154,9 +152,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
       setState(() => _isLoading = false);
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to load payment plan: $error')),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Error',
@@ -725,13 +720,8 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   Future<void> _save() async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    // The API does not currently support Other payments.
+    // currently does not support Other payments.
     if (_type == 'other') {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(
-      //     content: Text('Other payment plans are not currently supported.'),
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Information',
@@ -744,11 +734,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     final teacher = double.tryParse(_teacherShare.text) ?? 0;
 
     if (teacher < 0 || teacher > 100) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(
-      //     content: Text('Teacher percentage must be between 0 and 100.'),
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Invalid Value',
@@ -760,9 +745,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     if (_type == 'time_based' &&
         _paymentDue == 'Specific date' &&
         _dueDate == null) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Select a payment due date.')),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Missing Information',
@@ -776,9 +758,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       final days = int.tryParse(_customPeriod.text.trim());
 
       if (days == null || days <= 0) {
-        // ScaffoldMessenger.of(context).showSnackBar(
-        //   const SnackBar(content: Text('Enter a valid custom period in days.')),
-        // );
         await AppMessageDialog.show(
           context,
           title: 'Invalid Value',
@@ -822,13 +801,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
         );
 
         if ((total - amount).abs() > 0.01) {
-          // ScaffoldMessenger.of(context).showSnackBar(
-          //   const SnackBar(
-          //     content: Text(
-          //       'Installment amounts must equal the total course fee.',
-          //     ),
-          //   ),
-          // );
           await AppMessageDialog.show(
             context,
             title: 'Validation Error',
@@ -925,11 +897,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Payment plan saved successfully.')),
-      // );
-
-      // Navigator.pop(context, true);
       await AppMessageDialog.show(
         context,
         title: 'Success',
@@ -942,8 +909,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context)
-      //     .showSnackBar(SnackBar(content: Text('Unable to save: $error')));
       await AppMessageDialog.show(
         context,
         title: 'Save Failed',
@@ -992,8 +957,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
-      // ScaffoldMessenger.of(context)
-      //     .showSnackBar(SnackBar(content: Text(error.toString())));
+
       await AppMessageDialog.show(
         context,
         title: 'Delete Failed',

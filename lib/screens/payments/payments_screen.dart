@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-// import '../../core/services/student_service.dart';
-// import '../../models/student_model.dart';
 import '../../widgets/common/student_search_field.dart';
 import 'student_payment_details_screen.dart';
 import '../../providers/payment_provider.dart';
@@ -112,22 +110,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
       });
     }
   }
-
-  // Future<void> _loadStudents() async {
-  //   try {
-  //     final students = await StudentService().getStudents(widget.instituteId);
-
-  //     if (!mounted) return;
-
-  //     setState(() {
-  //       _students = students;
-  //       _loading = false;
-  //     });
-  //   } catch (_) {
-  //     if (!mounted) return;
-  //     setState(() => _loading = false);
-  //   }
-  // }
 
   @override
   void dispose() {
@@ -268,25 +250,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           RefundsTab(instituteId: widget.instituteId),
         ],
       ),
-      // body: _loading
-      //     ? const Center(child: CircularProgressIndicator())
-      //     : TabBarView(
-      //         controller: _tabController,
-      //         children: [
-      //           _collectTab(),
-      //           ReceiptsTab(
-      //             key: ValueKey('${widget.instituteId}-$_receiptsRefreshKey'),
-      //             instituteId: widget.instituteId,
-      //           ),
-      //           OutstandingTab(
-      //             key: ValueKey(
-      //               '${widget.instituteId}-$_outstandingRefreshKey',
-      //             ),
-      //             instituteId: widget.instituteId,
-      //           ),
-      //           RefundsTab(instituteId: widget.instituteId),
-      //         ],
-      //       ),
     );
   }
 }

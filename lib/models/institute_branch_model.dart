@@ -31,7 +31,6 @@ class InstituteBranchModel {
     required this.createdDate,
   });
 
-  // Compatibility getters for existing display code.
   String get city => cityName;
   String get district => districtName;
 

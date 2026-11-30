@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/tute_provider.dart';
 
@@ -32,11 +33,15 @@ class _PendingTabState extends State<PendingTab> {
   }
 
   Future<void> _loadPending() async {
+    final canView = context.read<SelectedInstituteProvider>().canViewModule(
+      'Materials',
+    );
+
+    if (!canView) return;
+
     try {
       await context.read<TuteProvider>().loadPendingMaterials();
-    } catch (_) {
-      // The provider stores the API error for the screen to display.
-    }
+    } catch (_) {}
   }
 
   List<Map<String, dynamic>> _filterPending(List<Map<String, dynamic>> items) {
@@ -126,6 +131,15 @@ class _PendingTabState extends State<PendingTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canView = context.watch<SelectedInstituteProvider>().canViewModule(
+      'Materials',
+    );
+
+    if (!canView) {
+      return const Center(
+        child: Text('You do not have permission to view pending materials.'),
+      );
+    }
     return Consumer<TuteProvider>(
       builder: (context, provider, child) {
         final pendingItems = _filterPending(provider.pendingMaterials);

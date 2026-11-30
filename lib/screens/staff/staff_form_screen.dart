@@ -254,8 +254,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedRoleId == null || _selectedRoleId!.isEmpty) {
-      // ScaffoldMessenger.of(context)
-      //     .showSnackBar(const SnackBar(content: Text('Please select a role.')));
       await AppMessageDialog.show(
         context,
         title: 'Role Required',
@@ -317,12 +315,6 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
     if (success) {
       Navigator.pop(context, true);
     } else {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(provider.errorMessage ?? 'Unable to save staff.'),
-      //     backgroundColor: Colors.red,
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Error',

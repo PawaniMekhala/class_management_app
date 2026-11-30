@@ -12,13 +12,10 @@ class LeaveAffectedClassModel {
   final String hallName;
   final int studentCount;
 
-  // Selected arrangement
   final LeaveClassAction action;
 
-  // Substitute option
   final int? substituteTeacherId;
 
-  // Move option
   final DateTime? movedDate;
   final String? movedStartTime;
   final String? movedEndTime;

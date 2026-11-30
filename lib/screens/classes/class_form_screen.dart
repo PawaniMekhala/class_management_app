@@ -78,7 +78,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   List<Map<String, dynamic>> get _filteredTeachers {
     if (_selectedSubjectId == null) return [];
 
-    // Find the selected subject from the Academic/Subjects API.
     final selectedSubject = _subjects.firstWhere(
       (subject) => subject['id']?.toString() == _selectedSubjectId,
       orElse: () => <String, dynamic>{},
@@ -264,7 +263,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         _loadingReferenceData = false;
       });
 
-      // Temporary debugging messages
       debugPrint('========== REFERENCE DATA CHECK ==========');
       debugPrint('Teachers loaded: ${_teachers.length}');
       debugPrint('Subjects loaded: ${_subjects.length}');
@@ -474,9 +472,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         .toList();
 
     if (activeHalls.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Add an active hall first.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'No Active Halls',
@@ -570,11 +565,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   final endMinutes = end.hour * 60 + end.minute;
 
                   if (endMinutes <= startMinutes) {
-                    // ScaffoldMessenger.of(context).showSnackBar(
-                    //   const SnackBar(
-                    //     content: Text('End time must be after start time.'),
-                    //   ),
-                    // );
                     AppMessageDialog.show(
                       dialogContext,
                       title: 'Invalid Time',
@@ -716,9 +706,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     if (_saving || !_formKey.currentState!.validate()) return;
 
     if (_slots.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Add at least one weekly slot.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Schedule Required',
@@ -729,9 +716,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     }
 
     if (_endDate != null && _endDate!.isBefore(_startDate)) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('End date cannot be before start date.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Invalid Date',
@@ -741,13 +725,9 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       return;
     }
 
-    // Confirm that all required API IDs are selected.
     if (_selectedGradeId == null ||
         _selectedSubjectId == null ||
         _selectedPaymentPlanId == null) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Please select all required details.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Missing Information',
@@ -804,15 +784,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(
-      //       _isEditMode
-      //           ? 'Class updated successfully.'
-      //           : 'Class created successfully.',
-      //     ),
-      //   ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -826,9 +797,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(SnackBar(content: Text('Unable to save class: $error')));
       AppMessageDialog.show(
         context,
         title: 'Save Failed',

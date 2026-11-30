@@ -233,17 +233,6 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 const SizedBox(height: 10),
 
-                // Center(
-                //   child: ProfileAvatar(
-                //     photoUrl: profile.photoUrl,
-                //     photoBytes: context
-                //         .watch<ProfileProvider>()
-                //         .profilePhotoBytes,
-                //     radius: 34,
-                //     showCameraIcon: true,
-                //     onTap: () => _changePhoto(context),
-                //   ),
-                // ),
                 Center(
                   child: Stack(
                     alignment: Alignment.center,

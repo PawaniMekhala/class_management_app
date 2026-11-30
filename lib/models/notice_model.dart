@@ -11,7 +11,6 @@ class NoticeModel {
     required this.count,
   });
 
-  // Convert API JSON into a NoticeModel
   factory NoticeModel.fromJson(Map<String, dynamic> json) {
     return NoticeModel(
       id: json['id'] as int,

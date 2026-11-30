@@ -462,7 +462,6 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
             ),
             const SizedBox(height: 12),
 
-            // Classes are loaded from the backend API.
             Consumer<ClassProvider>(
               builder: (context, classProvider, child) {
                 final classes = classProvider.apiClasses

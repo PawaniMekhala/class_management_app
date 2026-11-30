@@ -48,9 +48,6 @@ class TeacherDetailService {
 
       final decoded = jsonDecode(response.body);
 
-      // if (decoded['isSuccess'] != true) {
-      //   throw Exception(decoded['message']);
-      // }
       if (response.statusCode < 200 ||
           response.statusCode >= 300 ||
           decoded['isSuccess'] != true) {

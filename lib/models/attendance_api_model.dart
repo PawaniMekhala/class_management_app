@@ -1,12 +1,9 @@
 // import 'package:flutter/foundation.dart';
 
-/// Converts API date values safely.
 DateTime? _parseAttendanceDate(dynamic value) {
   if (value == null || value.toString().isEmpty) return null;
   return DateTime.tryParse(value.toString());
 }
-
-/// ==================== SCAN STUDENT RESPONSE ====================
 
 class AttendanceScanModel {
   final bool valid;
@@ -56,8 +53,6 @@ class AttendanceScanModel {
     );
   }
 }
-
-/// ==================== ELIGIBLE CLASS SESSION ====================
 
 class EligibleAttendanceSession {
   final String classSessionId;
@@ -121,8 +116,6 @@ class EligibleAttendanceSession {
   }
 }
 
-/// ==================== CHECK-IN RESPONSE ====================
-
 class AttendanceCheckInModel {
   final String attendanceId;
   final String studentName;
@@ -167,8 +160,6 @@ class AttendanceCheckInModel {
   }
 }
 
-/// ==================== CHECK-OUT RESPONSE ====================
-
 class AttendanceCheckOutModel {
   final String attendanceId;
   final String studentName;
@@ -200,8 +191,6 @@ class AttendanceCheckOutModel {
     );
   }
 }
-
-/// ==================== SESSION MODEL ====================
 
 class AttendanceSessionModel {
   final String classSessionId;
@@ -268,8 +257,6 @@ class AttendanceSessionModel {
   }
 }
 
-/// ==================== SESSION ROSTER MODEL ====================
-
 class AttendanceRosterStudentModel {
   final String? attendanceId;
   final String studentId;
@@ -323,8 +310,6 @@ class AttendanceRosterStudentModel {
   }
 }
 
-/// ==================== ATTENDANCE HISTORY SUMMARY ====================
-
 class AttendanceHistoryModel {
   final int total;
   final int attended;
@@ -353,8 +338,6 @@ class AttendanceHistoryModel {
     );
   }
 }
-
-/// ==================== COMMON HELPERS ====================
 
 int _toInt(dynamic value) {
   if (value is int) return value;

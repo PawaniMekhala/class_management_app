@@ -88,9 +88,6 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(const SnackBar(content: Text('Unable to load subject.')));
       await AppMessageDialog.show(
         context,
         title: 'Load Failed',
@@ -108,10 +105,6 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     if (_educationCategory == null) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Select education category.')),
-      // );
-      // return;
       await AppMessageDialog.show(
         context,
         title: 'Missing Information',
@@ -274,14 +267,6 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // final academicProvider = context.watch<AcademicSubjectProvider>();
-
-    // final educationCategories = academicProvider.allSubjects
-    //     .map((subject) => subject.educationCategory)
-    //     .where((category) => category.isNotEmpty)
-    //     .toSet()
-    //     .toList();
-
     const allEducationCategories = [
       'Nursery',
       'Primary',
@@ -294,7 +279,6 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
         ? ['Higher']
         : allEducationCategories;
 
-    // Keep the selected category available while the API data loads.
     if (_educationCategory != null &&
         _educationCategory!.isNotEmpty &&
         !educationCategories.contains(_educationCategory)) {
@@ -389,11 +373,7 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                       // value: _isModule,
                       value: _subjectType == 'Module',
                       activeThumbColor: AppColors.primary,
-                      // onChanged: (value) {
-                      //   setState(() {
-                      //     _subjectType = value ? 'Module' : 'Subject';
-                      //   });
-                      // },
+
                       onChanged: (value) {
                         setState(() {
                           _subjectType = value ? 'Module' : 'Subject';

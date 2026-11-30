@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+// import 'package:provider/provider.dart';
 // import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+// import 'package:google_sign_in/google_sign_in.dart';
 
-import '../../providers/theme_provider.dart';
+// import '../../providers/theme_provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
@@ -30,9 +30,9 @@ class _SignInScreenState extends State<SignInScreen> {
   final AuthService _authService = AuthService();
   final TokenStorageService _tokenStorageService = TokenStorageService();
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  // final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
-  bool _googleSignInInitialized = false;
+  // bool _googleSignInInitialized = false;
 
   bool _obscurePassword = true;
   bool _isLoggingIn = false;
@@ -172,112 +172,112 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> _googleLogin() async {
-    if (_isLoggingIn) return;
+  // Future<void> _googleLogin() async {
+  //   if (_isLoggingIn) return;
 
-    setState(() {
-      _isLoggingIn = true;
-    });
+  //   setState(() {
+  //     _isLoggingIn = true;
+  //   });
 
-    try {
-      // Initialize Google Sign-In once.
-      if (!_googleSignInInitialized) {
-        await _googleSignIn.initialize(
-          serverClientId: '214235151824-aaqiu7d962l82r4pv3nva7innnpke74id.apps.googleusercontent.com',
-        );
+  //   try {
+  //     // Initialize Google Sign-In once.
+  //     if (!_googleSignInInitialized) {
+  //       await _googleSignIn.initialize(
+  //         serverClientId: '214235151824-aaqiu7d962l82r4pv3nva7innnpke74id.apps.googleusercontent.com',
+  //       );
 
-        _googleSignInInitialized = true;
-      }
+  //       _googleSignInInitialized = true;
+  //     }
 
-      // Open Google account selection.
-      final googleUser = await _googleSignIn.authenticate();
+  //     // Open Google account selection.
+  //     final googleUser = await _googleSignIn.authenticate();
 
-      // Get Google ID token.
-      final googleAuth = googleUser.authentication;
-      final idToken = googleAuth.idToken;
+  //     // Get Google ID token.
+  //     final googleAuth = googleUser.authentication;
+  //     final idToken = googleAuth.idToken;
 
-      if (idToken == null || idToken.isEmpty) {
-        throw Exception('Unable to obtain Google authentication token.');
-      }
+  //     if (idToken == null || idToken.isEmpty) {
+  //       throw Exception('Unable to obtain Google authentication token.');
+  //     }
 
-      // Send Google token to IMS backend.
-      final result = await _authService.googleLogin(
-        idToken: idToken,
-        deviceName: 'Flutter Android App',
-      );
+  //     // Send Google token to IMS backend.
+  //     final result = await _authService.googleLogin(
+  //       idToken: idToken,
+  //       deviceName: 'Flutter Android App',
+  //     );
 
-      if (!mounted) return;
+  //     if (!mounted) return;
 
-      // Store account-level tokens.
-      await _tokenStorageService.clearTokens();
+  //     // Store account-level tokens.
+  //     await _tokenStorageService.clearTokens();
 
-      await _tokenStorageService.saveAccountTokens(
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-      );
+  //     await _tokenStorageService.saveAccountTokens(
+  //       accessToken: result.accessToken,
+  //       refreshToken: result.refreshToken,
+  //     );
 
-      await _tokenStorageService.saveTokens(
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-      );
+  //     await _tokenStorageService.saveTokens(
+  //       accessToken: result.accessToken,
+  //       refreshToken: result.refreshToken,
+  //     );
 
-      if (!mounted) return;
+  //     if (!mounted) return;
 
-      // Check password-change requirement.
-      if (result.mustChangePassword) {
-        _showMessage(
-          'Your account requires a password change before continuing.',
-          title: 'Password Change Required',
-          type: AppMessageType.info,
-        );
-        return;
-      }
+  //     // Check password-change requirement.
+  //     if (result.mustChangePassword) {
+  //       _showMessage(
+  //         'Your account requires a password change before continuing.',
+  //         title: 'Password Change Required',
+  //         type: AppMessageType.info,
+  //       );
+  //       return;
+  //     }
 
-      // Check institute access.
-      if (result.institutes.isEmpty) {
-        _showMessage(
-          'No accessible institutes were returned for this account.',
-          title: 'No Institutes Found',
-          type: AppMessageType.error,
-        );
-        return;
-      }
+  //     // Check institute access.
+  //     if (result.institutes.isEmpty) {
+  //       _showMessage(
+  //         'No accessible institutes were returned for this account.',
+  //         title: 'No Institutes Found',
+  //         type: AppMessageType.error,
+  //       );
+  //       return;
+  //     }
 
-      // Navigate to Select Institute.
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          settings: const RouteSettings(name: '/select-institute'),
-          builder: (context) => SelectInstituteScreen(
-            userName: result.fullName.isNotEmpty
-                ? result.fullName
-                : result.username,
-          ),
-        ),
-      );
-    } catch (error, stackTrace) {
-      debugPrint('========== GOOGLE SIGN IN ERROR ==========');
-      debugPrint('Error: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      debugPrint('==========================================');
+  //     // Navigate to Select Institute.
+  //     Navigator.push(
+  //       context,
+  //       MaterialPageRoute(
+  //         settings: const RouteSettings(name: '/select-institute'),
+  //         builder: (context) => SelectInstituteScreen(
+  //           userName: result.fullName.isNotEmpty
+  //               ? result.fullName
+  //               : result.username,
+  //         ),
+  //       ),
+  //     );
+  //   } catch (error, stackTrace) {
+  //     debugPrint('========== GOOGLE SIGN IN ERROR ==========');
+  //     debugPrint('Error: $error');
+  //     debugPrintStack(stackTrace: stackTrace);
+  //     debugPrint('==========================================');
 
-      if (!mounted) return;
+  //     if (!mounted) return;
 
-      final errorMessage = error.toString().replaceFirst('Exception: ', '');
+  //     final errorMessage = error.toString().replaceFirst('Exception: ', '');
 
-      _showMessage(
-        errorMessage,
-        title: 'Login Failed',
-        type: AppMessageType.error,
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoggingIn = false;
-        });
-      }
-    }
-  }
+  //     _showMessage(
+  //       errorMessage,
+  //       title: 'Login Failed',
+  //       type: AppMessageType.error,
+  //     );
+  //   } finally {
+  //     if (mounted) {
+  //       setState(() {
+  //         _isLoggingIn = false;
+  //       });
+  //     }
+  //   }
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -299,26 +299,26 @@ class _SignInScreenState extends State<SignInScreen> {
                   child: Column(
                     children: [
                       // Appearance icon
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: Consumer<ThemeProvider>(
-                          builder: (context, themeProvider, child) {
-                            return IconButton(
-                              tooltip: themeProvider.isDarkMode
-                                  ? 'Switch to light mode'
-                                  : 'Switch to dark mode',
-                              onPressed: themeProvider.toggleTheme,
-                              icon: Icon(
-                                themeProvider.isDarkMode
-                                    ? Icons.light_mode_outlined
-                                    : Icons.dark_mode_outlined,
-                                color: Theme.of(context).colorScheme.onSurface,
-                                size: 19,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+                      // Align(
+                      //   alignment: Alignment.topRight,
+                      //   child: Consumer<ThemeProvider>(
+                      //     builder: (context, themeProvider, child) {
+                      //       return IconButton(
+                      //         tooltip: themeProvider.isDarkMode
+                      //             ? 'Switch to light mode'
+                      //             : 'Switch to dark mode',
+                      //         onPressed: themeProvider.toggleTheme,
+                      //         icon: Icon(
+                      //           themeProvider.isDarkMode
+                      //               ? Icons.light_mode_outlined
+                      //               : Icons.dark_mode_outlined,
+                      //           color: Theme.of(context).colorScheme.onSurface,
+                      //           size: 19,
+                      //         ),
+                      //       );
+                      //     },
+                      //   ),
+                      // ),
 
                       const SizedBox(height: 62),
 
@@ -422,49 +422,49 @@ class _SignInScreenState extends State<SignInScreen> {
 
                       const SizedBox(height: 9),
 
-                      // Google sign-in placeholder
-                      SizedBox(
-                        width: double.infinity,
-                        height: 34,
-                        child: OutlinedButton(
-                          onPressed: _isLoggingIn ? null : _googleLogin,
+                      // // Google sign-in placeholder
+                      // SizedBox(
+                      //   width: double.infinity,
+                      //   height: 34,
+                      //   child: OutlinedButton(
+                      //     onPressed: _isLoggingIn ? null : _googleLogin,
 
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .surface,
-                            foregroundColor: Theme.of(context)
-                                .colorScheme
-                                .onSurface,
-                            side: BorderSide(color: AppColors.border),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            // children: [
-                            //   const FaIcon(
-                            //     FontAwesomeIcons.google,
-                            //     // color: Color(0xFF4285F4),
-                            //     size: 18,
-                            //   ),
-                            //   const SizedBox(width: 5),
-                            //   Flexible(
-                            //     child: Text(
-                            //       'Log In with Google',
-                            //       overflow: TextOverflow.ellipsis,
-                            //       style: AppTextStyles.caption.copyWith(
-                            //         fontSize: 10,
-                            //       ),
-                            //     ),
-                            //   ),
-                            // ],
-                          ),
-                        ),
-                      ),
+                      //     style: OutlinedButton.styleFrom(
+                      //       backgroundColor: Theme.of(context)
+                      //           .colorScheme
+                      //           .surface,
+                      //       foregroundColor: Theme.of(context)
+                      //           .colorScheme
+                      //           .onSurface,
+                      //       side: BorderSide(color: AppColors.border),
+                      //       shape: RoundedRectangleBorder(
+                      //         borderRadius: BorderRadius.circular(20),
+                      //       ),
+                      //     ),
+                      //     child: Row(
+                      //       mainAxisAlignment: MainAxisAlignment.center,
+                      //       // children: [
+                      //       //   const FaIcon(
+                      //       //     FontAwesomeIcons.google,
+                      //       //     // color: Color(0xFF4285F4),
+                      //       //     size: 18,
+                      //       //   ),
+                      //       //   const SizedBox(width: 5),
+                      //       //   Flexible(
+                      //       //     child: Text(
+                      //       //       'Log In with Google',
+                      //       //       overflow: TextOverflow.ellipsis,
+                      //       //       style: AppTextStyles.caption.copyWith(
+                      //       //         fontSize: 10,
+                      //       //       ),
+                      //       //     ),
+                      //       //   ),
+                      //       // ],
+                      //     ),
+                      //   ),
+                      // ),
 
-                      const SizedBox(height: 8),
+                      // const SizedBox(height: 8),
 
                       // Register institute placeholder
                       SizedBox(

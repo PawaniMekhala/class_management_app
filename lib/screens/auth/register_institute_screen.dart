@@ -60,22 +60,17 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
   String? _selectedDistrict;
   String? _selectedCity;
 
-  // Location API service
   final LocationService _locationService = LocationService();
 
-  // Districts and cities returned by the backend
   List<DistrictModel> _districts = [];
   List<CityModel> _cities = [];
 
-  // Loading states
   bool _isLoadingDistricts = false;
   bool _isLoadingCities = false;
 
-  // Error messages
   String? _districtError;
   String? _cityError;
 
-  // Prevent outdated city responses from replacing newer results
   int _cityRequestVersion = 0;
 
   bool _organizationExpanded = false;
@@ -83,7 +78,6 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
   bool _showConfirmPassword = false;
   bool _isSubmitting = false;
 
-  // Load districts when the registration screen opens
   @override
   void initState() {
     super.initState();
@@ -107,7 +101,6 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
     _loadDistricts();
   }
 
-  // Get districts from the backend API
   Future<void> _loadDistricts() async {
     setState(() {
       _isLoadingDistricts = true;
@@ -123,7 +116,6 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
         _districts = districts;
       });
 
-      // Preselect the branch's existing district and city in edit mode.
       final branch = widget.branchToEdit;
 
       if (branch != null &&
@@ -496,7 +488,6 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
       return;
     }
 
-    // Check every required field before calling the API.
     if (!_formKey.currentState!.validate()) {
       await AppMessageDialog.show(
         context,
@@ -558,7 +549,6 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
 
       if (!mounted) return;
 
-      // Return to the Sign In screen.
       Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
@@ -759,7 +749,6 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
                         ),
                       ),
 
-                    // Optional Organization section
                     if (!_isEditingBranch) ...[
                       const SizedBox(height: 14),
                       InkWell(
@@ -937,7 +926,7 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
                 ),
               ),
 
-              // Fixed registration button
+              // registration button
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: PrimaryButton(

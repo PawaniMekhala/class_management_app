@@ -8,7 +8,7 @@ class PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
 
-  // NEW: Optional icon
+  // Optional icon
   final IconData? icon;
 
   const PrimaryButton({

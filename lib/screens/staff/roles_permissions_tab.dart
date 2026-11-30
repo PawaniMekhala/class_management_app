@@ -57,7 +57,6 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
   int _getStaffCount(StaffRoleModel role) {
     final staffProvider = context.read<StaffProvider>();
 
-    // Count all staff, not just the currently searched results.
     return staffProvider.allStaff.where((member) {
       return member.instituteId == role.instituteId &&
           member.role.trim().toLowerCase() == role.name.trim().toLowerCase();

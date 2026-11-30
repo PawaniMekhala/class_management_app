@@ -105,7 +105,6 @@ class StudentProfileRequestProvider extends ChangeNotifier {
 
       if (_instituteId != instituteId) return false;
 
-      // Demo service has updated the request object.
       notifyListeners();
       return true;
     } catch (_) {

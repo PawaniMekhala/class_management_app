@@ -3,7 +3,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 class TokenStorageService {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
-  // Institute-level tokens (existing methods).
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
@@ -20,7 +19,6 @@ class TokenStorageService {
     return _storage.read(key: 'refresh_token');
   }
 
-  // Account-level tokens, kept for switching institutes.
   Future<void> saveAccountTokens({
     required String accessToken,
     required String refreshToken,
@@ -38,7 +36,6 @@ class TokenStorageService {
     return _storage.read(key: 'account_refresh_token');
   }
 
-  // Clear all authentication tokens on logout.
   Future<void> clearTokens() async {
     await _storage.delete(key: 'access_token');
     await _storage.delete(key: 'refresh_token');

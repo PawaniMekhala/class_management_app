@@ -63,7 +63,7 @@ class StudentProvider extends ChangeNotifier {
         return;
       }
 
-      // Backend already sorts students by name.
+      // sorts students by name.
       _students = result;
     } catch (error) {
       if (_currentInstituteId != instituteId ||
@@ -88,6 +88,4 @@ class StudentProvider extends ChangeNotifier {
     _searchDebounce?.cancel();
     super.dispose();
   }
-  // Later, after successful student registration,
-  // call loadStudents(instituteId) to refresh the list.
 }

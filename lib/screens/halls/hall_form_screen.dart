@@ -189,9 +189,6 @@ class _HallFormScreenState extends State<HallFormScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(const SnackBar(content: Text('Hall saved successfully.')));
       await AppMessageDialog.show(
         context,
         title: 'Success',
@@ -205,8 +202,6 @@ class _HallFormScreenState extends State<HallFormScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context)
-      //     .showSnackBar(SnackBar(content: Text('Unable to save hall: $error')));
       await AppMessageDialog.show(
         context,
         title: 'Error',

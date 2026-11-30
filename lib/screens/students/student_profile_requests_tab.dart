@@ -179,8 +179,6 @@ class _StudentProfileRequestsTabState extends State<StudentProfileRequestsTab> {
                     )
                   : RefreshIndicator(
                       onRefresh: () async {
-                        // Refresh is wired in StudentsScreen
-                        // through the provider's selected institute.
                         await provider.refresh();
                       },
                       child: ListView.separated(

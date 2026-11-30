@@ -44,24 +44,6 @@ class TeacherListTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            // CircleAvatar(
-            //   radius: 19,
-            //   backgroundColor: AppColors.moduleIconBackground,
-            //   backgroundImage:
-            //       teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
-            //       ? NetworkImage(teacher.photoUrl!)
-            //       : null,
-            //   child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
-            //       ? Text(
-            //           _initials,
-            //           style: const TextStyle(
-            //             fontSize: 11,
-            //             fontWeight: FontWeight.w600,
-            //             color: AppColors.authHeading,
-            //           ),
-            //         )
-            //       : null,
-            // ),
             AuthenticatedPhoto(
               radius: 19,
               imagePath: teacher.profileImagePath,

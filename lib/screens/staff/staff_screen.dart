@@ -186,15 +186,6 @@ class _StaffScreenState extends State<StaffScreen> {
                 itemBuilder: (context, index) {
                   final staff = staffList[index];
 
-                  // return StaffCard(
-                  //   staff: staff,
-                  //   onTap: () {
-                  //     _openStaffForm(staff: staff);
-                  //   },
-                  //   onActionSelected: (action) {
-                  //     _handleStaffAction(action, staff);
-                  //   },
-                  // );
                   return StaffCard(
                     staff: staff,
                     onTap: () {

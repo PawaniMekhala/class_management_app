@@ -54,7 +54,6 @@ class _ClassesScreenState extends State<ClassesScreen>
   }
 
   void _openDetails(ClassApiModel apiItem) {
-    // Temporary compatibility bridge for the existing details screen.
     final legacyItem = ClassMapper.fromApi(apiItem);
 
     Navigator.push(

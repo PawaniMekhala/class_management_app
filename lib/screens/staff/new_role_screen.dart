@@ -149,12 +149,6 @@ class _NewRoleScreenState extends State<NewRoleScreen> {
 
       Navigator.pop(context, true);
     } else {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(provider.errorMessage ?? 'Unable to create role.'),
-      //     backgroundColor: Colors.red,
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Error',

@@ -96,9 +96,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
 
       setState(() => _loading = false);
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Unable to load enrollment options')),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Loading Failed',
@@ -355,11 +352,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     final classGuid = selectedClass.apiId?.trim();
 
     if (studentGuid == null || studentGuid.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(
-      //     content: Text('This student does not have a valid API student ID.'),
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Invalid Student',
@@ -370,11 +362,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     }
 
     if (classGuid == null || classGuid.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(
-      //     content: Text('This class does not have a valid API class ID.'),
-      //   ),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Invalid Class',
@@ -432,9 +419,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Student enrolled successfully')),
-      // );
       await AppMessageDialog.show(
         context,
         title: 'Success',
@@ -454,8 +438,6 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
         message: 'Unable to enroll: $error',
         type: AppMessageType.error,
       );
-      // ScaffoldMessenger.of(context)
-      //     .showSnackBar(SnackBar(content: Text('Unable to enroll: $error')));
     }
   }
 
@@ -509,7 +491,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                       title: 'Class',
                       value: _selectedClass?.name ?? 'Choose class',
                       icon: Icons.groups_outlined,
-                      // onTap: widget.classId != null ? () {} : _chooseClass,
+
                       onTap:
                           (widget.classId != null || widget.apiClassId != null)
                           ? () {}

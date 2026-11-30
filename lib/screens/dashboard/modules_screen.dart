@@ -114,10 +114,8 @@ class ModulesScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => MultiProvider(
                       providers: [
-                        // Share the institute selected in Modules.
                         ChangeNotifierProvider.value(value: instituteProvider),
 
-                        // Create student data only for this route.
                         ChangeNotifierProvider(
                           create: (_) => StudentProvider(),
                         ),
@@ -278,24 +276,12 @@ class ModulesScreen extends StatelessWidget {
               description: 'Fees, payment collection, receipts and refunds.',
               icon: Icons.payments_outlined,
               onTap: () {
-                // 1. Get the currently selected institute.
                 final instituteProvider = context
                     .read<SelectedInstituteProvider>();
 
                 final selectedInstituteId =
                     instituteProvider.selectedInstituteId;
 
-                // 2. Check whether an institute is selected.
-                // if (selectedInstituteId == null) {
-                //   ScaffoldMessenger.of(context).showSnackBar(
-                //     const SnackBar(
-                //       content: Text('Please select an institute first.'),
-                //     ),
-                //   );
-                //   return;
-                // }
-
-                // 3. Open the Payments screen.
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -331,11 +317,9 @@ class ModulesScreen extends StatelessWidget {
               description: 'Tutes and learning materials, distribution.',
               icon: Icons.menu_book_outlined,
               onTap: () {
-                // Get the existing selected institute provider.
                 final instituteProvider = context
                     .read<SelectedInstituteProvider>();
 
-                // Get the existing logged-in user's profile provider.
                 final profileProvider = context.read<ProfileProvider>();
 
                 Navigator.push(
@@ -343,17 +327,14 @@ class ModulesScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => MultiProvider(
                       providers: [
-                        // Reuse the selected institute.
                         ChangeNotifierProvider<SelectedInstituteProvider>.value(
                           value: instituteProvider,
                         ),
 
-                        // Reuse the currently logged-in user's profile.
                         ChangeNotifierProvider<ProfileProvider>.value(
                           value: profileProvider,
                         ),
 
-                        // Tutes module providers.
                         ChangeNotifierProvider<TuteProvider>(
                           create: (_) => TuteProvider(),
                         ),
@@ -401,7 +382,7 @@ class ModulesScreen extends StatelessWidget {
                         ChangeNotifierProvider<HallProvider>(
                           create: (_) => HallProvider(),
                         ),
-                        // ChangeNotifierProvider(create: (_) => ProfileProvider()),
+
                         ChangeNotifierProvider<ProfileProvider>.value(
                           value: context.read<ProfileProvider>(),
                         ),
@@ -466,12 +447,10 @@ class ModulesScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => MultiProvider(
                       providers: [
-                        // Reuse selected institute.
                         ChangeNotifierProvider<SelectedInstituteProvider>.value(
                           value: instituteProvider,
                         ),
 
-                        // Staff data provider.
                         ChangeNotifierProvider<StaffProvider>(
                           create: (_) => StaffProvider(),
                         ),
@@ -513,10 +492,9 @@ class ModulesScreen extends StatelessWidget {
 
       bottomNavigationBar: AppBottomNavBar(
         selectedIndex: 1,
-        // Listen to the logged-in user's profile.
+
         profilePhotoUrl: context.watch<ProfileProvider>().profile?.photoUrl,
 
-        // Display the downloaded profile image.
         profilePhotoBytes: context.watch<ProfileProvider>().profilePhotoBytes,
 
         onTabSelected: (index) {

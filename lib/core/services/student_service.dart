@@ -28,10 +28,8 @@ class StudentService {
 
       final query = search?.trim() ?? '';
 
-      final uri = Uri.parse(
-        ApiConfig.studentGetAll,
-        // 'https://mcleapi.dtl.lk/api/IMS/Student/GetAll'
-      ).replace(queryParameters: query.isEmpty ? null : {'search': query});
+      final uri = Uri.parse(ApiConfig.studentGetAll)
+          .replace(queryParameters: query.isEmpty ? null : {'search': query});
 
       final response = await http
           .get(
@@ -60,7 +58,7 @@ class StudentService {
         );
       }
 
-      // API response: data -> data -> student list.
+      // API response
       final wrapper = decoded['data'];
 
       if (wrapper is! Map<String, dynamic>) {

@@ -9,13 +9,23 @@ class SelectedInstituteProvider extends ChangeNotifier {
   InstituteModel selectedInstitute;
 
   List<ModulePermissionModel> _permissions = [];
+  bool _hasLoadedPermissions = false;
+
+  SelectedInstituteProvider({
+    required this.institutes,
+    required this.selectedInstitute,
+  });
 
   List<ModulePermissionModel> get permissions =>
       List.unmodifiable(_permissions);
 
   bool get hasLoadedPermissions => _hasLoadedPermissions;
 
-  bool _hasLoadedPermissions = false;
+  int get selectedInstituteId => selectedInstitute.id;
+
+  String? get selectedInstituteApiId => selectedInstitute.apiInstituteId;
+
+  String get selectedRole => selectedInstitute.role;
 
   void setPermissions(List<ModulePermissionModel> permissions) {
     _permissions = List.of(permissions);
@@ -29,36 +39,41 @@ class SelectedInstituteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool canViewModule(String moduleName) {
+  // Common permission checker
+  bool _hasPermission(
+    String moduleName,
+    bool Function(ModulePermissionModel) check,
+  ) {
     if (!_hasLoadedPermissions) return false;
 
-    return _permissions.any(
-      (permission) =>
-          permission.module.toLowerCase() == moduleName.toLowerCase() &&
-          permission.canView,
-    );
+    for (final permission in _permissions) {
+      if (permission.module.toLowerCase() == moduleName.toLowerCase()) {
+        return check(permission);
+      }
+    }
+
+    return false;
+  }
+
+  bool canViewModule(String moduleName) {
+    return _hasPermission(moduleName, (p) => p.canView);
   }
 
   bool canCreateModule(String moduleName) {
-    if (!_hasLoadedPermissions) return false;
-
-    return _permissions.any(
-      (permission) =>
-          permission.module.toLowerCase() == moduleName.toLowerCase() &&
-          permission.canCreate,
-    );
+    return _hasPermission(moduleName, (p) => p.canCreate);
   }
 
-  SelectedInstituteProvider({
-    required this.institutes,
-    required this.selectedInstitute,
-  });
+  bool canEditModule(String moduleName) {
+    return _hasPermission(moduleName, (p) => p.canEdit);
+  }
 
-  int get selectedInstituteId => selectedInstitute.id;
+  bool canDeleteModule(String moduleName) {
+    return _hasPermission(moduleName, (p) => p.canDelete);
+  }
 
-  String? get selectedInstituteApiId => selectedInstitute.apiInstituteId;
-
-  String get selectedRole => selectedInstitute.role;
+  bool canApproveModule(String moduleName) {
+    return _hasPermission(moduleName, (p) => p.canApprove);
+  }
 
   void selectInstitute(InstituteModel institute) {
     final isAllowed = institutes.any(
@@ -78,6 +93,11 @@ class SelectedInstituteProvider extends ChangeNotifier {
     if (isSameSelection) return;
 
     selectedInstitute = institute;
+
+    // Prevent permissions from the previous institute being reused.
+    _permissions = [];
+    _hasLoadedPermissions = false;
+
     notifyListeners();
   }
 }

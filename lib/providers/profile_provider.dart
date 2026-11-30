@@ -16,22 +16,6 @@ class ProfileProvider extends ChangeNotifier {
   String? errorMessage;
   Uint8List? profilePhotoBytes;
 
-  // Future<void> loadProfile() async {
-  //   // profile = null;
-  //   isLoading = true;
-  //   errorMessage = null;
-  //   notifyListeners();
-
-  //   try {
-  //     profile = await _service.getProfile();
-  //   } catch (error) {
-  //     errorMessage = 'Unable to load profile.';
-  //   } finally {
-  //     isLoading = false;
-  //     notifyListeners();
-  //   }
-  // }
-
   Future<void> loadProfile() async {
     isLoading = true;
     errorMessage = null;
@@ -149,8 +133,6 @@ class ProfileProvider extends ChangeNotifier {
     try {
       await _service.requestStudentPhotoChange(path);
 
-      // Do not update profile.photoUrl.
-      // The admin must approve the request first.
       return true;
     } catch (error) {
       errorMessage = 'Unable to send photo request.';

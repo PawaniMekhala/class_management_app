@@ -58,7 +58,6 @@ class InstituteSettingsProvider extends ChangeNotifier {
     try {
       await _service.updateInstitute(updated);
 
-      // Reload latest data from API
       await loadInstitute();
 
       return true;

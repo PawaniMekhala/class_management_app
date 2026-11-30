@@ -64,9 +64,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Backend class ID is missing.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Missing Class ID',
@@ -109,9 +106,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to refresh class details: $error')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Refresh Failed',
@@ -213,9 +207,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final sessionId = session['id']?.toString();
 
     if (sessionId == null || sessionId.isEmpty) {
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
       AppMessageDialog.show(
         context,
         title: 'Missing Session',
@@ -233,9 +224,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       if (!mounted) return;
 
       if (halls.isEmpty) {
-        // ScaffoldMessenger.of(context).showSnackBar(
-        //   const SnackBar(content: Text('No halls were returned by the API.')),
-        // );
         AppMessageDialog.show(
           context,
           title: 'No Halls Available',
@@ -374,9 +362,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       if (result == null || !mounted) return;
 
       if (result['reason']!.isEmpty) {
-        // ScaffoldMessenger.of(
-        //   context,
-        // ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
         AppMessageDialog.show(
           context,
           title: 'Reason Required',
@@ -398,9 +383,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Session moved successfully.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -410,9 +392,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(SnackBar(content: Text('Unable to move session: $error')));
       AppMessageDialog.show(
         context,
         title: 'Move Failed',
@@ -426,9 +405,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final sessionId = session['id']?.toString();
 
     if (sessionId == null || sessionId.isEmpty) {
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(const SnackBar(content: Text('Session ID is missing.')));
       AppMessageDialog.show(
         context,
         title: 'Missing Session',
@@ -484,9 +460,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     if (result == null || !mounted) return;
 
     if (result.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Please enter a cancellation reason.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Cancellation Reason Required',
@@ -508,9 +481,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Session cancelled successfully.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -520,9 +490,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to cancel session: $error')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Session Cancel Failed',
@@ -539,9 +506,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty || scheduleId.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Class ID or schedule ID is missing.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Missing Class ID or schedule ID',
@@ -567,10 +531,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           .toList();
 
       if (availableHalls.isEmpty) {
-        // ScaffoldMessenger.of(context).showSnackBar(
-        //   const SnackBar(content: Text('No other active halls are available.')),
-        // );
-
         return;
       }
 
@@ -672,15 +632,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         message: 'Schedule hall changed successfully.',
         type: AppMessageType.success,
       );
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Schedule hall changed successfully.')),
-      // );
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to change schedule hall: $error')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Change Hall Failed',
@@ -696,11 +650,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(
-      //     content: Text('Unable to open enrollment: class API ID is missing.'),
-      //   ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Enrollment Failed',
@@ -763,9 +712,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       if (!mounted) return;
 
       if (teachers.isEmpty) {
-        // ScaffoldMessenger.of(
-        //   context,
-        // ).showSnackBar(const SnackBar(content: Text('No teachers available.')));
         AppMessageDialog.show(
           context,
           title: 'No Teachers Available',
@@ -865,9 +811,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Teacher assigned successfully.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -883,9 +826,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         message: 'Unable to assign teacher: $e',
         type: AppMessageType.error,
       );
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(SnackBar(content: Text('Unable to assign teacher: $e')));
     }
   }
 
@@ -933,9 +873,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('$teacherName removed successfully.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -951,9 +888,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         message: 'Unable to remove teacher: $e',
         type: AppMessageType.error,
       );
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(SnackBar(content: Text('Unable to remove teacher: $e')));
     }
   }
 
@@ -1042,9 +976,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     if (result == null || !mounted) return;
 
     if (result['reason']!.isEmpty) {
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(const SnackBar(content: Text('Please enter a reason.')));
       AppMessageDialog.show(
         context,
         title: 'Reason Required',
@@ -1089,9 +1020,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Class status updated successfully.')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -1101,9 +1029,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to update class status: $error')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Status Update Failed',
@@ -1168,9 +1093,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         message: 'Unable to delete class: $error',
         type: AppMessageType.error,
       );
-      // ScaffoldMessenger.of(
-      //   context,
-      // ).showSnackBar(SnackBar(content: Text('Unable to delete class: $error')));
     }
   }
 

@@ -8,7 +8,6 @@ class StudentSearchField extends StatefulWidget {
   final List<StudentModel> students;
   final ValueChanged<List<StudentModel>> onResultsChanged;
 
-  // Optional API search callback.
   final ValueChanged<String>? onApiSearch;
 
   const StudentSearchField({

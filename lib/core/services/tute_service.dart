@@ -1,5 +1,4 @@
 import 'dart:convert';
-// import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -84,7 +83,6 @@ class TuteService {
     return Map<String, dynamic>.from(result);
   }
 
-  // MATERIAL CRUD
   Future<List<TuteModel>> getTutes(
     int instituteId, {
     String? classId,
@@ -267,7 +265,6 @@ class TuteService {
     }
   }
 
-  // MATERIAL FILES
   Future<void> uploadFile({
     required String materialId,
     required Uint8List fileBytes,
@@ -333,7 +330,6 @@ class TuteService {
     return response.bodyBytes;
   }
 
-  // STUDENT MATERIALS
   Future<Map<String, dynamic>> getStudentMaterials({
     required String query,
   }) async {
@@ -351,7 +347,6 @@ class TuteService {
     return _getObjectData(body, 'Invalid student materials response.');
   }
 
-  // INDIVIDUAL DISTRIBUTION
   Future<Map<String, dynamic>> distributeTute({
     required String materialId,
     String? studentId,
@@ -386,7 +381,6 @@ class TuteService {
     return _getObjectData(body, 'Invalid distribution response.');
   }
 
-  // ROSTER
   Future<Map<String, dynamic>> getRoster({
     required String materialId,
     String? classSessionId,
@@ -411,7 +405,6 @@ class TuteService {
     return _getObjectData(body, 'Invalid material roster response.');
   }
 
-  // BULK DISTRIBUTION
   Future<Map<String, dynamic>> bulkDistribute({
     required String materialId,
     String? classSessionId,
@@ -445,7 +438,6 @@ class TuteService {
     return _getObjectData(body, 'Invalid bulk distribution response.');
   }
 
-  // DISTRIBUTION HISTORY
   Future<List<TuteDistributionModel>> getDistributions({
     String? materialId,
     String? studentId,
@@ -496,7 +488,6 @@ class TuteService {
         .toList();
   }
 
-  // PENDING MATERIALS
   Future<List<Map<String, dynamic>>> getPendingMaterials() async {
     final token = await _getToken();
 
@@ -515,9 +506,6 @@ class TuteService {
         .toList();
   }
 
-  // REISSUE REQUESTS
-
-  // REISSUE REQUESTS
   Future<String> requestReissue({
     required String distributionId,
     required String reason,
@@ -573,7 +561,6 @@ class TuteService {
     _decodeResponse(response, 'Unable to review material reissue.');
   }
 
-  // HELPERS
   String _materialType(TuteType type) {
     switch (type) {
       case TuteType.tute:

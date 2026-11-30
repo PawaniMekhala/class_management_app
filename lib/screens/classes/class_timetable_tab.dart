@@ -325,22 +325,6 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
           sessionDate.day == date.day;
     }).toList();
 
-    // debugPrint('========== TIMETABLE DAY CHECK ==========');
-    // debugPrint('DISPLAY DAY: ${_formatDate(date)}');
-    // debugPrint('TOTAL API SESSIONS: ${_sessions.length}');
-
-    // for (final session in _sessions) {
-    //   final rawDate = session['sessionDate']?.toString();
-    //   final parsedDate = rawDate == null
-    //       ? null
-    //       : DateTime.tryParse(rawDate) ?? _parseApiSessionDate(rawDate);
-
-    //   debugPrint('API SESSION DATE: $rawDate');
-    //   debugPrint('PARSED SESSION DATE: $parsedDate');
-    // }
-
-    // debugPrint('MATCHED ENTRIES: ${entries.length}');
-
     entries.sort((a, b) {
       return (a['startTime'] ?? '').toString().compareTo(
         (b['startTime'] ?? '').toString(),

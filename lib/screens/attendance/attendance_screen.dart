@@ -140,7 +140,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     if (shouldConfirm != true || !mounted) return;
 
-    // Ask for over-limit approval BEFORE calling the API.
     bool allowOverLimit = false;
 
     if (session.graceExceeded) {
@@ -460,7 +459,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
               const SizedBox(width: 8),
 
-              // Group icon shown in the reference UI
               Container(
                 width: 36,
                 height: 36,

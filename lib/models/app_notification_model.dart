@@ -17,7 +17,6 @@ class AppNotificationModel {
     this.isRead = false,
   });
 
-  // Convert backend JSON into a notification object.
   factory AppNotificationModel.fromJson(Map<String, dynamic> json) {
     return AppNotificationModel(
       id: json['id'] as int,

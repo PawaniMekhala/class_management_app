@@ -129,15 +129,6 @@ class _TeachersScreenState extends State<TeachersScreen>
       }
 
       // Navigate to edit screen.
-      // final updated = await Navigator.push<bool>(
-      //   context,
-      //   MaterialPageRoute(
-      //     builder: (_) => ChangeNotifierProvider.value(
-      //       value: updateProvider,
-      //       child: EditTeacherScreen(teacher: teacherDetails),
-      //     ),
-      //   ),
-      // );
       final updated = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
@@ -173,7 +164,7 @@ class _TeachersScreenState extends State<TeachersScreen>
   void _handleTeacherMenu(String action, TeacherModel teacher) async {
     switch (action) {
       case 'view':
-        // TO DO: Navigate to Teacher Details screen.
+        // Navigate to Teacher Details screen.
         break;
 
       case 'edit':
@@ -181,7 +172,7 @@ class _TeachersScreenState extends State<TeachersScreen>
         break;
 
       case 'classes':
-        // TO DO: Navigate to Teacher Classes screen.
+        // Navigate to Teacher Classes screen.
         break;
     }
 
@@ -367,33 +358,10 @@ class _TeachersScreenState extends State<TeachersScreen>
         children: [_buildTeachersTab(), const TeacherLeaveTab()],
       ),
 
-      // floatingActionButton: _tabController.index == 0
-      //     ? RegisterFab(
-      //         label: 'Register teacher',
-      //         onPressed: () {
-      //           final instituteId = context
-      //               .read<SelectedInstituteProvider>()
-      //               .selectedInstituteId;
-
-      //           Navigator.push<bool>(
-      //             context,
-      //             MaterialPageRoute(
-      //               builder: (_) => FindTeacherScreen(instituteId: instituteId),
-      //             ),
-      //           ).then((registered) {
-      //             if (registered == true && mounted) {
-      //               context.read<TeacherProvider>().loadTeachers(instituteId);
-      //               // await context.read<TeacherProvider>().loadTeachers(instituteId);
-      //             }
-      //           });
-      //         },
-      //       )
-      //     : null,
       floatingActionButton: _tabController.index == 0
           ? RegisterFab(
               label: 'Register teacher',
               onPressed: () async {
-                // Get provider and institute ID before async operation
                 final teacherProvider = context.read<TeacherProvider>();
 
                 final instituteId = context

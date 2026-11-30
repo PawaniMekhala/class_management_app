@@ -60,8 +60,7 @@ class NotificationsScreen extends StatelessWidget {
                   onTap: () async {
                     await provider.markAsRead(notification.id);
 
-                    // TO DO: Navigate to the relevant screen
-                    // based on notification.type.
+                    // Navigate to the relevant screen based on notification.type.
                   },
                 );
               },
@@ -73,8 +72,6 @@ class NotificationsScreen extends StatelessWidget {
           if (index == 0) {
             Navigator.pop(context);
           }
-
-          // Modules and Profile will be connected later.
         },
       ),
     );

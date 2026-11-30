@@ -45,13 +45,11 @@ class _StudentsScreenState extends State<StudentsScreen>
     if (_loadedInstituteId != instituteId) {
       _loadedInstituteId = instituteId;
 
-      // Load students after the current frame.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
         context.read<StudentProvider>().loadStudents(instituteId);
 
-        // Load profile requests for the selected institute.
         _profileRequestProvider.loadRequests(instituteId);
       });
     }
@@ -73,25 +71,20 @@ class _StudentsScreenState extends State<StudentsScreen>
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
               child: TextField(
-                // Connect the controller to the search field.
                 controller: _searchController,
 
-                // Search while typing
                 onChanged: provider.searchStudents,
 
-                // Search when the keyboard search button is pressed.
                 onSubmitted: provider.searchStudents,
 
                 textInputAction: TextInputAction.search,
 
-                // FIX: Make typed text clearly visible
                 style: const TextStyle(
                   color: AppColors.authHeading,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
 
-                // FIX: Make the cursor visible
                 cursorColor: AppColors.primary,
 
                 decoration: InputDecoration(
@@ -101,27 +94,22 @@ class _StudentsScreenState extends State<StudentsScreen>
                     color: AppColors.authIcon,
                   ),
 
-                  // LEFT: Search icon
                   prefixIcon: const Icon(
                     Icons.search,
                     color: AppColors.authIcon,
                     size: 19,
                   ),
 
-                  // Reusable QR scanner button
                   suffixIcon: QrScanButton(
                     scannerTitle: 'Scan Student QR',
 
                     onScanned: (code) {
-                      // Display scanned code inside the search field.
                       _searchController.text = code;
 
-                      // Move cursor to the end of the text.
                       _searchController.selection = TextSelection.collapsed(
                         offset: code.length,
                       );
 
-                      // Search for the student using the scanned code.
                       provider.searchStudents(code);
                     },
                   ),

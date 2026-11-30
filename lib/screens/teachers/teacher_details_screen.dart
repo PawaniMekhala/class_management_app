@@ -43,17 +43,6 @@ class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
   Widget _buildProfilePhoto(TeacherDetailModel teacher) {
     return Column(
       children: [
-        // CircleAvatar(
-        //   radius: 39,
-        //   backgroundColor: AppColors.moduleIconBackground,
-        //   backgroundImage:
-        //       teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
-        //       ? NetworkImage(teacher.photoUrl!)
-        //       : null,
-        //   child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
-        //       ? const Icon(Icons.person, size: 45, color: AppColors.primary)
-        //       : null,
-        // ),
         AuthenticatedPhoto(
           radius: 39,
           imagePath: teacher.profileImagePath,

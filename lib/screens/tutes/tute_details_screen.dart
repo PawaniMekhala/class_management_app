@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -62,6 +64,9 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
   }
 
   Future<void> _editTute() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Materials')) {
+      return;
+    }
     final classProvider = context.read<ClassProvider>();
     final tuteProvider = context.read<TuteProvider>();
 
@@ -104,6 +109,12 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
   }
 
   Future<void> _deleteTute() async {
+    if (!context.read<SelectedInstituteProvider>().canDeleteModule(
+      'Materials',
+    )) {
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -193,6 +204,10 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
   }
 
   Future<void> _handleTuteFile({required bool openFile}) async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Materials')) {
+      return;
+    }
+
     if (_isFileBusy || !_tute.hasFile) return;
 
     setState(() {
@@ -254,6 +269,12 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
   }
 
   void _openBulkDistribution() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Materials',
+    )) {
+      return;
+    }
+
     final classProvider = context.read<ClassProvider>();
     final tuteProvider = context.read<TuteProvider>();
 
@@ -320,6 +341,12 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canEdit = permissions.canEditModule('Materials');
+    final canDelete = permissions.canDeleteModule('Materials');
+    final canCreate = permissions.canCreateModule('Materials');
+
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -331,16 +358,18 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Edit tute',
-            onPressed: _editTute,
-            icon: const Icon(Icons.edit_outlined),
-          ),
-          IconButton(
-            tooltip: 'Delete tute',
-            onPressed: _isDeleting ? null : _deleteTute,
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
-          ),
+          if (canEdit)
+            IconButton(
+              tooltip: 'Edit tute',
+              onPressed: _editTute,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          if (canDelete)
+            IconButton(
+              tooltip: 'Delete tute',
+              onPressed: _isDeleting ? null : _deleteTute,
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+            ),
         ],
       ),
       body: Consumer<ClassProvider>(
@@ -504,22 +533,25 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed: _isDeleting ? null : _openBulkDistribution,
-                    icon: const Icon(Icons.groups_outlined),
-                    label: const Text('Bulk Distribute'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+
+                if (canCreate) ...[
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      onPressed: _isDeleting ? null : _openBulkDistribution,
+                      icon: const Icon(Icons.groups_outlined),
+                      label: const Text('Bulk Distribute'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           );

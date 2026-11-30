@@ -15,7 +15,6 @@ class TeacherProvider extends ChangeNotifier {
 
   List<TeacherModel> get allTeachers => List.unmodifiable(_teachers);
 
-  // List<TeacherModel> get teachers => List.unmodifiable(_teachers);
   List<TeacherModel> get teachers {
     if (_searchQuery.isEmpty) {
       return List.unmodifiable(_teachers);
@@ -52,7 +51,6 @@ class TeacherProvider extends ChangeNotifier {
         // search: _searchQuery.isEmpty ? null : _searchQuery,
       );
 
-      // Ignore old responses if the admin switched institutes.
       if (_currentInstituteId != instituteId) return;
 
       _teachers = result;

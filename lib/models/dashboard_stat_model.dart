@@ -8,7 +8,6 @@ class DashboardStatModel {
   final String? subtitle;
   final Color valueColor;
 
-  // Additional API fields.
   final String? key;
   final String? module;
   final String? group;

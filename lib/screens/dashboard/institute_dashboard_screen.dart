@@ -50,7 +50,6 @@ class InstituteDashboardScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F5FC),
 
-      // Fixed top bar
       appBar: AppBar(
         backgroundColor: const Color(0xFFF4F5FC),
         elevation: 0,
@@ -72,11 +71,9 @@ class InstituteDashboardScreen extends StatelessWidget {
                 children: [
                   IconButton(
                     onPressed: () {
-                      // Get the existing notification provider.
                       final notificationProvider = context
                           .read<NotificationProvider>();
 
-                      // Open Notifications using the same provider.
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -257,59 +254,15 @@ class InstituteDashboardScreen extends StatelessWidget {
             ),
 
       // Fixed bottom navigation
-      // bottomNavigationBar: NavigationBar(
-      //   backgroundColor: Colors.white,
-      //   selectedIndex: 0,
-      //   indicatorColor: const Color(0xFFE6EBFF),
-      //   destinations: const [
-      //     NavigationDestination(
-      //       icon: Icon(Icons.dashboard_outlined),
-      //       selectedIcon: Icon(Icons.dashboard),
-      //       label: 'Dashboard',
-      //     ),
-      //     NavigationDestination(
-      //       icon: Icon(Icons.grid_view_outlined),
-      //       label: 'Modules',
-      //     ),
-      //     NavigationDestination(
-      //       icon: Icon(Icons.person_outline),
-      //       label: 'Profile',
-      //     ),
-      //   ],
-      //   onDestinationSelected: (index) {
-      //     //connect these tabs when their screens are ready.
-      //   },
-      // ),
       bottomNavigationBar: AppBottomNavBar(
-        // Dashboard is the currently selected tab.
         selectedIndex: 0,
 
-        // Get the current user's profile picture.
-        // If there is no picture, the default Profile icon appears.
         profilePhotoUrl: context.watch<ProfileProvider>().profile?.photoUrl,
         profilePhotoBytes: context.watch<ProfileProvider>().profilePhotoBytes,
         onTabSelected: (index) {
-          // DASHBOARD TAB
-          // if (index == 1) {
-          //   final instituteProvider = context.read<SelectedInstituteProvider>();
-
-          //   Navigator.push(
-          //     context,
-          //     MaterialPageRoute(
-          //       builder: (_) => ChangeNotifierProvider.value(
-          //         value: instituteProvider,
-          //         child: const ModulesScreen(),
-          //       ),
-          //     ),
-          //   ); // Already on Dashboard
-          // }
-
-          // MODULES TAB
           if (index == 1) {
-            // Share the currently selected institute.
             final instituteProvider = context.read<SelectedInstituteProvider>();
 
-            // Share the same profile provider with Modules.
             final profileProvider = context.read<ProfileProvider>();
 
             Navigator.push(

@@ -27,10 +27,6 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
 
   bool _hasChanges = false;
 
-  // prevents editing all system roles.
-  // bool get _isEditable => !widget.role.isSystemRole;
-  // Owner and Institute Admin have full permissions.
-  // Other roles can have their permissions customized.
   bool get _isEditable => !widget.role.isProtected;
 
   @override

@@ -336,19 +336,6 @@ class _TeacherLeaveDecisionScreenState
         )
         .toList();
 
-    // if (!editable) {
-    //   final matches = halls.where((hall) => hall.id == item.movedHallId);
-
-    //   return Padding(
-    //     padding: const EdgeInsets.only(top: 8),
-    //     child: Text(
-    //       'Moved to: ${item.movedDate == null ? "Not set" : _date(item.movedDate!)}\n'
-    //       '${item.movedStartTime ?? "-"} - ${item.movedEndTime ?? "-"}\n'
-    //       'Hall: ${matches.isEmpty ? item.movedHallId ?? "Not set" : matches.first.name}',
-    //       style: const TextStyle(fontSize: 11),
-    //     ),
-    //   );
-    // }
     if (!editable) {
       final hallIndex = item.movedHallId;
       final hallName =
@@ -433,26 +420,7 @@ class _TeacherLeaveDecisionScreenState
               }
             },
           ),
-          // DropdownButtonFormField<int>(
-          //   key: ValueKey('hall_${item.id}_${item.movedHallId}'),
-          //   initialValue: halls.any((hall) => hall.id == item.movedHallId)
-          //       ? item.movedHallId
-          //       : null,
-          //   isExpanded: true,
-          //   decoration: const InputDecoration(
-          //     labelText: 'Select hall',
-          //     border: OutlineInputBorder(),
-          //   ),
-          //   items: halls.map((hall) {
-          //     return DropdownMenuItem(
-          //       value: hall.id,
-          //       child: Text('${hall.name} (${hall.number})'),
-          //     );
-          //   }).toList(),
-          //   onChanged: (hallId) {
-          //     _updateArrangement(item.copyWith(movedHallId: hallId));
-          //   },
-          // ),
+
           const SizedBox(height: 6),
           const Text(
             'Hall and timetable availability will be verified after API integration.',

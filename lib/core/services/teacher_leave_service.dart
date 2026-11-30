@@ -1,8 +1,6 @@
 import '../../models/teacher_leave_model.dart';
 
 class TeacherLeaveService {
-  // Dummy data stored in memory.
-  // TO DO: Replace with backend API calls later.
   static final Map<int, TeacherLeaveModel> _leaveRequests = {
     1: TeacherLeaveModel(
       id: 1,
@@ -111,7 +109,6 @@ class TeacherLeaveService {
     ),
   };
 
-  // TO DO: API GET /teacher-leaves?instituteId={instituteId}
   Future<List<TeacherLeaveModel>> getLeaveRequests(int instituteId) async {
     await Future.delayed(const Duration(milliseconds: 350));
 
@@ -124,7 +121,6 @@ class TeacherLeaveService {
     return requests;
   }
 
-  // TO DO: API PUT /teacher-leaves/{id}/decision
   Future<TeacherLeaveModel> updateLeaveDecision({
     required int instituteId,
     required int leaveId,

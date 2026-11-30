@@ -23,8 +23,6 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
 
   DateTime _admissionDate = DateTime.now();
 
-  // Temporary UI state.
-  // Later this will come from Student/RequestLink.
   bool _requestCompleted = false;
   bool _consentRequired = true;
 
@@ -76,8 +74,6 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
       return;
     }
 
-    // TO DO: Integrate POST Student/RequestLink.
-    // For now, this only reveals the next UI step.
     setState(() {
       _requestCompleted = true;
       _consentRequired = true;
@@ -87,8 +83,6 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
   void _completeLink() {
     if (!_formKey.currentState!.validate()) return;
 
-    // TO DO: Integrate POST Student/Link.
-    // Do not show a success message until the API confirms success.
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(

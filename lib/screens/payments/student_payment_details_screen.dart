@@ -26,7 +26,6 @@ class StudentPaymentDetailsScreen extends StatefulWidget {
 
 class _StudentPaymentDetailsScreenState
     extends State<StudentPaymentDetailsScreen> {
-  // Existing demo payment state
   final Set<int> _selectedIds = {};
   final Map<int, double> _amounts = {};
   final TextEditingController _cashController = TextEditingController();
@@ -34,7 +33,6 @@ class _StudentPaymentDetailsScreenState
   String _method = 'cash';
   bool _submitting = false;
 
-  // API payment state (separate from demo state)
   final Set<String> _selectedApiFeeIds = {};
   final Map<String, double> _apiAmounts = {};
   final TextEditingController _referenceController = TextEditingController();
@@ -237,7 +235,6 @@ class _StudentPaymentDetailsScreenState
     );
   }
 
-  // Existing demo payment methods
   double _amountForDemo(PaymentCharge charge) =>
       _amounts[charge.id] ?? charge.balance;
 
@@ -314,15 +311,6 @@ class _StudentPaymentDetailsScreenState
                   value <= 0 ||
                   value > charge.balance ||
                   (value * 100).roundToDouble() != value * 100) {
-                // ScaffoldMessenger.of(dialogContext).showSnackBar(
-                //   SnackBar(
-                //     content: Text(
-                //       'Enter an amount from Rs. 0.01 to '
-                //       'Rs. ${_money(charge.balance)} '
-                //       'with at most 2 decimal places.',
-                //     ),
-                //   ),
-                // );
                 AppMessageDialog.show(
                   dialogContext,
                   title: 'Invalid Amount',
@@ -429,13 +417,6 @@ class _StudentPaymentDetailsScreenState
         _cashController.clear();
       });
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(
-      //       'Demo payment saved. Receipt: ${payment.receiptNumber}',
-      //     ),
-      //   ),
-      // );
       await _showMessage(
         'Payment saved. Receipt: ${payment.receiptNumber}',
         type: AppMessageType.success,

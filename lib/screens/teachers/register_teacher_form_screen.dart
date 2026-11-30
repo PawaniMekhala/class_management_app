@@ -131,25 +131,6 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     );
   }
 
-  // Future<void> _pickPhoto() async {
-  //   try {
-  //     final photo = await _imagePicker.pickImage(
-  //       source: ImageSource.gallery,
-  //       imageQuality: 75,
-  //       maxWidth: 1000,
-  //     );
-
-  //     if (photo != null && mounted) {
-  //       setState(() => _photo = photo);
-  //     }
-  //   } catch (_) {
-  //     if (!mounted) return;
-  //     ScaffoldMessenger.of(context).showSnackBar(
-  //       const SnackBar(content: Text('Unable to select profile photo.')),
-  //     );
-  //   }
-  // }
-
   Uint8List? _selectedImageBytes;
 
   Future<void> _pickPhoto() async {
@@ -384,11 +365,6 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      // await _service.registerTeacher(input);
-
-      // if (!mounted) return;
-
-      // await _showSuccessDialog();
       final teacherId = await _service.registerTeacher(input);
 
       if (_photo != null) {
@@ -513,20 +489,6 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          // CircleAvatar(
-                          //   radius: 48,
-                          //   backgroundColor: AppColors.moduleIconBackground,
-                          //   backgroundImage: _photo != null
-                          //       ? FileImage(File(_photo!.path))
-                          //       : null,
-                          //   child: _photo == null
-                          //       ? const Icon(
-                          //           Icons.person,
-                          //           size: 45,
-                          //           color: AppColors.authHeading,
-                          //         )
-                          //       : null,
-                          // ),
                           CircleAvatar(
                             radius: 48,
                             backgroundColor: AppColors.moduleIconBackground,

@@ -27,8 +27,6 @@ class DashboardProvider extends ChangeNotifier {
     try {
       stats = await _service.getDashboardStats(instituteId);
 
-      // TO DO: Map real API alerts to NoticeModel.
-      // No hardcoded notices are displayed.
       notices = [];
 
       debugPrint('Dashboard Provider loaded successfully');

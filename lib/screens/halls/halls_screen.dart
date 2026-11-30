@@ -53,8 +53,6 @@ class _HallsScreenState extends State<HallsScreen> {
         message: 'Hall status updated successfully.',
         type: AppMessageType.success,
       );
-      // ScaffoldMessenger.of(context)
-      //     .showSnackBar(const SnackBar(content: Text('Hall status updated.')));
     } catch (error) {
       if (!mounted) return;
 
@@ -64,9 +62,6 @@ class _HallsScreenState extends State<HallsScreen> {
         message: 'Unable to update hall status: $error',
         type: AppMessageType.error,
       );
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to update status: $error')),
-      // );
     }
   }
 

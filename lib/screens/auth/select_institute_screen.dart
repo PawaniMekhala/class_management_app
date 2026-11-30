@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/dashboard_provider.dart';
-// import '../dashboard/institute_dashboard_screen.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/selected_institute_provider.dart';
 import '../../core/navigation/role_dashboard_router.dart';
@@ -159,10 +158,6 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
           ),
         ),
       );
-
-      // TO DO:
-      // Navigate to the appropriate role-based dashboard.
-      // We will connect this after verifying the API response.
     } catch (error) {
       if (!mounted) return;
 

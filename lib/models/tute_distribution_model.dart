@@ -69,11 +69,9 @@ class TuteDistributionModel {
     final text = value.toString().trim();
     if (text.isEmpty) return null;
 
-    // Handles ISO dates and timestamps.
     final isoDate = DateTime.tryParse(text);
     if (isoDate != null) return isoDate;
 
-    // Handles API dates such as "28 Nov 2026".
     final parts = text.split(' ');
     if (parts.length != 3) return null;
 

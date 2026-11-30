@@ -16,7 +16,7 @@ class StaffProvider extends ChangeNotifier {
 
   bool isSaving = false;
 
-  // Register a new staff member and return the API creation result.
+  // Register a new staff member
   Future<Map<String, dynamic>?> createStaff({
     required int instituteId,
     required String name,

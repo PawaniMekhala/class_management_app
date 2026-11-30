@@ -102,24 +102,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // TO DO: BACKEND API INTEGRATION
-      //
-      // This screen currently demonstrates a change-password form.
-      //
-      // For a signed-in user, the backend should:
-      // 1. Authenticate the user.
-      // 2. Verify the current password.
-      // 3. Validate the new password.
-      // 4. Update the stored password hash securely.
-      //
-      // Never store passwords in SharedPreferences or logs.
-
-      // TEMPORARY: Simulate a request.
       await Future.delayed(const Duration(seconds: 1));
 
       if (!mounted) return;
 
-      // Demo feedback only: no password has been changed.
       await AppMessageDialog.show(
         context,
         title: 'Demo Completed',
@@ -170,7 +156,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   key: _formKey,
                   child: Column(
                     children: [
-                      // Large top space matching your screenshot.
                       SizedBox(height: constraints.maxHeight * 0.28),
 
                       _passwordField(

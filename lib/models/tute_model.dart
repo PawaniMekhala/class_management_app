@@ -3,7 +3,7 @@ enum TuteStatus { active, archived }
 enum TuteType { tute, material }
 
 class TuteModel {
-  // Existing local fields retained for compatibility.
+  // Existing local fields
   final int id;
   final int instituteId;
   final int classId;

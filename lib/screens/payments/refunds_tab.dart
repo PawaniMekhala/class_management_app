@@ -328,15 +328,6 @@ class _RefundsTabState extends State<RefundsTab> {
 
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text(
-      //       approve
-      //           ? 'Refund approved successfully.'
-      //           : 'Refund rejected successfully.',
-      //     ),
-      //   ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -348,9 +339,6 @@ class _RefundsTabState extends State<RefundsTab> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text('Unable to $action refund: $error')),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Update Failed',
@@ -453,10 +441,7 @@ class _RefundsTabState extends State<RefundsTab> {
                       value: 'processed',
                       child: Text('Processed'),
                     ),
-                    // DropdownMenuItem(
-                    //   value: 'completed',
-                    //   child: Text('Completed'),
-                    // ),
+
                     DropdownMenuItem(
                       value: 'rejected',
                       child: Text('Rejected'),

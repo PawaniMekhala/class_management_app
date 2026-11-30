@@ -6,7 +6,6 @@ class SelectInstituteResponseModel {
   final String expiresAt;
   final bool mustChangePassword;
 
-  // Permissions returned by Select Institute API.
   final List<ModulePermissionModel> permissions;
 
   SelectInstituteResponseModel({

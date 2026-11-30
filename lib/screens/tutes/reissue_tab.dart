@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/tute_distribution_model.dart';
@@ -32,7 +33,7 @@ class _ReissueTabState extends State<ReissueTab> {
     try {
       await context.read<TuteProvider>().loadDistributions();
     } catch (_) {
-      // The provider stores the API error for the UI.
+      // The provider stores the API error
     }
   }
 
@@ -107,6 +108,12 @@ class _ReissueTabState extends State<ReissueTab> {
     TuteDistributionModel item, {
     required bool approve,
   }) async {
+    final canApprove = context
+        .read<SelectedInstituteProvider>()
+        .canApproveModule('Materials');
+
+    if (!canApprove) return;
+
     final commentController = TextEditingController();
 
     final confirmed = await showDialog<bool>(
@@ -234,6 +241,10 @@ class _ReissueTabState extends State<ReissueTab> {
     final status = item.reissueStatus ?? 'Pending';
     final isPending = status.toLowerCase() == 'pending';
 
+    final canApprove = context
+        .watch<SelectedInstituteProvider>()
+        .canApproveModule('Materials');
+
     final dateTime = item.distributedTime ?? item.distributedDate;
 
     final details = [
@@ -279,7 +290,7 @@ class _ReissueTabState extends State<ReissueTab> {
               ],
             ),
           ),
-          if (isPending) ...[
+          if (isPending && canApprove) ...[
             const SizedBox(width: 6),
             IconButton(
               tooltip: 'Reject',

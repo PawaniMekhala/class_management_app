@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/tute_provider.dart';
@@ -68,7 +69,7 @@ class DistributeTabState extends State<DistributeTab>
     super.dispose();
   }
 
-  // API STUDENT SEARCH
+  // STUDENT SEARCH
   void _searchApiStudent(String query) {
     _searchDebounce?.cancel();
 
@@ -187,6 +188,12 @@ class DistributeTabState extends State<DistributeTab>
 
   // INDIVIDUAL DISTRIBUTION
   Future<void> _issueMaterial(Map<String, dynamic> material) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Materials',
+    )) {
+      return;
+    }
+
     final student = _studentData;
 
     if (student == null || _issuingMaterialId != null) return;
@@ -252,7 +259,6 @@ class DistributeTabState extends State<DistributeTab>
 
       if (!mounted) return;
 
-      // Update the UI immediately after the API confirms the issue.
       setState(() {
         _studentData = _markMaterialReceived(_studentData!, materialId);
       });
@@ -266,7 +272,6 @@ class DistributeTabState extends State<DistributeTab>
 
       if (!mounted) return;
 
-      // Refresh using the original search query.
       try {
         final refreshed = await context
             .read<TuteProvider>()
@@ -278,7 +283,6 @@ class DistributeTabState extends State<DistributeTab>
 
         if (!mounted) return;
 
-        // Keep the issued state even if the API response is temporarily stale.
         setState(() {
           _studentData = _markMaterialReceived(refreshed, materialId);
         });
@@ -373,9 +377,13 @@ class DistributeTabState extends State<DistributeTab>
   }
 
   // REQUEST MATERIAL REISSUE
-
-  // REQUEST MATERIAL REISSUE
   Future<void> _requestReissue(Map<String, dynamic> material) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Materials',
+    )) {
+      return;
+    }
+
     if (_issuingMaterialId != null) return;
 
     final student = _studentData;
@@ -535,6 +543,10 @@ class DistributeTabState extends State<DistributeTab>
 
     final isIssuing = _issuingMaterialId == materialId;
 
+    final canCreateMaterial = context
+        .watch<SelectedInstituteProvider>()
+        .canCreateModule('Materials');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
@@ -578,7 +590,7 @@ class DistributeTabState extends State<DistributeTab>
                 ),
               ),
               const Spacer(),
-              if (canIssue)
+              if (canIssue && canCreateMaterial)
                 FilledButton(
                   onPressed: isIssuing ? null : () => _issueMaterial(material),
                   child: isIssuing
@@ -592,7 +604,9 @@ class DistributeTabState extends State<DistributeTab>
                         )
                       : const Text('Issue'),
                 )
-              else if (isReceived && distributionId.isNotEmpty)
+              else if (isReceived &&
+                  distributionId.isNotEmpty &&
+                  canCreateMaterial)
                 FilledButton.tonal(
                   onPressed: isIssuing ? null : () => _requestReissue(material),
                   child: isIssuing

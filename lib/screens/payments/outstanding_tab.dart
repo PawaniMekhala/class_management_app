@@ -99,20 +99,6 @@ class _OutstandingTabState extends State<OutstandingTab> {
     }).toList();
   }
 
-  // String? _selectedClassName(List<PaymentOutstandingItem> records) {
-  //   if (_selectedClassId == null) return null;
-
-  //   for (final item in records) {
-  //     if (item.className != null &&
-  //         item.className!.isNotEmpty &&
-  //         item.className == _selectedClassId) {
-  //       return item.className;
-  //     }
-  //   }
-
-  //   return _selectedClassId;
-  // }
-
   Widget _classDropdown(List<PaymentOutstandingItem> records) {
     final classMap = <String, String>{};
 
@@ -299,15 +285,8 @@ class _OutstandingTabState extends State<OutstandingTab> {
 
       if (!mounted) return;
 
-      // Reload using the currently selected filters.
       _loadOutstanding();
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(
-      //     content: Text('Fee waived successfully.'),
-      //     backgroundColor: Colors.green,
-      //   ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Success',
@@ -317,12 +296,6 @@ class _OutstandingTabState extends State<OutstandingTab> {
     } catch (error) {
       if (!mounted) return;
 
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Text('Unable to waive fee: $error'),
-      //     backgroundColor: Colors.red,
-      //   ),
-      // );
       AppMessageDialog.show(
         context,
         title: 'Waiver Failed',

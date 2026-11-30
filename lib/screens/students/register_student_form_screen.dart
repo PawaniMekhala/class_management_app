@@ -77,7 +77,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
   String? _grade;
   String? _medium = 'Sinhala';
   String? _district;
-  // String? _city;
 
   DateTime? _dateOfBirth;
   DateTime _admissionDate = DateTime.now();
@@ -267,9 +266,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
         _admissionDate = picked;
       } else {
         _dateOfBirth = picked;
-
-        // TO DO: Add institute-approved grade calculation.
-        // Keep manual grade selection available.
       }
     });
   }
@@ -364,7 +360,7 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
               IconButton(
                 onPressed: () {
                   setState(() => _guardians.remove(guardian));
-                  // Dispose after the widget has been removed.
+
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => guardian.dispose(),
                   );
@@ -490,7 +486,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
 
       if (!mounted) return;
 
-      // Return true to indicate a student was successfully created.
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
@@ -737,14 +732,6 @@ class _RegisterStudentFormScreenState extends State<RegisterStudentFormScreen> {
 
             const SizedBox(height: 8),
 
-            // RegistrationDropdown(
-            //   hint: 'Grade',
-            //   value: _grade,
-            //   items: _grades,
-            //   onChanged: (value) {
-            //     setState(() => _grade = value);
-            //   },
-            // ),
             if (_isLoadingGrades)
               const Padding(
                 padding: EdgeInsets.all(12),

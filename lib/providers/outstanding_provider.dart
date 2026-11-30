@@ -36,7 +36,6 @@ class OutstandingProvider extends ChangeNotifier {
     }
   }
 
-  // Backend API outstanding records
   List<PaymentOutstandingItem> _apiOutstanding = [];
   bool _isApiLoading = false;
   String? _apiErrorMessage;
@@ -92,7 +91,6 @@ class OutstandingProvider extends ChangeNotifier {
 
       debugPrint('[Outstanding Provider] Fee waived successfully.');
 
-      // Refresh the outstanding records after the successful waiver.
       await loadApiOutstanding();
     } catch (error) {
       _apiErrorMessage = error.toString();

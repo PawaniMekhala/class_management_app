@@ -21,7 +21,7 @@ class StudentDetailModel {
   // final String admission;
   final StudentInstituteRegistration instituteRegistration;
 
-  // Additional backend fields needed for Edit Student Profile.
+  // backend fields needed for Edit Student Profile.
   final String educationCategory;
   final String gradeId;
   final String medium;

@@ -244,7 +244,7 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
     setState(() => _isSharing = true);
 
     try {
-      // Generate a QR image using only the backend QR value.
+      // Generate a QR image
       final qrPainter = QrPainter(
         data: student.qrValue,
         version: QrVersions.auto,
@@ -409,11 +409,6 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // STUDENT QR CARD
-          // Screenshot(
-          //   controller: _screenshotController,
-          //   child: StudentQrCard(student: student),
-          // ),
           GestureDetector(
             onTap: () => _showLargeQrCode(student),
             child: Screenshot(
@@ -547,10 +542,7 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             ...student.classes.map(
               (enrolledClass) => StudentEnrolledClassTile(
                 enrolledClass: enrolledClass,
-                onTap: () {
-                  // TO DO: Open class details screen.
-                  // Pass enrolledClass.id.
-                },
+                onTap: () {},
               ),
             ),
         ],
