@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/tute_provider.dart';
 import '../../widgets/common/student_search_field.dart';
@@ -194,10 +195,11 @@ class DistributeTabState extends State<DistributeTab>
         .toString();
 
     if (materialId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Material ID is missing from the API response.'),
-        ),
+      AppMessageDialog.show(
+        context,
+        title: 'Missing Material ID',
+        message: 'Material ID is missing from the API response.',
+        type: AppMessageType.warning,
       );
       return;
     }
@@ -206,10 +208,11 @@ class DistributeTabState extends State<DistributeTab>
         .toString();
 
     if (studentCode.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Student code is missing from the API response.'),
-        ),
+      AppMessageDialog.show(
+        context,
+        title: 'Missing Student Code',
+        message: 'Student code is missing from the API response.',
+        type: AppMessageType.warning,
       );
       return;
     }
@@ -254,9 +257,14 @@ class DistributeTabState extends State<DistributeTab>
         _studentData = _markMaterialReceived(_studentData!, materialId);
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Material issued successfully.')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Material issued successfully.',
+        type: AppMessageType.success,
       );
+
+      if (!mounted) return;
 
       // Refresh using the original search query.
       try {
@@ -277,23 +285,167 @@ class DistributeTabState extends State<DistributeTab>
       } catch (refreshError) {
         if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Material was issued, but the latest details could not be refreshed.',
-            ),
-          ),
+        await AppMessageDialog.show(
+          context,
+          title: 'Refresh Warning',
+          message: 'Material was issued, but the latest details could not be refreshed.',
+          type: AppMessageType.warning,
         );
       }
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not issue material: $error')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Unable to Issue Material',
+        message: 'Could not issue material: $error',
+        type: AppMessageType.error,
       );
     } finally {
       if (mounted) {
         setState(() => _issuingMaterialId = null);
+      }
+    }
+  }
+
+  // SELECT REISSUE REASON
+  Future<String?> _showReissueReasonDialog() async {
+    String selectedReason = 'Damaged';
+
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Request Reissue'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Select the reason for reissuing this material:'),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedReason,
+                    decoration: const InputDecoration(
+                      labelText: 'Reason',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Lost', child: Text('Lost')),
+                      DropdownMenuItem(
+                        value: 'Damaged',
+                        child: Text('Damaged'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'PrintingError',
+                        child: Text('Printing Error'),
+                      ),
+                      DropdownMenuItem(value: 'Other', child: Text('Other')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          selectedReason = value;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, selectedReason);
+                  },
+                  child: const Text('Continue'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // REQUEST MATERIAL REISSUE
+  Future<void> _requestReissue(Map<String, dynamic> material) async {
+    if (_issuingMaterialId != null) return;
+
+    final distributionId = (material['distributionId'] ?? '').toString();
+
+    if (distributionId.isEmpty) {
+      await AppMessageDialog.show(
+        context,
+        title: 'Distribution ID Missing',
+        message:
+            'The distribution ID is not available for this issued material. '
+            'Please refresh the student details and try again.',
+        type: AppMessageType.warning,
+      );
+      return;
+    }
+
+    final reason = await _showReissueReasonDialog();
+
+    if (reason == null || !mounted) return;
+
+    setState(() {
+      _issuingMaterialId = (material['materialId'] ?? material['id'] ?? '')
+          .toString();
+    });
+
+    try {
+      await context.read<TuteProvider>().requestReissue(
+        distributionId: distributionId,
+        reason: reason,
+      );
+
+      if (!mounted) return;
+
+      // Refresh the student's material details after the API request.
+      try {
+        final refreshed = await context
+            .read<TuteProvider>()
+            .getStudentMaterials(query: _lastSearchQuery);
+
+        if (!mounted) return;
+
+        setState(() {
+          _studentData = refreshed;
+        });
+      } catch (_) {
+        // The reissue request may have succeeded even if refreshing failed.
+      }
+
+      if (!mounted) return;
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Reissue Request Submitted',
+        message:
+            'Your reissue request has been submitted successfully. '
+            'It may need approval from the institute admin.',
+        type: AppMessageType.success,
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Unable to Request Reissue',
+        message: 'Could not request reissue: $error',
+        type: AppMessageType.error,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _issuingMaterialId = null;
+        });
       }
     }
   }
@@ -347,9 +499,6 @@ class DistributeTabState extends State<DistributeTab>
 
     final unitNo = (material['unitNo'] ?? '').toString();
     final status = (material['status'] ?? 'Active').toString();
-
-    // final isReceived =
-    //     material['received'] == true || material['isReceived'] == true;
 
     final distributionId = (material['distributionId'] ?? '').toString();
     final receivedDate = (material['receivedDate'] ?? '').toString();
@@ -427,6 +576,17 @@ class DistributeTabState extends State<DistributeTab>
                           ),
                         )
                       : const Text('Issue'),
+                )
+              else if (isReceived && distributionId.isNotEmpty)
+                FilledButton.tonal(
+                  onPressed: isIssuing ? null : () => _requestReissue(material),
+                  child: isIssuing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Reissue'),
                 )
               else if (isReceived)
                 const Text(
@@ -572,7 +732,10 @@ class DistributeTabState extends State<DistributeTab>
           _buildHistory(student),
         ],
 
-        if (!_isSearching && student == null && _searchError == null) ...[
+        if (!_isSearching &&
+            student == null &&
+            _searchError == null &&
+            _lastSearchQuery.isEmpty) ...[
           const SizedBox(height: 28),
           const Center(
             child: Text(

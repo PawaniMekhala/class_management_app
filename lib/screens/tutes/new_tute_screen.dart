@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../providers/class_provider.dart';
 import '../../providers/tute_provider.dart';
 import '../../models/tute_model.dart';
@@ -40,6 +41,12 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
   void initState() {
     super.initState();
 
+    debugPrint('========== NEW TUTE SCREEN OPENED ==========');
+    debugPrint('Received tute: ${widget.tute}');
+    debugPrint('Received tute title: ${widget.tute?.name}');
+    debugPrint('Received tute API ID: ${widget.tute?.apiId}');
+    debugPrint('Is editing: ${widget.isEditing}');
+
     _populateForm();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -75,12 +82,11 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
       if (fileBytes.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to read the selected file. Please try again.',
-            ),
-          ),
+        await AppMessageDialog.show(
+          context,
+          title: 'File Error',
+          message: 'Unable to read the selected file. Please try again.',
+          type: AppMessageType.error,
         );
         return;
       }
@@ -89,11 +95,16 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
       if (fileBytes.length > maxFileSize) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File size must not exceed 25 MB.')),
+        await AppMessageDialog.show(
+          context,
+          title: 'File Too Large',
+          message: 'File size must not exceed 25 MB.',
+          type: AppMessageType.warning,
         );
         return;
       }
+
+      if (!mounted) return;
 
       setState(() {
         _selectedFile = file;
@@ -101,8 +112,13 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Unable to select file: $e')));
+
+      await AppMessageDialog.show(
+        context,
+        title: 'File Selection Failed',
+        message: e.toString().replaceFirst('Exception: ', ''),
+        type: AppMessageType.error,
+      );
     }
   }
 
@@ -135,8 +151,11 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
     if (_titleController.text.trim().isEmpty ||
         _selectedClass == null ||
         _unitController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all required fields.')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Missing Information',
+        message: 'Please fill in all required fields.',
+        type: AppMessageType.warning,
       );
       return;
     }
@@ -144,8 +163,12 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
     final existingTute = widget.tute;
 
     if (existingTute != null && existingTute.apiId.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Invalid tute ID.')));
+      await AppMessageDialog.show(
+        context,
+        title: 'Invalid Tute',
+        message: 'Invalid tute ID.',
+        type: AppMessageType.error,
+      );
       return;
     }
 
@@ -226,15 +249,16 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            existingTute == null
-                ? 'Tute created successfully!'
-                : 'Tute updated successfully!',
-          ),
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: existingTute == null ? 'Success' : 'Tute Updated',
+        message: existingTute == null
+            ? 'Tute created successfully!'
+            : 'Tute updated successfully!',
+        type: AppMessageType.success,
       );
+
+      if (!mounted) return;
 
       Navigator.pop(context, true);
     } catch (e) {
@@ -242,8 +266,12 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to save tute: $e')));
+      await AppMessageDialog.show(
+        context,
+        title: existingTute == null ? 'Creation Failed' : 'Update Failed',
+        message: e.toString().replaceFirst('Exception: ', ''),
+        type: AppMessageType.error,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -373,15 +401,20 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint('========== NEW TUTE APPBAR ==========');
+    debugPrint('Tute is null: ${widget.tute == null}');
+    debugPrint('isEditing: ${widget.isEditing}');
+
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
+
       appBar: AppBar(
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
         elevation: 0,
-        title: const Text(
-          'New tute',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        title: Text(
+          widget.isEditing ? 'Edit Tute' : 'New Tute',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
       ),
       body: SingleChildScrollView(

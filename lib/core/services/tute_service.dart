@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
+// import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -235,16 +235,36 @@ class TuteService {
   }
 
   Future<void> deleteTute({required String materialId}) async {
-    if (materialId.trim().isEmpty) {
-      throw Exception('Invalid material ID.');
+    debugPrint('========== DELETE MATERIAL START ==========');
+    debugPrint('Material ID: $materialId');
+
+    try {
+      if (materialId.trim().isEmpty) {
+        throw Exception('Invalid material ID.');
+      }
+
+      final token = await _getToken();
+      final uri = Uri.parse(ApiConfig.materialDelete)
+          .replace(queryParameters: {'id': materialId});
+
+      debugPrint('DELETE URL: $uri');
+
+      final response = await http.get(uri, headers: _headers(token));
+
+      debugPrint('DELETE HTTP STATUS: ${response.statusCode}');
+      debugPrint('DELETE RESPONSE BODY: ${response.body}');
+
+      _decodeResponse(response, 'Unable to delete material.');
+
+      debugPrint('DELETE RESULT: SUCCESS');
+    } catch (error, stackTrace) {
+      debugPrint('DELETE RESULT: FAILED');
+      debugPrint('DELETE ERROR: $error');
+      debugPrint('DELETE STACK TRACE: $stackTrace');
+      rethrow;
+    } finally {
+      debugPrint('========== DELETE MATERIAL END ==========');
     }
-
-    final token = await _getToken();
-    final uri = Uri.parse(ApiConfig.materialDelete)
-        .replace(queryParameters: {'id': materialId});
-
-    final response = await http.get(uri, headers: _headers(token));
-    _decodeResponse(response, 'Unable to delete material.');
   }
 
   // MATERIAL FILES

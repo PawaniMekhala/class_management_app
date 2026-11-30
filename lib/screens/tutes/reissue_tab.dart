@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/tute_distribution_model.dart';
 import '../../providers/tute_provider.dart';
@@ -167,19 +168,23 @@ class _ReissueTabState extends State<ReissueTab> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            approve ? 'Reissue request approved.' : 'Reissue request rejected.',
-          ),
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: approve
+            ? 'Reissue request approved.'
+            : 'Reissue request rejected.',
+        type: AppMessageType.success,
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      await AppMessageDialog.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Unable to review request: $e')));
+        title: 'Unable to Review Request',
+        message: e.toString(),
+        type: AppMessageType.error,
+      );
     } finally {
       commentController.dispose();
     }

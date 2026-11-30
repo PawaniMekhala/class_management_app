@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/class_api_service.dart';
 import '../../models/class_model.dart';
@@ -176,8 +177,11 @@ class _BulkTuteDistributionScreenState
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to load student roster: $error')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Unable to Load Roster',
+        message: error.toString(),
+        type: AppMessageType.error,
       );
     }
   }
@@ -234,8 +238,11 @@ class _BulkTuteDistributionScreenState
 
   void _selectPresent() {
     if (_selectedSession == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a class session first.')),
+      AppMessageDialog.show(
+        context,
+        title: 'Select Session',
+        message: 'Please select a class session first.',
+        type: AppMessageType.warning,
       );
       return;
     }
@@ -255,10 +262,11 @@ class _BulkTuteDistributionScreenState
     });
 
     if (_selectedStudentIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No present students are pending for this material.'),
-        ),
+      AppMessageDialog.show(
+        context,
+        title: 'No Pending Students',
+        message: 'No present students are pending for this material.',
+        type: AppMessageType.info,
       );
     }
   }
@@ -635,8 +643,11 @@ class _BulkTuteDistributionScreenState
     final sessionId = _selectedSession!['id']?.toString() ?? '';
 
     if (sessionId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('The selected session has no valid ID.')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Invalid Session',
+        message: 'The selected session has no valid ID.',
+        type: AppMessageType.warning,
       );
       return;
     }
@@ -679,20 +690,19 @@ class _BulkTuteDistributionScreenState
       final issued = result['issued'] ?? _selectedStudentIds.length;
       final skipped = result['skipped'] ?? 0;
 
-      setState(() => _selectedStudentIds.clear());
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Distribution completed. Issued: $issued, skipped: $skipped.',
-          ),
-        ),
-      );
+      Navigator.pop(context, {
+        'success': true,
+        'message':
+            'Distribution completed successfully! '
+            'Issued: $issued, Skipped: $skipped.',
+      });
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Distribution failed: $error')));
+      Navigator.pop(context, {
+        'success': false,
+        'message': 'Distribution failed: $error',
+      });
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);

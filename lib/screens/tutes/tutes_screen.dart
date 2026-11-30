@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/tute_model.dart';
 import '../../models/class_api_model.dart';
-// import '../../core/mappers/class_mapper.dart';
 import '../../providers/tute_provider.dart';
 import '../../providers/class_provider.dart';
-// import 'bulk_tute_distribution_screen.dart';
 import 'new_tute_screen.dart';
 import 'distribute_tab.dart';
 import 'history_tab.dart';
@@ -342,29 +341,52 @@ class _TutesScreenState extends State<TutesScreen> {
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        final currentTuteProvider = context
+                      onTap: () async {
+                        final currentTuteProvider = this.context
                             .read<TuteProvider>();
-                        final currentClassProvider = context
+                        final currentClassProvider = this.context
                             .read<ClassProvider>();
 
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => MultiProvider(
-                              providers: [
-                                ChangeNotifierProvider<TuteProvider>.value(
-                                  value: currentTuteProvider,
+                        final result =
+                            await Navigator.push<Map<String, dynamic>>(
+                              this.context,
+                              MaterialPageRoute(
+                                builder: (_) => MultiProvider(
+                                  providers: [
+                                    ChangeNotifierProvider<TuteProvider>.value(
+                                      value: currentTuteProvider,
+                                    ),
+                                    ChangeNotifierProvider<ClassProvider>.value(
+                                      value: currentClassProvider,
+                                    ),
+                                  ],
+                                  child: TuteDetailsScreen(tute: tute),
                                 ),
-                                ChangeNotifierProvider<ClassProvider>.value(
-                                  value: currentClassProvider,
-                                ),
-                              ],
-                              child: TuteDetailsScreen(tute: tute),
-                            ),
-                          ),
+                              ),
+                            );
+
+                        if (!mounted || result == null) return;
+
+                        // Refresh the Tutes list.
+                        await currentTuteProvider.loadTutes(1);
+
+                        if (!mounted) return;
+
+                        final success = result['success'] == true;
+                        final message =
+                            result['message']?.toString() ??
+                            'Distribution completed.';
+
+                        await AppMessageDialog.show(
+                          this.context,
+                          title: success ? 'Success' : 'Distribution Failed',
+                          message: message,
+                          type: success
+                              ? AppMessageType.success
+                              : AppMessageType.error,
                         );
                       },
+
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(
