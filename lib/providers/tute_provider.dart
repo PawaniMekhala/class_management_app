@@ -298,10 +298,7 @@ class TuteProvider extends ChangeNotifier {
     }
   }
 
-  // ------------------------------------------------------------
   // ROSTER
-  // ------------------------------------------------------------
-
   Future<void> loadRoster({
     required String materialId,
     String? classSessionId,
@@ -411,21 +408,35 @@ class TuteProvider extends ChangeNotifier {
   }
 
   // REISSUE REQUESTS
-  Future<void> requestReissue({
+
+  // REISSUE REQUESTS
+  Future<String> requestReissue({
     required String distributionId,
     required String reason,
+    String? materialId,
+    String? studentId,
   }) async {
     isSubmitting = true;
     operationErrorMessage = null;
     notifyListeners();
 
     try {
-      await _service.requestReissue(
+      final message = await _service.requestReissue(
         distributionId: distributionId,
         reason: reason,
       );
 
-      await loadDistributions();
+      // Refresh the relevant distribution history.
+      // Do not treat a refresh failure as a failed reissue request.
+      if (materialId != null && materialId.trim().isNotEmpty) {
+        try {
+          await loadDistributions(materialId: materialId, studentId: studentId);
+        } catch (_) {
+          // The reissue API may already have succeeded.
+        }
+      }
+
+      return message;
     } catch (e) {
       operationErrorMessage = e.toString();
       rethrow;

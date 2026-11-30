@@ -516,7 +516,9 @@ class TuteService {
   }
 
   // REISSUE REQUESTS
-  Future<void> requestReissue({
+
+  // REISSUE REQUESTS
+  Future<String> requestReissue({
     required String distributionId,
     required String reason,
   }) async {
@@ -538,7 +540,13 @@ class TuteService {
       body: jsonEncode({'distributionId': distributionId, 'reason': reason}),
     );
 
-    _decodeResponse(response, 'Unable to request material reissue.');
+    final body = _decodeResponse(
+      response,
+      'Unable to request material reissue.',
+    );
+
+    return body['message']?.toString() ??
+        'Reissue request submitted successfully.';
   }
 
   Future<void> reviewReissue({

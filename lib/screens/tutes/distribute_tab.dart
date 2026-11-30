@@ -373,17 +373,28 @@ class DistributeTabState extends State<DistributeTab>
   }
 
   // REQUEST MATERIAL REISSUE
+
+  // REQUEST MATERIAL REISSUE
   Future<void> _requestReissue(Map<String, dynamic> material) async {
     if (_issuingMaterialId != null) return;
 
+    final student = _studentData;
+
+    if (student == null) return;
+
+    final materialId = (material['materialId'] ?? material['id'] ?? '')
+        .toString();
+
     final distributionId = (material['distributionId'] ?? '').toString();
+
+    final studentId = (student['studentId'] ?? '').toString();
 
     if (distributionId.isEmpty) {
       await AppMessageDialog.show(
         context,
         title: 'Distribution ID Missing',
         message:
-            'The distribution ID is not available for this issued material. '
+            'The distribution ID is not available. '
             'Please refresh the student details and try again.',
         type: AppMessageType.warning,
       );
@@ -395,41 +406,45 @@ class DistributeTabState extends State<DistributeTab>
     if (reason == null || !mounted) return;
 
     setState(() {
-      _issuingMaterialId = (material['materialId'] ?? material['id'] ?? '')
-          .toString();
+      _issuingMaterialId = materialId;
     });
 
     try {
-      await context.read<TuteProvider>().requestReissue(
+      final message = await context.read<TuteProvider>().requestReissue(
         distributionId: distributionId,
         reason: reason,
+        materialId: materialId,
+        studentId: studentId,
       );
 
       if (!mounted) return;
 
-      // Refresh the student's material details after the API request.
+      // Refresh the student's materials and distribution history.
       try {
         final refreshed = await context
             .read<TuteProvider>()
-            .getStudentMaterials(query: _lastSearchQuery);
+            .getStudentMaterials(
+              query: _lastSearchQuery.isNotEmpty
+                  ? _lastSearchQuery
+                  : (student['studentCode'] ?? student['studentNo'] ?? '')
+                        .toString(),
+            );
 
         if (!mounted) return;
 
         setState(() {
           _studentData = refreshed;
         });
-      } catch (_) {
-        // The reissue request may have succeeded even if refreshing failed.
+      } catch (refreshError) {
+        debugPrint('Reissue refresh warning: $refreshError');
       }
 
       if (!mounted) return;
 
       await AppMessageDialog.show(
         context,
-        title: 'Reissue Request Submitted',
-        message:
-            'Your reissue request has been submitted successfully. '
-            'It may need approval from the institute admin.',
+        title: 'Reissue Request',
+        message: message,
         type: AppMessageType.success,
       );
     } catch (error) {
