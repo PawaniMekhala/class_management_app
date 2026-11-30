@@ -204,9 +204,6 @@ class ApiConfig {
 
   static const String materialPending = '${baseUrl}Material/Pending';
 
-  // Institute
-  static const String instituteCurrent = '${baseUrl}Institute/Current';
-
   static const String instituteUpdateCurrent =
       '${baseUrl}Institute/UpdateCurrent';
 

@@ -6,6 +6,7 @@ import '../../providers/institute_branch_provider.dart';
 import '../../providers/selected_institute_provider.dart';
 import '../../models/institute_model.dart';
 import '../../widgets/cards/institute_card.dart';
+import 'branch_details_screen.dart';
 
 class InstituteBranchesTab extends StatefulWidget {
   final Future<bool?> Function() onAddBranch;
@@ -39,10 +40,6 @@ class _InstituteBranchesTabState extends State<InstituteBranchesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedInstituteId = context
-        .watch<SelectedInstituteProvider>()
-        .selectedInstituteId;
-
     return Consumer<InstituteBranchProvider>(
       builder: (context, provider, _) {
         return Stack(
@@ -64,15 +61,28 @@ class _InstituteBranchesTabState extends State<InstituteBranchesTab> {
 
                   return InstituteCard(
                     institute: InstituteModel(
-                      id: branch.id,
+                      id: index + 1,
+                      apiInstituteId: branch.id,
                       name: branch.name,
-                      company: '',
+                      company: branch.organizationName,
                       role: '',
                     ),
                     isBranch: true,
-                    isCurrent: branch.id == selectedInstituteId,
+                    isCurrent:
+                        branch.id ==
+                        context
+                            .read<SelectedInstituteProvider>()
+                            .selectedInstituteApiId,
                     subtitle:
                         '${branch.code} · ${branch.city}, ${branch.district}',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BranchDetailsScreen(branch: branch),
+                        ),
+                      );
+                    },
                   );
                 },
               ),

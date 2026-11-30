@@ -11,6 +11,7 @@ import '../../providers/attendance_provider.dart';
 import '../../models/attendance_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/common/qr_scan_button.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -91,8 +92,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     // Make sure the admin selected a student and class session.
     if (student == null || classItem == null || slot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select an eligible class first.')),
+      await AppMessageDialog.show(
+        context,
+        title: 'Missing Information',
+        message: 'Please select an eligible class first.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -106,10 +110,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
 
     if (!isStillEligible) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This class session is no longer eligible.'),
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Session Unavailable',
+        message: 'This class session is no longer eligible.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -129,12 +134,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
 
     if (alreadyRecorded) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Attendance has already been recorded for this student.',
-          ),
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Attendance Already Recorded',
+        message: 'Attendance has already been recorded for this student.',
+        type: AppMessageType.info,
       );
       return;
     }
@@ -184,22 +188,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _selectedSlot = null;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${student.name} successfully entered ${classItem.name}.',
-          ),
-          backgroundColor: Colors.green,
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Entry Recorded',
+        message: '${student.name} successfully entered ${classItem.name}.',
+        type: AppMessageType.success,
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to record attendance: $e'),
-          backgroundColor: Colors.red,
-        ),
+      await AppMessageDialog.show(
+        context,
+        title: 'Attendance Failed',
+        message: 'Unable to record attendance:\n$e',
+        type: AppMessageType.error,
       );
     }
   }
@@ -211,7 +213,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
-        // elevation: 0,
         title: const Text(
           'Attendance',
           style: TextStyle(
@@ -241,31 +242,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  // List<InstituteClass> _getEnrolledClasses() {
-  //   if (_selectedStudent == null) return [];
-
-  //   final classProvider = context.read<ClassProvider>();
-  //   final enrollmentProvider = context.read<EnrollmentProvider>();
-
-  //   final studentEnrollments = enrollmentProvider.enrollments.where(
-  //     (enrollment) =>
-  //         enrollment.studentId == _selectedStudent!.id &&
-  //         enrollment.status == 'enrolled',
-  //   );
-
-  //   final enrolledClassIds = studentEnrollments
-  //       .map((enrollment) => enrollment.classId)
-  //       .toSet();
-
-  //   return classProvider.allClasses.where((classItem) {
-  //     final isEnrolled = enrolledClassIds.contains(classItem.id);
-
-  //     final isEligible = _isClassEligible(classItem);
-
-  //     return isEnrolled && isEligible;
-  //   }).toList();
-  // }
-
   List<({InstituteClass classItem, ClassSlot slot})> _getEligibleSessions() {
     if (_selectedStudent == null) return [];
 
@@ -276,14 +252,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final now = DateTime.now();
 
     // Find classes in which the selected student is enrolled.
-    // final enrolledClassIds = enrollmentProvider.enrollments
-    //     .where(
-    //       (enrollment) =>
-    //           enrollment.studentId == _selectedStudent!.id &&
-    //           enrollment.status == 'enrolled',
-    //     )
-    //     .map((enrollment) => enrollment.classId)
-    //     .toSet();
     final enrolledClassIds = enrollmentProvider.enrollments
         .where(
           (enrollment) =>
@@ -303,9 +271,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final slot = session.slot;
 
       // 1. Student must be enrolled.
-      // if (!enrolledClassIds.contains(classItem.id)) {
-      //   continue;
-      // }
+
       if (classItem.apiId == null ||
           !enrolledClassIds.contains(classItem.apiId)) {
         continue;
@@ -404,42 +370,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     return scheduledClasses;
   }
-
-  // bool _isClassEligible(InstituteClass classItem) {
-  //   final now = DateTime.now();
-
-  //   for (final slot in classItem.slots) {
-  //     // Check whether the class is scheduled for today.
-  //     if (slot.weekday != now.weekday) {
-  //       continue;
-  //     }
-
-  //     final parts = slot.startTime.split(':');
-
-  //     if (parts.length != 2) {
-  //       continue;
-  //     }
-
-  //     final hour = int.tryParse(parts[0]);
-  //     final minute = int.tryParse(parts[1]);
-
-  //     if (hour == null || minute == null) {
-  //       continue;
-  //     }
-
-  //     final classStart = DateTime(now.year, now.month, now.day, hour, minute);
-
-  //     final allowedStart = classStart.subtract(const Duration(hours: 1));
-
-  //     final allowedEnd = classStart.add(const Duration(hours: 1));
-
-  //     if (!now.isBefore(allowedStart) && !now.isAfter(allowedEnd)) {
-  //       return true;
-  //     }
-  //   }
-
-  //   return false;
-  // }
 
   String _formatSelectedDate(DateTime date) {
     const weekdays = [
@@ -760,15 +690,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
                         Consumer<EnrollmentProvider>(
                           builder: (context, enrollmentProvider, child) {
-                            // final studentEnrollments = enrollmentProvider
-                            //     .enrollments
-                            //     .where(
-                            //       (enrollment) =>
-                            //           enrollment.studentId ==
-                            //               _selectedStudent!.id &&
-                            //           enrollment.status == 'enrolled',
-                            //     )
-                            //     .toList();
                             final studentEnrollments = enrollmentProvider
                                 .enrollments
                                 .where(
@@ -823,40 +744,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
             const SizedBox(height: 10),
 
-            // if (_getEnrolledClasses().isEmpty)
-            //   const Padding(
-            //     padding: EdgeInsets.symmetric(vertical: 12),
-            //     child: Text(
-            //       'No classes available for attendance at this time.',
-            //       style: TextStyle(fontSize: 13, color: AppColors.authIcon),
-            //     ),
-            //   )
-            // else
-            //   ..._getEnrolledClasses().map(
-            //     (classItem) => Card(
-            //       margin: const EdgeInsets.only(bottom: 10),
-            //       child: ListTile(
-            //         // title: Text(classItem.name),
-            //         // subtitle: Text('${classItem.subject} • ${classItem.grade}'),
-            //         // trailing: const Icon(Icons.chevron_right),
-            //         onTap: () {
-            //           setState(() {
-            //             _selectedClass = classItem;
-            //           });
-            //         },
-            //         title: Text(classItem.name),
-            //         subtitle: Text('${classItem.subject} • ${classItem.grade}'),
-            //         trailing: Icon(
-            //           _selectedClass?.id == classItem.id
-            //               ? Icons.check_circle
-            //               : Icons.chevron_right,
-            //           color: _selectedClass?.id == classItem.id
-            //               ? AppColors.primary
-            //               : AppColors.authIcon,
-            //         ),
-            //       ),
-            //     ),
-            //   ),
             Consumer<AttendanceProvider>(
               builder: (context, attendanceProvider, child) {
                 final eligibleSessions = _getEligibleSessions();

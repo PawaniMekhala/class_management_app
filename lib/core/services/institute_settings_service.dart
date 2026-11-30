@@ -47,7 +47,7 @@ class InstituteSettingsService {
     }
 
     final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}Institute/UpdateCurrent'),
+      Uri.parse(ApiConfig.instituteUpdateCurrent),
       headers: {
         'Authorization': 'Bearer $token',
         'Accept': 'application/json',
@@ -78,6 +78,73 @@ class InstituteSettingsService {
 
     if (response.statusCode != 200 || json['isSuccess'] != true) {
       throw Exception(json['message'] ?? 'Unable to update institute');
+    }
+  }
+
+  Future<Map<String, dynamic>> getSettings() async {
+    final token = await _tokenStorageService.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('User is not authenticated.');
+    }
+
+    final response = await http.get(
+      Uri.parse(ApiConfig.instituteSettings),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    );
+
+    final json = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || json['isSuccess'] != true) {
+      throw Exception(json['message'] ?? 'Unable to load institute settings.');
+    }
+
+    return Map<String, dynamic>.from(json['data']['data']);
+  }
+
+  Future<void> updateSettings({
+    required num registrationFee,
+    required int lateGraceMinutes,
+    required int checkInWindowMinutes,
+    required int maxUnpaidEntries,
+    required int paymentReminderDaysBefore,
+    required bool notifyParentOnCheckIn,
+    required bool requireConsentToLinkStudent,
+    required num expenseApprovalLimit,
+    required num advanceApprovalLimit,
+  }) async {
+    final token = await _tokenStorageService.getAccessToken();
+
+    if (token == null || token.isEmpty) {
+      throw Exception('User is not authenticated.');
+    }
+
+    final response = await http.post(
+      Uri.parse(ApiConfig.instituteUpdateSettings),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'registrationFee': registrationFee,
+        'lateGraceMinutes': lateGraceMinutes,
+        'checkInWindowMinutes': checkInWindowMinutes,
+        'maxUnpaidEntries': maxUnpaidEntries,
+        'paymentReminderDaysBefore': paymentReminderDaysBefore,
+        'notifyParentOnCheckIn': notifyParentOnCheckIn,
+        'requireConsentToLinkStudent': requireConsentToLinkStudent,
+        'expenseApprovalLimit': expenseApprovalLimit,
+        'advanceApprovalLimit': advanceApprovalLimit,
+      }),
+    );
+
+    final json = jsonDecode(response.body);
+
+    if (response.statusCode != 200 || json['isSuccess'] != true) {
+      throw Exception(
+        json['message'] ?? 'Unable to update institute settings.',
+      );
     }
   }
 }

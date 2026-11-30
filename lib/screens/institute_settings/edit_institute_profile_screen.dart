@@ -9,6 +9,7 @@ import '../../widgets/buttons/primary_button.dart';
 import '../../core/services/location_service.dart';
 import '../../models/district_model.dart';
 import '../../models/city_model.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class EditInstituteProfileScreen extends StatefulWidget {
   final InstituteSettingsModel institute;
@@ -173,6 +174,7 @@ class _EditInstituteProfileScreenState
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
     bool requiredField = true,
+    bool readOnly = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -180,6 +182,7 @@ class _EditInstituteProfileScreenState
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
+        readOnly: readOnly,
         style: const TextStyle(fontSize: 13, color: AppColors.authHeading),
         decoration: InputDecoration(
           labelText: label,
@@ -219,8 +222,11 @@ class _EditInstituteProfileScreenState
 
     // Check location selection before using the IDs.
     if (_selectedDistrictId == null || _selectedCityId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a district and city.')),
+      AppMessageDialog.show(
+        context,
+        title: 'Location Required',
+        message: 'Please select a district and city.',
+        type: AppMessageType.error,
       );
       return;
     }
@@ -245,10 +251,21 @@ class _EditInstituteProfileScreenState
     if (!mounted) return;
 
     if (success) {
-      Navigator.pop(context, true);
+      AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Institute profile updated successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to update institute profile.')),
+      AppMessageDialog.show(
+        context,
+        title: 'Update Failed',
+        message: 'Unable to update institute profile.',
+        type: AppMessageType.error,
       );
     }
   }
@@ -273,6 +290,7 @@ class _EditInstituteProfileScreenState
                 _field(
                   label: 'Organization',
                   controller: _organizationController,
+                  readOnly: true,
                 ),
                 _field(
                   label: 'Email',

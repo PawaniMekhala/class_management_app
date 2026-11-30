@@ -20,6 +20,8 @@ class RegisterInstituteScreen extends StatefulWidget {
   final String? ownerMobile;
   final String? ownerNic;
 
+  final InstituteBranchModel? branchToEdit;
+
   const RegisterInstituteScreen({
     super.key,
     this.isAddingBranch = false,
@@ -27,6 +29,7 @@ class RegisterInstituteScreen extends StatefulWidget {
     this.ownerEmail,
     this.ownerMobile,
     this.ownerNic,
+    this.branchToEdit,
   });
 
   @override
@@ -38,7 +41,7 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final InstituteBranchService _branchService = InstituteBranchService();
-
+  bool get _isEditingBranch => widget.branchToEdit != null;
   final _instituteNameController = TextEditingController();
   final _instituteEmailController = TextEditingController();
   final _contactController = TextEditingController();
@@ -92,6 +95,15 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
       _nicController.text = widget.ownerNic ?? '';
     }
 
+    final branch = widget.branchToEdit;
+
+    if (branch != null) {
+      _instituteNameController.text = branch.name;
+      _instituteEmailController.text = branch.email;
+      _contactController.text = branch.contactNo;
+      _addressController.text = branch.address;
+    }
+
     _loadDistricts();
   }
 
@@ -110,6 +122,26 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
       setState(() {
         _districts = districts;
       });
+
+      // Preselect the branch's existing district and city in edit mode.
+      final branch = widget.branchToEdit;
+
+      if (branch != null &&
+          districts.any((district) => district.id == branch.districtId)) {
+        setState(() {
+          _selectedDistrict = branch.districtId;
+        });
+
+        await _loadCities(branch.districtId);
+
+        if (!mounted) return;
+
+        if (_cities.any((city) => city.id == branch.cityId)) {
+          setState(() {
+            _selectedCity = branch.cityId;
+          });
+        }
+      }
     } catch (error) {
       if (!mounted) return;
 
@@ -373,7 +405,7 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
     );
   }
 
-  Future<void> _addBranch() async {
+  Future<void> _saveBranch() async {
     if (_isSubmitting) return;
 
     if (!_formKey.currentState!.validate()) {
@@ -399,51 +431,55 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      // Convert selected IDs into display names.
-      final districtName = _districts
-          .firstWhere((district) => district.id == _selectedDistrict)
-          .name;
-
-      final cityName = _cities
-          .firstWhere((city) => city.id == _selectedCity)
-          .name;
-
-      final branchId = _branchService.getNextBranchId();
-
-      // Temporary code for UI testing only.
-      // Backend will generate the real institute code.
-      final branchCode = 'BR${branchId.toString().padLeft(4, '0')}';
-
-      final newBranch = InstituteBranchModel(
-        id: branchId,
-        name: _instituteNameController.text.trim(),
-        code: branchCode,
-        city: cityName,
-        district: districtName,
-      );
-
-      // TO DO: Replace with authenticated Add Branch API.
-      await _branchService.addBranch(newBranch);
+      if (_isEditingBranch) {
+        await _branchService.updateBranch(
+          branchId: widget.branchToEdit!.id,
+          name: _instituteNameController.text.trim(),
+          email: _instituteEmailController.text.trim(),
+          contactNo: _contactController.text.trim(),
+          address: _addressController.text.trim(),
+          districtId: _selectedDistrict!,
+          cityId: _selectedCity!,
+          postalCode: '',
+          establishedDate: null,
+        );
+      } else {
+        await _branchService.addBranch(
+          name: _instituteNameController.text.trim(),
+          email: _instituteEmailController.text.trim(),
+          contactNo: _contactController.text.trim(),
+          address: _addressController.text.trim(),
+          districtId: _selectedDistrict!,
+          cityId: _selectedCity!,
+          postalCode: '',
+          establishedDate: null,
+        );
+      }
 
       if (!mounted) return;
 
       await AppMessageDialog.show(
         context,
-        title: 'Branch Added Successfully',
-        message: 'The new institute has been registered successfully.',
+        title: _isEditingBranch
+            ? 'Branch Updated Successfully'
+            : 'Branch Added Successfully',
+        message: _isEditingBranch
+            ? 'The institute branch details have been updated.'
+            : 'The new institute branch has been registered successfully.',
         type: AppMessageType.success,
       );
 
       if (!mounted) return;
 
-      // Return true so the Branches tab refreshes.
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
       await AppMessageDialog.show(
         context,
-        title: 'Unable to Add Branch',
+        title: _isEditingBranch
+            ? 'Unable to Update Branch'
+            : 'Unable to Add Branch',
         message: error.toString().replaceFirst('Exception: ', ''),
         type: AppMessageType.error,
       );
@@ -455,8 +491,8 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
   }
 
   Future<void> _registerInstitute() async {
-    if (widget.isAddingBranch) {
-      await _addBranch();
+    if (widget.isAddingBranch || _isEditingBranch) {
+      await _saveBranch();
       return;
     }
 
@@ -555,7 +591,11 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          widget.isAddingBranch ? 'Add branch' : 'Register your institute',
+          _isEditingBranch
+              ? 'Edit branch'
+              : widget.isAddingBranch
+              ? 'Add branch'
+              : 'Register your institute',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -718,115 +758,120 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
                           ],
                         ),
                       ),
+
                     // Optional Organization section
-                    const SizedBox(height: 14),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _organizationExpanded = !_organizationExpanded;
-                        });
-                      },
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Organization (optional)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF44547F),
+                    if (!_isEditingBranch) ...[
+                      const SizedBox(height: 14),
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _organizationExpanded = !_organizationExpanded;
+                          });
+                        },
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Organization (optional)',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF44547F),
+                                    ),
                                   ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  'For a business running several institutes',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: Color(0xFF75809C),
+                                  SizedBox(height: 3),
+                                  Text(
+                                    'For a business running several institutes',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF75809C),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          Icon(
-                            _organizationExpanded
-                                ? Icons.keyboard_arrow_up
-                                : Icons.keyboard_arrow_down,
-                            color: const Color(0xFF75809C),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (_organizationExpanded) ...[
-                      const SizedBox(height: 10),
-                      _textField(
-                        controller: _organizationController,
-                        hint: 'Organization name (optional)',
-                        icon: Icons.business_outlined,
-                        validator: (_) => null,
-                      ),
-                    ],
-
-                    const SizedBox(height: 14),
-                    _sectionTitle('Owner'),
-
-                    _textField(
-                      controller: _ownerNameController,
-                      hint: 'Full name',
-                      icon: Icons.person_outline,
-                      readOnly: widget.isAddingBranch,
-                    ),
-                    const SizedBox(height: 10),
-
-                    _textField(
-                      controller: _ownerEmailController,
-                      hint: 'Email',
-                      icon: Icons.alternate_email,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: _emailValidator,
-                      readOnly: widget.isAddingBranch,
-                    ),
-
-                    Padding(
-                      padding: EdgeInsets.only(left: 12, top: 5, bottom: 10),
-                      child: Text(
-                        widget.isAddingBranch
-                            ? 'This branch will be linked to the existing owner account.'
-                            : 'You will sign in with this email',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFF929BB2),
+                            Icon(
+                              _organizationExpanded
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down,
+                              color: const Color(0xFF75809C),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
 
-                    _textField(
-                      controller: _ownerMobileController,
-                      hint: 'Mobile number',
-                      icon: Icons.smartphone_outlined,
-                      keyboardType: TextInputType.phone,
-                      validator: _phoneValidator,
-                      readOnly: widget.isAddingBranch,
-                    ),
-                    const SizedBox(height: 10),
+                      if (_organizationExpanded) ...[
+                        const SizedBox(height: 10),
+                        _textField(
+                          controller: _organizationController,
+                          hint: 'Organization name (optional)',
+                          icon: Icons.business_outlined,
+                          validator: (_) => null,
+                        ),
+                      ],
+                    ],
 
-                    if (!widget.isAddingBranch ||
-                        _nicController.text.isNotEmpty) ...[
+                    if (!_isEditingBranch) ...[
+                      const SizedBox(height: 14),
+                      _sectionTitle('Owner'),
+
                       _textField(
-                        controller: _nicController,
-                        hint: 'NIC (optional)',
-                        icon: Icons.badge_outlined,
-                        validator: (_) => null,
+                        controller: _ownerNameController,
+                        hint: 'Full name',
+                        icon: Icons.person_outline,
                         readOnly: widget.isAddingBranch,
                       ),
+                      const SizedBox(height: 10),
+
+                      _textField(
+                        controller: _ownerEmailController,
+                        hint: 'Email',
+                        icon: Icons.alternate_email,
+                        keyboardType: TextInputType.emailAddress,
+                        validator: _emailValidator,
+                        readOnly: widget.isAddingBranch,
+                      ),
+
+                      Padding(
+                        padding: EdgeInsets.only(left: 12, top: 5, bottom: 10),
+                        child: Text(
+                          widget.isAddingBranch
+                              ? 'This branch will be linked to the existing owner account.'
+                              : 'You will sign in with this email',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF929BB2),
+                          ),
+                        ),
+                      ),
+
+                      _textField(
+                        controller: _ownerMobileController,
+                        hint: 'Mobile number',
+                        icon: Icons.smartphone_outlined,
+                        keyboardType: TextInputType.phone,
+                        validator: _phoneValidator,
+                        readOnly: widget.isAddingBranch,
+                      ),
+                      const SizedBox(height: 10),
+
+                      if (!widget.isAddingBranch ||
+                          _nicController.text.isNotEmpty) ...[
+                        _textField(
+                          controller: _nicController,
+                          hint: 'NIC (optional)',
+                          icon: Icons.badge_outlined,
+                          validator: (_) => null,
+                          readOnly: widget.isAddingBranch,
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 10),
 
-                    if (!widget.isAddingBranch) ...[
+                    if (!widget.isAddingBranch && !_isEditingBranch) ...[
                       _textField(
                         controller: _passwordController,
                         hint: 'Password',
@@ -896,7 +941,9 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: PrimaryButton(
-                  text: widget.isAddingBranch
+                  text: _isEditingBranch
+                      ? 'Save Changes'
+                      : widget.isAddingBranch
                       ? 'Add branch'
                       : 'Register Institute',
                   isLoading: _isSubmitting,

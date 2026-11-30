@@ -6,8 +6,11 @@ import '../../providers/institute_settings_provider.dart';
 import 'institute_profile_tab.dart';
 import '../../providers/institute_branch_provider.dart';
 import 'institute_branches_tab.dart';
+import 'institute_rules_tab.dart';
 import '../../providers/profile_provider.dart';
 import '../auth/register_institute_screen.dart';
+import '../../providers/institute_rules_provider.dart';
+import '../../widgets/dialogs/app_message_dialog.dart';
 
 class InstituteSettingsScreen extends StatelessWidget {
   const InstituteSettingsScreen({super.key});
@@ -18,6 +21,7 @@ class InstituteSettingsScreen extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => InstituteSettingsProvider()),
         ChangeNotifierProvider(create: (_) => InstituteBranchProvider()),
+        ChangeNotifierProvider(create: (_) => InstituteRulesProvider()),
         ChangeNotifierProvider(create: (_) => ProfileProvider()..loadProfile()),
       ],
       child: const _InstituteSettingsView(),
@@ -43,8 +47,8 @@ class _InstituteSettingsViewState extends State<_InstituteSettingsView> {
       if (!mounted) return;
 
       context.read<InstituteSettingsProvider>().loadInstitute();
-
       context.read<InstituteBranchProvider>().loadBranches();
+      context.read<InstituteRulesProvider>().loadRules();
     });
   }
 
@@ -60,8 +64,11 @@ class _InstituteSettingsViewState extends State<_InstituteSettingsView> {
     final profile = profileProvider.profile;
 
     if (profile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to load admin details.')),
+      AppMessageDialog.show(
+        context,
+        title: 'Error',
+        message: 'Unable to load admin details.',
+        type: AppMessageType.error,
       );
       return false;
     }
@@ -79,12 +86,16 @@ class _InstituteSettingsViewState extends State<_InstituteSettingsView> {
 
     final isAdmin =
         normalizedRole == 'admin' ||
+        normalizedRole == 'owner' ||
         normalizedRole == 'instituteadmin' ||
         normalizedRole == 'instituteowner';
 
     if (!isAdmin) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only admins can add branches.')),
+      AppMessageDialog.show(
+        context,
+        title: 'Access Denied',
+        message: 'Only admins can add branches.',
+        type: AppMessageType.error,
       );
       return false;
     }
@@ -131,7 +142,7 @@ class _InstituteSettingsViewState extends State<_InstituteSettingsView> {
           children: [
             const InstituteProfileTab(),
             InstituteBranchesTab(onAddBranch: _openRegisterInstitute),
-            const Center(child: Text('Rules — coming next')),
+            const InstituteRulesTab(),
           ],
         ),
       ),

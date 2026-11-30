@@ -57,7 +57,10 @@ class InstituteSettingsProvider extends ChangeNotifier {
 
     try {
       await _service.updateInstitute(updated);
-      _institute = updated;
+
+      // Reload latest data from API
+      await loadInstitute();
+
       return true;
     } catch (error) {
       _errorMessage = error.toString();

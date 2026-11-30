@@ -8,7 +8,8 @@ import '../../widgets/common/profile_avatar.dart';
 import '../../widgets/common/app_bottom_nav_bar.dart';
 import '../auth/change_password_screen.dart';
 import '../../core/navigation/logout_handler.dart';
-import '../../core/config/api_config.dart';
+
+// import '../../core/config/api_config.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -358,18 +359,17 @@ class ProfileScreen extends StatelessWidget {
                     },
                   ),
 
-                _actionRow(
-                  icon: Icons.palette_outlined,
-                  title: 'Appearance',
-                  trailing: const Icon(
-                    Icons.brightness_6_outlined,
-                    color: AppColors.authIcon,
-                  ),
-                  onTap: () {
-                    // TO DO: Connect your app theme provider.
-                  },
-                ),
-
+                // _actionRow(
+                //   icon: Icons.palette_outlined,
+                //   title: 'Appearance',
+                //   trailing: const Icon(
+                //     Icons.brightness_6_outlined,
+                //     color: AppColors.authIcon,
+                //   ),
+                //   onTap: () {
+                //     // TO DO: Connect your app theme provider.
+                //   },
+                // ),
                 _actionRow(
                   icon: Icons.password_outlined,
                   title: 'Change password',
@@ -394,12 +394,12 @@ class ProfileScreen extends StatelessWidget {
                   },
                 ),
 
-                _infoRow(
-                  Icons.dns_outlined,
-                  'Server',
-                  // 'https://localhost:7237/',
-                  ApiConfig.baseUrl,
-                ),
+                // _infoRow(
+                //   Icons.dns_outlined,
+                //   'Server',
+                //   // 'https://localhost:7237/',
+                //   ApiConfig.baseUrl,
+                // ),
               ],
             ),
 
