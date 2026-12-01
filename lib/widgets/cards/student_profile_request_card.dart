@@ -66,13 +66,14 @@ class StudentProfileRequestCard extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          if (isPending)
+          if (isPending && (onApprove != null || onReject != null))
             Row(
               children: [
-                TextButton(
-                  onPressed: isProcessing ? null : onReject,
-                  child: const Text('Reject', style: TextStyle(fontSize: 11)),
-                ),
+                if (onReject != null)
+                  TextButton(
+                    onPressed: isProcessing ? null : onReject,
+                    child: const Text('Reject', style: TextStyle(fontSize: 11)),
+                  ),
 
                 const Spacer(),
 
@@ -82,7 +83,7 @@ class StudentProfileRequestCard extends StatelessWidget {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                else
+                else if (onApprove != null)
                   TextButton.icon(
                     onPressed: onApprove,
                     icon: const Icon(Icons.check_circle_outline, size: 16),
@@ -96,7 +97,7 @@ class StudentProfileRequestCard extends StatelessWidget {
                   ),
               ],
             )
-          else
+          else if (!isPending)
             Row(
               children: [
                 Icon(
@@ -133,6 +134,15 @@ class StudentProfileRequestCard extends StatelessWidget {
                 ],
               ],
             ),
+          if (!isPending &&
+              request.reviewComment != null &&
+              request.reviewComment!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Comment: ${request.reviewComment}',
+              style: const TextStyle(fontSize: 11, color: AppColors.authIcon),
+            ),
+          ],
         ],
       ),
     );

@@ -243,4 +243,10 @@ class ApiConfig {
   static const String attendanceEndClasses = '${baseUrl}Attendance/EndClasses';
 
   static const String attendanceHistory = '${baseUrl}Attendance/History';
+
+  static const String studentProfileChanges =
+      '${baseUrl}Student/ProfileChanges';
+
+  static const String studentReviewProfileChange =
+      '${baseUrl}Student/ReviewProfileChange';
 }

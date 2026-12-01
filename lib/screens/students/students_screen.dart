@@ -38,9 +38,11 @@ class _StudentsScreenState extends State<StudentsScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    final instituteId = context
-        .watch<SelectedInstituteProvider>()
-        .selectedInstituteId;
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canViewModule('Students')) return;
+
+    final instituteId = permissions.selectedInstituteId;
 
     if (_loadedInstituteId != instituteId) {
       _loadedInstituteId = instituteId;
@@ -48,8 +50,10 @@ class _StudentsScreenState extends State<StudentsScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
+        // Load student data
         context.read<StudentProvider>().loadStudents(instituteId);
 
+        // Load profile requests
         _profileRequestProvider.loadRequests(instituteId);
       });
     }
@@ -174,17 +178,25 @@ class _StudentsScreenState extends State<StudentsScreen>
                           return StudentListTile(
                             student: student,
                             onTap: () {
-                              final instituteId = context
-                                  .read<SelectedInstituteProvider>()
-                                  .selectedInstituteId;
+                              final selectedInstituteProvider = context
+                                  .read<SelectedInstituteProvider>();
+
+                              final instituteId =
+                                  selectedInstituteProvider.selectedInstituteId;
 
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => StudentDetailsScreen(
-                                    student: student,
-                                    instituteId: instituteId,
-                                  ),
+                                  builder: (_) =>
+                                      ChangeNotifierProvider<
+                                        SelectedInstituteProvider
+                                      >.value(
+                                        value: selectedInstituteProvider,
+                                        child: StudentDetailsScreen(
+                                          student: student,
+                                          instituteId: instituteId,
+                                        ),
+                                      ),
                                 ),
                               );
                             },
@@ -201,6 +213,11 @@ class _StudentsScreenState extends State<StudentsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewStudents = permissions.canViewModule('Students');
+    final canCreateStudents = permissions.canCreateModule('Students');
+
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
 
@@ -219,45 +236,49 @@ class _StudentsScreenState extends State<StudentsScreen>
         ),
       ),
 
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabController,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.authIcon,
-            indicatorColor: AppColors.primary,
-            indicatorSize: TabBarIndicatorSize.label,
-            labelStyle: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-            tabs: const [
-              Tab(text: 'Students'),
-              Tab(text: 'Profile requests'),
-            ],
-          ),
-
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
+      body: !canViewStudents
+          ? const Center(
+              child: Text('You do not have permission to view students.'),
+            )
+          : Column(
               children: [
-                _buildStudentsTab(),
+                TabBar(
+                  controller: _tabController,
+                  labelColor: AppColors.primary,
+                  unselectedLabelColor: AppColors.authIcon,
+                  indicatorColor: AppColors.primary,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  labelStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  tabs: const [
+                    Tab(text: 'Students'),
+                    Tab(text: 'Profile requests'),
+                  ],
+                ),
 
-                // Student profile requests
-                ChangeNotifierProvider.value(
-                  value: _profileRequestProvider,
-                  child: const StudentProfileRequestsTab(),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildStudentsTab(),
+
+                      // Student profile requests
+                      ChangeNotifierProvider.value(
+                        value: _profileRequestProvider,
+                        child: const StudentProfileRequestsTab(),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
 
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
         builder: (context, child) {
-          if (_tabController.index != 0) {
+          if (_tabController.index != 0 || !canCreateStudents) {
             return const SizedBox.shrink();
           }
 

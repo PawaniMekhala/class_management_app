@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:file_saver/file_saver.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
 import '../../models/student_model.dart';
@@ -64,7 +65,8 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
   bool _isSharing = false;
 
   Future<void> _openManageStatus(StudentDetailModel student) async {
-    if (!student.canEditProfile) {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Students') ||
+        !student.canEditProfile) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('You do not have permission to manage this student.'),
@@ -109,7 +111,10 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
   }
 
   Future<void> _openEditStudent(StudentDetailModel student) async {
-    if (!student.canEditProfile) {
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
+    if (!selectedInstituteProvider.canEditModule('Students') ||
+        !student.canEditProfile) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('You do not have permission to edit this student.'),
@@ -120,7 +125,10 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
     final wasUpdated = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => EditStudentProfileScreen(student: student),
+        builder: (_) => ChangeNotifierProvider<SelectedInstituteProvider>.value(
+          value: selectedInstituteProvider,
+          child: EditStudentProfileScreen(student: student),
+        ),
       ),
     );
 
@@ -193,6 +201,16 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
   }
 
   Future<void> _openClassEnrollment(StudentDetailModel student) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Enrollment',
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to enroll students.'),
+        ),
+      );
+      return;
+    }
     final enrollmentProvider = EnrollmentProvider();
 
     try {
@@ -403,7 +421,10 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
     );
   }
 
-  Widget _studentContent(StudentDetailModel student) {
+  Widget _studentContent(
+    StudentDetailModel student, {
+    required bool canCreateEnrollment,
+  }) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
       child: Column(
@@ -617,6 +638,12 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewStudents = permissions.canViewModule('Students');
+    final canEditStudents = permissions.canEditModule('Students');
+    final canCreateEnrollment = permissions.canCreateModule('Enrollment');
+
     return Consumer<StudentDetailProvider>(
       builder: (context, provider, child) {
         final student = provider.student;
@@ -639,13 +666,12 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             actions: [
               // ADMIN: EDIT STUDENT
 
-              IconButton(
-                tooltip: 'Edit student',
-                icon: const Icon(Icons.edit_outlined, size: 20),
-                onPressed: student == null || !student.canEditProfile
-                    ? null
-                    : () => _openEditStudent(student),
-              ),
+              if (canEditStudents && student != null && student.canEditProfile)
+                IconButton(
+                  tooltip: 'Edit student',
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: () => _openEditStudent(student),
+                ),
 
               // ADMIN: MORE OPTIONS
               PopupMenuButton<String>(
@@ -665,10 +691,10 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
                   );
                 },
                 itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'View history',
-                    child: Text('View history'),
-                  ),
+                  // PopupMenuItem(
+                  //   value: 'View history',
+                  //   child: Text('View history'),
+                  // ),
                   PopupMenuItem(
                     value: 'Manage status',
                     child: Text('Manage status'),
@@ -678,13 +704,20 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             ],
           ),
 
-          body: provider.isLoading
+          body: !canViewStudents
+              ? const Center(
+                  child: Text('You do not have permission to view students.'),
+                )
+              : provider.isLoading
               ? const Center(child: CircularProgressIndicator())
               : provider.errorMessage != null
               ? Center(child: Text(provider.errorMessage!))
               : student == null
               ? const Center(child: Text('Student not found'))
-              : _studentContent(student),
+              : _studentContent(
+                  student,
+                  canCreateEnrollment: canCreateEnrollment,
+                ),
         );
       },
     );
