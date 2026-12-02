@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/hall_model.dart';
 import '../../providers/hall_provider.dart';
@@ -168,6 +169,9 @@ class _HallFormScreenState extends State<HallFormScreen> {
   }
 
   Future<void> _saveHall() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule('Halls')) {
+      return;
+    }
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     final hall = HallModel(
@@ -227,6 +231,9 @@ class _HallFormScreenState extends State<HallFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canCreateHalls = context
+        .watch<SelectedInstituteProvider>()
+        .canCreateModule('Halls');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -238,111 +245,121 @@ class _HallFormScreenState extends State<HallFormScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 35),
-          children: [
-            _input(_nameController, 'Hall name'),
-            const SizedBox(height: 12),
+      body: !canCreateHalls
+          ? const Center(
+              child: Text('You do not have permission to create halls.'),
+            )
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 35),
+                children: [
+                  _input(_nameController, 'Hall name'),
+                  const SizedBox(height: 12),
 
-            Row(
-              children: [
-                Expanded(child: _input(_numberController, 'Hall number')),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _input(
-                    _capacityController,
-                    'Seating capacity',
-                    numeric: true,
+                  Row(
+                    children: [
+                      Expanded(child: _input(_numberController, 'Hall number')),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _input(
+                          _capacityController,
+                          'Seating capacity',
+                          numeric: true,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-            Row(
-              children: [
-                Expanded(child: _input(_buildingController, 'Building')),
-                const SizedBox(width: 10),
-                Expanded(child: _input(_floorController, 'Floor')),
-              ],
-            ),
-            const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: _input(_buildingController, 'Building')),
+                      const SizedBox(width: 10),
+                      Expanded(child: _input(_floorController, 'Floor')),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
 
-            DropdownButtonFormField<String>(
-              initialValue: _status,
-              decoration: _decoration('Status'),
-              items: const [
-                DropdownMenuItem(value: 'Active', child: Text('Active')),
-                DropdownMenuItem(
-                  value: 'UnderMaintenance',
-                  child: Text('Under maintenance'),
-                ),
-                DropdownMenuItem(value: 'Closed', child: Text('Closed')),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _status = value);
-                }
-              },
-            ),
-
-            const SizedBox(height: 20),
-
-            const Text(
-              'Facilities',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.authHeading,
-              ),
-            ),
-
-            const SizedBox(height: 9),
-
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                for (final facility in _availableFacilities)
-                  FilterChip(
-                    label: Text(facility, style: const TextStyle(fontSize: 11)),
-                    selected: _selectedFacilities.contains(facility),
-                    selectedColor: AppColors.moduleIconBackground,
-                    checkmarkColor: AppColors.primary,
-                    onSelected: (selected) {
-                      setState(() {
-                        if (selected) {
-                          _selectedFacilities.add(facility);
-                        } else {
-                          _selectedFacilities.remove(facility);
-                        }
-                      });
+                  DropdownButtonFormField<String>(
+                    initialValue: _status,
+                    decoration: _decoration('Status'),
+                    items: const [
+                      DropdownMenuItem(value: 'Active', child: Text('Active')),
+                      DropdownMenuItem(
+                        value: 'UnderMaintenance',
+                        child: Text('Under maintenance'),
+                      ),
+                      DropdownMenuItem(value: 'Closed', child: Text('Closed')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _status = value);
+                      }
                     },
                   ),
-                ActionChip(
-                  avatar: const Icon(
-                    Icons.add,
-                    size: 16,
-                    color: AppColors.primary,
+
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    'Facilities',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.authHeading,
+                    ),
                   ),
-                  label: const Text('Other', style: TextStyle(fontSize: 11)),
-                  onPressed: _addCustomFacility,
-                ),
-              ],
-            ),
 
-            const SizedBox(height: 24),
+                  const SizedBox(height: 9),
 
-            PrimaryButton(
-              text: 'Save hall',
-              isLoading: _isSaving,
-              onPressed: _saveHall,
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      for (final facility in _availableFacilities)
+                        FilterChip(
+                          label: Text(
+                            facility,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          selected: _selectedFacilities.contains(facility),
+                          selectedColor: AppColors.moduleIconBackground,
+                          checkmarkColor: AppColors.primary,
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                _selectedFacilities.add(facility);
+                              } else {
+                                _selectedFacilities.remove(facility);
+                              }
+                            });
+                          },
+                        ),
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.add,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                        label: const Text(
+                          'Other',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onPressed: _addCustomFacility,
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  PrimaryButton(
+                    text: 'Save hall',
+                    isLoading: _isSaving,
+                    onPressed: _saveHall,
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

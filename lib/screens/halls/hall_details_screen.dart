@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/hall_model.dart';
 import '../../providers/hall_provider.dart';
@@ -88,6 +89,12 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
   }
 
   Future<void> _loadDetails() async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Halls')) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     try {
       final hall = await context.read<HallProvider>().getHallById(
         widget.hallId,
@@ -138,6 +145,9 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
   }
 
   Future<void> _addCustomFacility() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Halls')) {
+      return;
+    }
     final controller = TextEditingController();
 
     final facility = await showDialog<String>(
@@ -202,12 +212,14 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
   }
 
   Widget _field({
+    bool readOnly = false,
     required String label,
     required TextEditingController controller,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
+      readOnly: readOnly,
       controller: controller,
       keyboardType: keyboardType,
       cursorColor: AppColors.primary,
@@ -239,6 +251,9 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
   }
 
   Future<void> _saveHall() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Halls')) {
+      return;
+    }
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     if (_original == null) return;
@@ -294,6 +309,9 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
   }
 
   Future<void> _deleteHall() async {
+    if (!context.read<SelectedInstituteProvider>().canDeleteModule('Halls')) {
+      return;
+    }
     if (_original == null || _isDeleting) return;
 
     final confirmed = await showDialog<bool>(
@@ -360,6 +378,11 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewHalls = permissions.canViewModule('Halls');
+    final canEditHalls = permissions.canEditModule('Halls');
+    final canDeleteHalls = permissions.canDeleteModule('Halls');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -372,14 +395,18 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          if (_original != null)
+          if (_original != null && canDeleteHalls)
             IconButton(
               icon: const Icon(Icons.delete_outline),
               onPressed: _isDeleting ? null : _deleteHall,
             ),
         ],
       ),
-      body: _isLoading
+      body: !canViewHalls
+          ? const Center(
+              child: Text('You do not have permission to view halls.'),
+            )
+          : _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _original == null
           ? const Center(child: Text('Hall not found'))
@@ -388,7 +415,11 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 18, 22, 35),
                 children: [
-                  _field(label: 'Hall name', controller: _nameController),
+                  _field(
+                    label: 'Hall name',
+                    controller: _nameController,
+                    readOnly: !canEditHalls,
+                  ),
                   const SizedBox(height: 12),
 
                   Row(
@@ -397,6 +428,7 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                         child: _field(
                           label: 'Hall number',
                           controller: _numberController,
+                          readOnly: !canEditHalls,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -404,6 +436,7 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                         child: _field(
                           label: 'Seating capacity',
                           controller: _capacityController,
+                          readOnly: !canEditHalls,
                           keyboardType: TextInputType.number,
                           validator: (value) {
                             final capacity = int.tryParse(value?.trim() ?? '');
@@ -427,6 +460,7 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                         child: _field(
                           label: 'Building',
                           controller: _buildingController,
+                          readOnly: !canEditHalls,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -434,6 +468,7 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                         child: _field(
                           label: 'Floor',
                           controller: _floorController,
+                          readOnly: !canEditHalls,
                         ),
                       ),
                     ],
@@ -458,11 +493,13 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                       ),
                       DropdownMenuItem(value: 'Closed', child: Text('Closed')),
                     ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _status = value);
-                      }
-                    },
+                    onChanged: canEditHalls
+                        ? (value) {
+                            if (value != null) {
+                              setState(() => _status = value);
+                            }
+                          }
+                        : null,
                   ),
 
                   const SizedBox(height: 22),
@@ -479,7 +516,7 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                         ),
                       ),
                       TextButton.icon(
-                        onPressed: _addCustomFacility,
+                        onPressed: canEditHalls ? _addCustomFacility : null,
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Add facility'),
                         style: TextButton.styleFrom(
@@ -504,26 +541,29 @@ class _HallDetailsScreenState extends State<HallDetailsScreen> {
                           selected: _selectedFacilities.contains(facility),
                           selectedColor: AppColors.moduleIconBackground,
                           checkmarkColor: AppColors.primary,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedFacilities.add(facility);
-                              } else {
-                                _selectedFacilities.remove(facility);
-                              }
-                            });
-                          },
+                          onSelected: canEditHalls
+                              ? (selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      _selectedFacilities.add(facility);
+                                    } else {
+                                      _selectedFacilities.remove(facility);
+                                    }
+                                  });
+                                }
+                              : null,
                         ),
                     ],
                   ),
 
                   const SizedBox(height: 28),
 
-                  PrimaryButton(
-                    text: 'Save changes',
-                    isLoading: _isSaving,
-                    onPressed: _saveHall,
-                  ),
+                  if (canEditHalls)
+                    PrimaryButton(
+                      text: 'Save changes',
+                      isLoading: _isSaving,
+                      onPressed: _saveHall,
+                    ),
                 ],
               ),
             ),
