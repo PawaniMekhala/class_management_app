@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/common/student_search_field.dart';
 import 'student_payment_details_screen.dart';
@@ -60,6 +61,11 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   }
 
   Future<void> _searchApiStudent(String query) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Payments',
+    )) {
+      return;
+    }
     final searchQuery = query.trim();
 
     if (searchQuery.isEmpty || searchQuery.length < 2) {
@@ -184,19 +190,34 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
+                        final selectedInstituteProvider = context
+                            .read<SelectedInstituteProvider>();
+
+                        if (!selectedInstituteProvider.canCreateModule(
+                          'Payments',
+                        )) {
+                          return;
+                        }
+
                         final paymentProvider = context.read<PaymentProvider>();
 
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
+                            builder: (_) => MultiProvider(
+                              providers: [
+                                ChangeNotifierProvider<
+                                  SelectedInstituteProvider
+                                >.value(value: selectedInstituteProvider),
                                 ChangeNotifierProvider<PaymentProvider>.value(
                                   value: paymentProvider,
-                                  child: StudentPaymentDetailsScreen(
-                                    instituteId: widget.instituteId,
-                                    apiStudent: student,
-                                  ),
                                 ),
+                              ],
+                              child: StudentPaymentDetailsScreen(
+                                instituteId: widget.instituteId,
+                                apiStudent: student,
+                              ),
+                            ),
                           ),
                         );
                       },
@@ -210,6 +231,9 @@ class _PaymentsScreenState extends State<PaymentsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewPayments = permissions.canViewModule('Payments');
+    final canCreatePayments = permissions.canCreateModule('Payments');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -235,21 +259,53 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _collectTab(),
-          ReceiptsTab(
-            key: ValueKey('${widget.instituteId}-$_receiptsRefreshKey'),
-            instituteId: widget.instituteId,
-          ),
-          OutstandingTab(
-            key: ValueKey('${widget.instituteId}-$_outstandingRefreshKey'),
-            instituteId: widget.instituteId,
-          ),
-          RefundsTab(instituteId: widget.instituteId),
-        ],
-      ),
+      body: !canViewPayments && !canCreatePayments
+          ? const Center(
+              child: Text('You do not have permission to access payments.'),
+            )
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                canCreatePayments
+                    ? _collectTab()
+                    : const Center(
+                        child: Text(
+                          'You do not have permission to collect payments.',
+                        ),
+                      ),
+                canViewPayments
+                    ? ReceiptsTab(
+                        key: ValueKey(
+                          '${widget.instituteId}-$_receiptsRefreshKey',
+                        ),
+                        instituteId: widget.instituteId,
+                      )
+                    : const Center(
+                        child: Text(
+                          'You do not have permission to view receipts.',
+                        ),
+                      ),
+                canViewPayments
+                    ? OutstandingTab(
+                        key: ValueKey(
+                          '${widget.instituteId}-$_outstandingRefreshKey',
+                        ),
+                        instituteId: widget.instituteId,
+                      )
+                    : const Center(
+                        child: Text(
+                          'You do not have permission to view outstanding payments.',
+                        ),
+                      ),
+                canViewPayments
+                    ? RefundsTab(instituteId: widget.instituteId)
+                    : const Center(
+                        child: Text(
+                          'You do not have permission to view refunds.',
+                        ),
+                      ),
+              ],
+            ),
     );
   }
 }

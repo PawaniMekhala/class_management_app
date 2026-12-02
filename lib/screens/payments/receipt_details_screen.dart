@@ -3,6 +3,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:file_saver/file_saver.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/payment_model.dart';
 import '../../models/student_model.dart';
@@ -222,8 +223,19 @@ class ReceiptDetailsScreen extends StatelessWidget {
     BuildContext context,
     PaymentReceipt receipt,
   ) async {
-    final amountController = TextEditingController();
-    final reasonController = TextEditingController();
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Payments',
+    )) {
+      AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: 'You do not have permission to request refunds.',
+        type: AppMessageType.error,
+      );
+      return;
+    }
+    String amountText = '';
+    String reasonText = '';
 
     String refundType = 'Refund';
     String? validationError;
@@ -293,10 +305,12 @@ class ReceiptDetailsScreen extends StatelessWidget {
                     const SizedBox(height: 12),
 
                     TextField(
-                      controller: amountController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      onChanged: (value) {
+                        amountText = value;
+                      },
                       decoration: const InputDecoration(
                         labelText: 'Amount (Rs.)',
                         border: OutlineInputBorder(),
@@ -305,8 +319,10 @@ class ReceiptDetailsScreen extends StatelessWidget {
                     const SizedBox(height: 12),
 
                     TextField(
-                      controller: reasonController,
                       maxLines: 3,
+                      onChanged: (value) {
+                        reasonText = value;
+                      },
                       decoration: const InputDecoration(
                         labelText: 'Reason',
                         border: OutlineInputBorder(),
@@ -335,11 +351,8 @@ class ReceiptDetailsScreen extends StatelessWidget {
                   onPressed: refundProvider.isSubmitting
                       ? null
                       : () async {
-                          final amount = double.tryParse(
-                            amountController.text.trim(),
-                          );
-                          final reason = reasonController.text.trim();
-
+                          final amount = double.tryParse(amountText.trim());
+                          final reason = reasonText.trim();
                           if (amount == null || amount <= 0) {
                             setDialogState(() {
                               validationError = 'Please enter a valid amount.';
@@ -409,9 +422,6 @@ class ReceiptDetailsScreen extends StatelessWidget {
         );
       },
     );
-
-    amountController.dispose();
-    reasonController.dispose();
   }
 
   pw.Widget _pdfRow(String label, String value, {bool bold = false}) {
@@ -494,6 +504,17 @@ class ReceiptDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canViewPayments = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Payments');
+
+    if (!canViewPayments) {
+      return const Scaffold(
+        body: Center(
+          child: Text('You do not have permission to view payments.'),
+        ),
+      );
+    }
     if (apiReceipt != null) {
       return _buildApiReceipt(context, apiReceipt!);
     }
@@ -513,11 +534,14 @@ class ReceiptDetailsScreen extends StatelessWidget {
         ),
 
         actions: [
-          IconButton(
-            tooltip: 'Request Refund',
-            icon: const Icon(Icons.currency_exchange),
-            onPressed: () => _showRequestRefundDialog(context, receipt),
-          ),
+          if (context.watch<SelectedInstituteProvider>().canCreateModule(
+            'Payments',
+          ))
+            IconButton(
+              tooltip: 'Request Refund',
+              icon: const Icon(Icons.currency_exchange),
+              onPressed: () => _showRequestRefundDialog(context, receipt),
+            ),
           IconButton(
             tooltip: 'Download Receipt',
             icon: const Icon(Icons.download),

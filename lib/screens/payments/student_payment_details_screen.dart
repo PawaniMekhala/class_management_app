@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/student_model.dart';
@@ -46,6 +47,11 @@ class _StudentPaymentDetailsScreenState
   void initState() {
     super.initState();
 
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canViewModule('Payments')) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
@@ -117,6 +123,12 @@ class _StudentPaymentDetailsScreenState
   }
 
   Future<void> _collectApiPayment(List<PaymentOpenFee> fees) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Payments',
+    )) {
+      _showMessage('You do not have permission to collect payments.');
+      return;
+    }
     final provider = context.read<PaymentProvider>();
 
     if (provider.isApiCollecting) return;
@@ -342,6 +354,12 @@ class _StudentPaymentDetailsScreenState
   }
 
   Future<void> _collect(List<PaymentCharge> charges) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Payments',
+    )) {
+      _showMessage('You do not have permission to collect payments.');
+      return;
+    }
     if (_submitting) return;
 
     final selected = charges
@@ -486,7 +504,12 @@ class _StudentPaymentDetailsScreenState
               Checkbox(
                 value: selected,
                 activeColor: AppColors.primary,
-                onChanged: (value) => _toggleCharge(charge, value ?? false),
+                onChanged:
+                    context.read<SelectedInstituteProvider>().canCreateModule(
+                      'Payments',
+                    )
+                    ? (value) => _toggleCharge(charge, value ?? false)
+                    : null,
               ),
             ],
           ),
@@ -596,7 +619,12 @@ class _StudentPaymentDetailsScreenState
               contentPadding: EdgeInsets.zero,
               activeColor: AppColors.primary,
               value: selected,
-              onChanged: (value) => _toggleApiFee(fee, value ?? false),
+              onChanged:
+                  context.read<SelectedInstituteProvider>().canCreateModule(
+                    'Payments',
+                  )
+                  ? (value) => _toggleApiFee(fee, value ?? false)
+                  : null,
               title: Text(
                 fee.description,
                 style: const TextStyle(
@@ -991,7 +1019,10 @@ class _StudentPaymentDetailsScreenState
               ],
             ),
           ),
-          if (account.openFees.isNotEmpty)
+          if (account.openFees.isNotEmpty &&
+              context.watch<SelectedInstituteProvider>().canCreateModule(
+                'Payments',
+              ))
             _apiCollectionPanel(provider, account.openFees),
         ],
       ),
@@ -1000,8 +1031,19 @@ class _StudentPaymentDetailsScreenState
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewPayments = permissions.canViewModule('Payments');
     return Consumer<PaymentProvider>(
       builder: (context, provider, _) {
+        if (!canViewPayments) {
+          return const Scaffold(
+            body: Center(
+              child: Text(
+                'You do not have permission to view payment details.',
+              ),
+            ),
+          );
+        }
         if (widget.apiStudent != null) {
           return _buildApiAccount(provider);
         }
@@ -1215,82 +1257,86 @@ class _StudentPaymentDetailsScreenState
                         ],
                       ),
                     ),
-                    SafeArea(
-                      top: false,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                        color: AppColors.profileBackground,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _paymentMethodSelector(),
-                            const SizedBox(height: 9),
-                            if (_method == 'cash')
-                              TextField(
-                                controller: _cashController,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
+
+                    if (context
+                        .watch<SelectedInstituteProvider>()
+                        .canCreateModule('Payments'))
+                      SafeArea(
+                        top: false,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                          color: AppColors.profileBackground,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _paymentMethodSelector(),
+                              const SizedBox(height: 9),
+                              if (_method == 'cash')
+                                TextField(
+                                  controller: _cashController,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: InputDecoration(
+                                    hintText: 'Cash received (optional)',
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                decoration: InputDecoration(
-                                  hintText: 'Cash received (optional)',
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                )
+                              else
+                                const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Text(
+                                    'Payment confirmation integration '
+                                    'is required for this method.',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.authIcon,
+                                    ),
                                   ),
                                 ),
-                              )
-                            else
-                              const Padding(
-                                padding: EdgeInsets.all(8),
-                                child: Text(
-                                  'Payment confirmation integration '
-                                  'is required for this method.',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.authIcon,
+                              const SizedBox(height: 9),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: ElevatedButton.icon(
+                                  onPressed:
+                                      !validSelection ||
+                                          _submitting ||
+                                          provider.isCollecting ||
+                                          _method != 'cash'
+                                      ? null
+                                      : () => _collect(unpaid),
+                                  icon: const Icon(
+                                    Icons.payments_outlined,
+                                    size: 18,
                                   ),
-                                ),
-                              ),
-                            const SizedBox(height: 9),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 48,
-                              child: ElevatedButton.icon(
-                                onPressed:
-                                    !validSelection ||
-                                        _submitting ||
-                                        provider.isCollecting ||
-                                        _method != 'cash'
-                                    ? null
-                                    : () => _collect(unpaid),
-                                icon: const Icon(
-                                  Icons.payments_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  _submitting
-                                      ? 'Processing...'
-                                      : validSelection
-                                      ? 'Collect Rs. ${_money(total)}'
-                                      : 'Select charges to collect',
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  disabledBackgroundColor:
-                                      AppColors.profileDivider,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(11),
+                                  label: Text(
+                                    _submitting
+                                        ? 'Processing...'
+                                        : validSelection
+                                        ? 'Collect Rs. ${_money(total)}'
+                                        : 'Select charges to collect',
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor:
+                                        AppColors.profileDivider,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
         );

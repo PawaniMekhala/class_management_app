@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/refund_model.dart';
 
@@ -68,6 +70,17 @@ class RefundDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canViewPayments = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Payments');
+
+    if (!canViewPayments) {
+      return const Scaffold(
+        body: Center(
+          child: Text('You do not have permission to view payments.'),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(

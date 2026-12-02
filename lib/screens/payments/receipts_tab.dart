@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/payment_service.dart';
 import '../../models/payment_model.dart';
@@ -38,6 +39,16 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
   }
 
   Future<void> _loadReceipts() async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Payments')) {
+      if (!mounted) return;
+
+      setState(() {
+        _receipts = [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -127,6 +138,9 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
   }
 
   Future<void> _openReceipt(PaymentReceipt receipt) async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Payments')) {
+      return;
+    }
     setState(() {
       _loadingReceiptId = receipt.id;
     });
@@ -136,12 +150,21 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
 
       if (!mounted) return;
 
+      final selectedInstituteProvider = context
+          .read<SelectedInstituteProvider>();
+
       await Navigator.push(
         context,
         MaterialPageRoute(
-          // builder: (_) => ReceiptDetailsScreen(apiReceipt: details),
-          builder: (_) => ChangeNotifierProvider(
-            create: (_) => RefundProvider(),
+          builder: (_) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SelectedInstituteProvider>.value(
+                value: selectedInstituteProvider,
+              ),
+              ChangeNotifierProvider<RefundProvider>(
+                create: (_) => RefundProvider(),
+              ),
+            ],
             child: ReceiptDetailsScreen(apiReceipt: details),
           ),
         ),
@@ -231,6 +254,15 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canViewPayments = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Payments');
+
+    if (!canViewPayments) {
+      return const Center(
+        child: Text('You do not have permission to view payments.'),
+      );
+    }
     final filtered = _filteredReceipts;
 
     return RefreshIndicator(

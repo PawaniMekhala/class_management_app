@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/refund_model.dart';
 import '../../providers/refund_provider.dart';
@@ -177,14 +178,24 @@ class _RefundsTabState extends State<RefundsTab> {
   }
 
   Widget _refundCard(RefundModel refund) {
+    final canApprovePayments = context
+        .read<SelectedInstituteProvider>()
+        .canApproveModule('Payments');
     return Material(
       color: AppColors.surface,
       child: InkWell(
         onTap: () {
+          final selectedInstituteProvider = context
+              .read<SelectedInstituteProvider>();
+
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => RefundDetailsScreen(refund: refund),
+              builder: (_) =>
+                  ChangeNotifierProvider<SelectedInstituteProvider>.value(
+                    value: selectedInstituteProvider,
+                    child: RefundDetailsScreen(refund: refund),
+                  ),
             ),
           );
         },
@@ -233,7 +244,8 @@ class _RefundsTabState extends State<RefundsTab> {
 
                     _statusChip(refund),
 
-                    if (refund.status.toLowerCase() == 'pending') ...[
+                    if (refund.status.toLowerCase() == 'pending' &&
+                        canApprovePayments) ...[
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -294,6 +306,18 @@ class _RefundsTabState extends State<RefundsTab> {
     RefundModel refund, {
     required bool approve,
   }) async {
+    if (!context.read<SelectedInstituteProvider>().canApproveModule(
+      'Payments',
+    )) {
+      AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: 'You do not have permission to approve or reject refunds.',
+        type: AppMessageType.error,
+      );
+      return;
+    }
+
     final action = approve ? 'approve' : 'reject';
 
     final confirmed = await showDialog<bool>(
@@ -350,6 +374,15 @@ class _RefundsTabState extends State<RefundsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canViewPayments = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Payments');
+
+    if (!canViewPayments) {
+      return const Center(
+        child: Text('You do not have permission to view payments.'),
+      );
+    }
     return Consumer<RefundProvider>(
       builder: (context, provider, _) {
         final refunds = _filtered(provider.refunds);

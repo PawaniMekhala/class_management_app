@@ -348,8 +348,12 @@ class _TutesScreenState extends State<TutesScreen> {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () async {
+                        final selectedInstituteProvider = this.context
+                            .read<SelectedInstituteProvider>();
+
                         final currentTuteProvider = this.context
                             .read<TuteProvider>();
+
                         final currentClassProvider = this.context
                             .read<ClassProvider>();
 
@@ -359,6 +363,9 @@ class _TutesScreenState extends State<TutesScreen> {
                               MaterialPageRoute(
                                 builder: (_) => MultiProvider(
                                   providers: [
+                                    ChangeNotifierProvider<
+                                      SelectedInstituteProvider
+                                    >.value(value: selectedInstituteProvider),
                                     ChangeNotifierProvider<TuteProvider>.value(
                                       value: currentTuteProvider,
                                     ),
@@ -373,10 +380,8 @@ class _TutesScreenState extends State<TutesScreen> {
 
                         if (!mounted || result == null) return;
 
-                        // Refresh the Tutes list.
-                        final instituteId = this.context
-                            .read<SelectedInstituteProvider>()
-                            .selectedInstituteId;
+                        final instituteId =
+                            selectedInstituteProvider.selectedInstituteId;
 
                         await currentTuteProvider.loadTutes(instituteId);
 

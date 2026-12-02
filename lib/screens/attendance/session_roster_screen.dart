@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/attendance_api_model.dart';
 import '../../providers/attendance_provider.dart';
@@ -30,6 +31,14 @@ class _SessionRosterScreenState extends State<SessionRosterScreen> {
   }
 
   void _loadRoster() {
+    final canView = context.read<SelectedInstituteProvider>().canViewModule(
+      'Attendance',
+    );
+
+    if (!canView) {
+      _rosterFuture = Future.value([]);
+      return;
+    }
     _rosterFuture = context.read<AttendanceProvider>().loadSessionRoster(
       classSessionId: widget.session.classSessionId,
     );
@@ -140,6 +149,11 @@ class _SessionRosterScreenState extends State<SessionRosterScreen> {
   }
 
   Future<void> _confirmEndClass() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule(
+      'Attendance',
+    )) {
+      return;
+    }
     final shouldEnd = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -322,37 +336,40 @@ class _SessionRosterScreenState extends State<SessionRosterScreen> {
         const SizedBox(height: 12),
 
         // End Class button
-        SizedBox(
-          width: double.infinity,
-          height: 42,
-          child: ElevatedButton.icon(
-            onPressed: (_isEnded || _isEnding) ? null : _confirmEndClass,
-            icon: _isEnding
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.stop_circle_outlined),
-            label: Text(
-              _isEnding
-                  ? 'Ending Class...'
-                  : _isEnded
-                  ? 'Class Completed'
-                  : 'End Class',
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+        if (context.read<SelectedInstituteProvider>().canEditModule(
+          'Attendance',
+        ))
+          SizedBox(
+            width: double.infinity,
+            height: 42,
+            child: ElevatedButton.icon(
+              onPressed: (_isEnded || _isEnding) ? null : _confirmEndClass,
+              icon: _isEnding
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.stop_circle_outlined),
+              label: Text(
+                _isEnding
+                    ? 'Ending Class...'
+                    : _isEnded
+                    ? 'Class Completed'
+                    : 'End Class',
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
-        ),
 
         const SizedBox(height: 22),
 
@@ -435,6 +452,9 @@ class _SessionRosterScreenState extends State<SessionRosterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewAttendance = permissions.canViewModule('Attendance');
+    // final canEditAttendance = permissions.canEditModule('Attendance');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -457,56 +477,60 @@ class _SessionRosterScreenState extends State<SessionRosterScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<AttendanceRosterStudentModel>>(
-        future: _rosterFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            );
-          }
+      body: !canViewAttendance
+          ? const Center(
+              child: Text('You do not have permission to view attendance.'),
+            )
+          : FutureBuilder<List<AttendanceRosterStudentModel>>(
+              future: _rosterFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  );
+                }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.error_outline,
-                      color: Colors.red,
-                      size: 36,
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            color: Colors.red,
+                            size: 36,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Unable to load the student roster.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            onPressed: _refreshRoster,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try Again'),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Unable to load the student roster.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: _refreshRoster,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Try Again'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+                  );
+                }
 
-          final students = snapshot.data ?? [];
+                final students = snapshot.data ?? [];
 
-          return RefreshIndicator(
-            onRefresh: _refreshRoster,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              child: _buildRoster(students),
+                return RefreshIndicator(
+                  onRefresh: _refreshRoster,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    child: _buildRoster(students),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
     );
   }
 }

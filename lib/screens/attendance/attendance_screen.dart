@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import 'session_roster_screen.dart';
 import '../../providers/attendance_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -48,6 +49,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _searchStudent(String value) async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Attendance',
+    )) {
+      return;
+    }
     final searchValue = value.trim();
 
     if (searchValue.isEmpty) {
@@ -93,6 +99,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _confirmStudentEntry() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Attendance',
+    )) {
+      return;
+    }
     final student = _selectedStudent;
     final session = _selectedSession;
 
@@ -209,6 +220,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _confirmStudentExit() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Attendance',
+    )) {
+      return;
+    }
     final student = _selectedStudent;
     final session = _selectedSession;
 
@@ -289,6 +305,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewAttendance = permissions.canViewModule('Attendance');
+    final canCreateAttendance = permissions.canCreateModule('Attendance');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -303,23 +322,35 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          // Gate and Classes tabs
-          Row(
-            children: [
-              Expanded(child: _buildTab(title: 'Gate', index: 0)),
-              Expanded(child: _buildTab(title: 'Classes', index: 1)),
-            ],
-          ),
+      body: !canViewAttendance && !canCreateAttendance
+          ? const Center(
+              child: Text('You do not have permission to access attendance.'),
+            )
+          : Column(
+              children: [
+                // Gate and Classes tabs
+                Row(
+                  children: [
+                    if (canCreateAttendance)
+                      Expanded(child: _buildTab(title: 'Gate', index: 0)),
+                    if (canViewAttendance)
+                      Expanded(child: _buildTab(title: 'Classes', index: 1)),
+                  ],
+                ),
 
-          const Divider(height: 1, color: AppColors.profileDivider),
+                const Divider(height: 1, color: AppColors.profileDivider),
 
-          Expanded(
-            child: _selectedTab == 0 ? _buildGateTab() : _buildClassesTab(),
-          ),
-        ],
-      ),
+                Expanded(
+                  child: _selectedTab == 0
+                      ? (canCreateAttendance
+                            ? _buildGateTab()
+                            : _buildClassesTab())
+                      : (canViewAttendance
+                            ? _buildClassesTab()
+                            : _buildGateTab()),
+                ),
+              ],
+            ),
     );
   }
 
@@ -813,6 +844,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _buildClassesTab() {
+    if (!context.read<SelectedInstituteProvider>().canViewModule(
+      'Attendance',
+    )) {
+      return const Center(
+        child: Text('You do not have permission to view attendance.'),
+      );
+    }
     return FutureBuilder<List<AttendanceSessionModel>>(
       future: context.read<AttendanceProvider>().loadAttendanceSessions(
         date: _selectedDate,
@@ -962,19 +1000,27 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                               onTap: () {
                                 final attendanceProvider = context
                                     .read<AttendanceProvider>();
+                                final selectedInstituteProvider = context
+                                    .read<SelectedInstituteProvider>();
 
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) =>
+                                    builder: (_) => MultiProvider(
+                                      providers: [
                                         ChangeNotifierProvider<
                                           AttendanceProvider
+                                        >.value(value: attendanceProvider),
+                                        ChangeNotifierProvider<
+                                          SelectedInstituteProvider
                                         >.value(
-                                          value: attendanceProvider,
-                                          child: SessionRosterScreen(
-                                            session: session,
-                                          ),
+                                          value: selectedInstituteProvider,
                                         ),
+                                      ],
+                                      child: SessionRosterScreen(
+                                        session: session,
+                                      ),
+                                    ),
                                   ),
                                 );
                               },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/payment_model.dart';
 import '../../providers/outstanding_provider.dart';
@@ -33,6 +34,9 @@ class _OutstandingTabState extends State<OutstandingTab> {
   }
 
   void _loadOutstanding() {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Payments')) {
+      return;
+    }
     context.read<OutstandingProvider>().loadApiOutstanding(
       overdueOnly: _overdueOnly,
       search: _searchController.text.trim(),
@@ -214,6 +218,17 @@ class _OutstandingTabState extends State<OutstandingTab> {
   }
 
   Future<void> _showWaiveFeeDialog(PaymentOutstandingItem item) async {
+    if (!context.read<SelectedInstituteProvider>().canApproveModule(
+      'Payments',
+    )) {
+      AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: 'You do not have permission to waive fees.',
+        type: AppMessageType.error,
+      );
+      return;
+    }
     final reasonController = TextEditingController();
 
     final reason = await showDialog<String>(
@@ -307,6 +322,15 @@ class _OutstandingTabState extends State<OutstandingTab> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewPayments = permissions.canViewModule('Payments');
+    final canApprovePayments = permissions.canApproveModule('Payments');
+
+    if (!canViewPayments) {
+      return const Center(
+        child: Text('You do not have permission to view payments.'),
+      );
+    }
     return Consumer<OutstandingProvider>(
       builder: (context, provider, _) {
         final records = _filterRecords(provider.apiOutstanding);
@@ -448,18 +472,19 @@ class _OutstandingTabState extends State<OutstandingTab> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       OutstandingCard(apiOutstanding: item),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 16, bottom: 8),
-                        child: TextButton.icon(
-                          onPressed: () => _showWaiveFeeDialog(item),
-                          icon: const Icon(Icons.money_off, size: 17),
-                          label: const Text('Waive Fee'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.authHeading,
-                            backgroundColor: AppColors.authHint,
+                      if (canApprovePayments)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 16, bottom: 8),
+                          child: TextButton.icon(
+                            onPressed: () => _showWaiveFeeDialog(item),
+                            icon: const Icon(Icons.money_off, size: 17),
+                            label: const Text('Waive Fee'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.authHeading,
+                              backgroundColor: AppColors.authHint,
+                            ),
                           ),
                         ),
-                      ),
                       const Divider(height: 1, indent: 16),
                     ],
                   ),
