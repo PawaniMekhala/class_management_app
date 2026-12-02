@@ -37,6 +37,17 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
   }
 
   Future<void> _loadStaffDetails() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canViewModule('Staff')) {
+      if (mounted) {
+        setState(() {
+          _isLoadingDetails = false;
+          _detailsError = 'You do not have permission to view staff details.';
+        });
+      }
+      return;
+    }
     final provider = context.read<StaffProvider>();
     final instituteId = context
         .read<SelectedInstituteProvider>()
@@ -63,6 +74,9 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
   }
 
   Future<void> _editStaff() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Staff')) {
+      return;
+    }
     final staffProvider = context.read<StaffProvider>();
     final instituteProvider = context.read<SelectedInstituteProvider>();
 
@@ -109,6 +123,9 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
   }
 
   Future<void> _manageStatus() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Staff')) {
+      return;
+    }
     final newStatus = _staff.isActive ? 'Disabled' : 'Active';
 
     final confirmed = await showDialog<bool>(
@@ -165,6 +182,9 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
   }
 
   Future<void> _resetPassword() async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule('Staff')) {
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -329,6 +349,10 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewStaff = permissions.canViewModule('Staff');
+    final canEditStaff = permissions.canEditModule('Staff');
     final statusColor = _staff.isActive ? Colors.green : Colors.red;
 
     return Scaffold(
@@ -346,7 +370,11 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
         foregroundColor: AppColors.authHeading,
         elevation: 0,
       ),
-      body: _isLoadingDetails
+      body: !canViewStaff
+          ? const Center(
+              child: Text('You do not have permission to view staff details.'),
+            )
+          : _isLoadingDetails
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.primary),
             )
@@ -452,70 +480,76 @@ class _StaffDetailsScreenState extends State<StaffDetailsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _editStaff,
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Edit Staff'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                  if (canEditStaff) ...[
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _editStaff,
+                        icon: const Icon(Icons.edit),
+                        label: const Text('Edit Staff'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _isChangingStatus ? null : _manageStatus,
-                      icon: _isChangingStatus
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.toggle_on_outlined),
-                      label: Text(
-                        _isChangingStatus
-                            ? 'Updating...'
-                            : _staff.isActive
-                            ? 'Disable Staff'
-                            : 'Activate Staff',
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _staff.isActive
-                            ? Colors.red
-                            : Colors.green,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _isResettingPassword ? null : _resetPassword,
-                      icon: _isResettingPassword
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.lock_reset),
-                      label: Text(
-                        _isResettingPassword
-                            ? 'Resetting Password...'
-                            : 'Reset Password',
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _isChangingStatus ? null : _manageStatus,
+                        icon: _isChangingStatus
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.toggle_on_outlined),
+                        label: Text(
+                          _isChangingStatus
+                              ? 'Updating...'
+                              : _staff.isActive
+                              ? 'Disable Staff'
+                              : 'Activate Staff',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _staff.isActive
+                              ? Colors.red
+                              : Colors.green,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _isResettingPassword ? null : _resetPassword,
+                        icon: _isResettingPassword
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.lock_reset),
+                        label: Text(
+                          _isResettingPassword
+                              ? 'Resetting Password...'
+                              : 'Reset Password',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

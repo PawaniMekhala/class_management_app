@@ -29,9 +29,11 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    final instituteId = context
-        .watch<SelectedInstituteProvider>()
-        .selectedInstituteId;
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    if (!permissions.canViewModule('Roles')) return;
+
+    final instituteId = permissions.selectedInstituteId;
 
     if (_loadedInstituteId == instituteId) return;
 
@@ -64,6 +66,9 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
   }
 
   Future<void> _openNewRoleScreen() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule('Roles')) {
+      return;
+    }
     final roleProvider = context.read<StaffRoleProvider>();
 
     final instituteProvider = context.read<SelectedInstituteProvider>();
@@ -101,9 +106,12 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
   }
 
   Future<void> _openRoleDetails(StaffRoleModel role) async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Roles')) {
+      return;
+    }
     final roleProvider = context.read<StaffRoleProvider>();
     final staffProvider = context.read<StaffProvider>();
-
+    final instituteProvider = context.read<SelectedInstituteProvider>();
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -113,6 +121,9 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
               value: roleProvider,
             ),
             ChangeNotifierProvider<StaffProvider>.value(value: staffProvider),
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: instituteProvider,
+            ),
           ],
           child: RoleEditorScreen(role: role),
         ),
@@ -140,6 +151,17 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewRoles = permissions.canViewModule('Roles');
+    final canCreateRoles = permissions.canCreateModule('Roles');
+
+    if (!canViewRoles) {
+      return const Center(
+        child: Text('You do not have permission to view roles.'),
+      );
+    }
+
     return Column(
       children: [
         // Search roles.
@@ -227,16 +249,17 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
         ),
 
         // New role button.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: RegisterFab(
-              label: 'New role',
-              onPressed: _openNewRoleScreen,
+        if (canCreateRoles)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: RegisterFab(
+                label: 'New role',
+                onPressed: _openNewRoleScreen,
+              ),
             ),
           ),
-        ),
       ],
     );
   }

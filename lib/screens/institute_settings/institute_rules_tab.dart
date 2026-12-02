@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/institute_rules_model.dart';
 import '../../providers/institute_rules_provider.dart';
@@ -78,11 +79,13 @@ class _InstituteRulesTabState extends State<InstituteRulesTab> {
     required String label,
     required TextEditingController controller,
     bool decimal = false,
+    bool readOnly = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
+        readOnly: readOnly,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: label,
@@ -94,6 +97,11 @@ class _InstituteRulesTabState extends State<InstituteRulesTab> {
   }
 
   Future<void> _saveRules() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Settings')) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final provider = context.read<InstituteRulesProvider>();
@@ -136,6 +144,16 @@ class _InstituteRulesTabState extends State<InstituteRulesTab> {
     return Consumer<InstituteRulesProvider>(
       builder: (context, provider, child) {
         final rules = provider.rules;
+
+        final permissions = context.watch<SelectedInstituteProvider>();
+        final canViewRules = permissions.canViewModule('Settings');
+        final canEditRules = permissions.canEditModule('Settings');
+
+        if (!canViewRules) {
+          return const Center(
+            child: Text('You do not have permission to view institute rules.'),
+          );
+        }
 
         if (provider.isLoading && rules == null) {
           return const Center(child: CircularProgressIndicator());
@@ -189,39 +207,48 @@ class _InstituteRulesTabState extends State<InstituteRulesTab> {
                 label: 'Registration fee',
                 controller: _registrationFeeController,
                 decimal: true,
+                readOnly: !canEditRules,
               ),
               _numberField(
                 label: 'Late grace period (minutes)',
                 controller: _lateGraceController,
+                readOnly: !canEditRules,
               ),
               _numberField(
                 label: 'Check-in window (minutes)',
                 controller: _checkInWindowController,
+                readOnly: !canEditRules,
               ),
               _numberField(
                 label: 'Maximum unpaid entries',
                 controller: _maxUnpaidController,
+                readOnly: !canEditRules,
               ),
               _numberField(
                 label: 'Payment reminder days before due date',
                 controller: _reminderDaysController,
+                readOnly: !canEditRules,
               ),
 
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Notify parent on check-in'),
                 value: _notifyParentOnCheckIn,
-                onChanged: (value) {
-                  setState(() => _notifyParentOnCheckIn = value);
-                },
+                onChanged: canEditRules
+                    ? (value) {
+                        setState(() => _notifyParentOnCheckIn = value);
+                      }
+                    : null,
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Require consent to link student'),
                 value: _requireConsentToLinkStudent,
-                onChanged: (value) {
-                  setState(() => _requireConsentToLinkStudent = value);
-                },
+                onChanged: canEditRules
+                    ? (value) {
+                        setState(() => _requireConsentToLinkStudent = value);
+                      }
+                    : null,
               ),
 
               const SizedBox(height: 12),
@@ -230,38 +257,41 @@ class _InstituteRulesTabState extends State<InstituteRulesTab> {
                 label: 'Expense approval limit',
                 controller: _expenseLimitController,
                 decimal: true,
+                readOnly: !canEditRules,
               ),
               _numberField(
                 label: 'Advance approval limit',
                 controller: _advanceLimitController,
                 decimal: true,
+                readOnly: !canEditRules,
               ),
 
               const SizedBox(height: 8),
 
-              SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: provider.isSaving ? null : _saveRules,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              if (canEditRules)
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: provider.isSaving ? null : _saveRules,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
+                    child: provider.isSaving
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Save rules'),
                   ),
-                  child: provider.isSaving
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Save rules'),
                 ),
-              ),
             ],
           ),
         );

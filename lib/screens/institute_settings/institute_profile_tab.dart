@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/institute_settings_provider.dart';
 import '../../widgets/common/settings_detail_row.dart';
@@ -207,18 +208,24 @@ class _InstituteProfileTabState extends State<InstituteProfileTab> {
                 height: 38,
                 child: OutlinedButton.icon(
                   onPressed: () {
+                    final selectedInstituteProvider = context
+                        .read<SelectedInstituteProvider>();
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) =>
+                        builder: (_) => MultiProvider(
+                          providers: [
                             ChangeNotifierProvider<
                               InstituteSettingsProvider
-                            >.value(
-                              value: provider,
-                              child: EditInstituteProfileScreen(
-                                institute: institute,
-                              ),
-                            ),
+                            >.value(value: provider),
+                            ChangeNotifierProvider<
+                              SelectedInstituteProvider
+                            >.value(value: selectedInstituteProvider),
+                          ],
+                          child: EditInstituteProfileScreen(
+                            institute: institute,
+                          ),
+                        ),
                       ),
                     );
                   },

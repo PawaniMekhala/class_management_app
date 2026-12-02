@@ -15,6 +15,10 @@ class NewRoleScreen extends StatefulWidget {
 }
 
 class _NewRoleScreenState extends State<NewRoleScreen> {
+  bool _hasCreatePermission() {
+    return context.read<SelectedInstituteProvider>().canCreateModule('Roles');
+  }
+
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -36,6 +40,7 @@ class _NewRoleScreenState extends State<NewRoleScreen> {
   }
 
   void _togglePermission(String module, String action, bool value) {
+    if (!_hasCreatePermission()) return;
     setState(() {
       _permissions[module]![action] = value;
     });
@@ -118,6 +123,15 @@ class _NewRoleScreenState extends State<NewRoleScreen> {
   }
 
   Future<void> _saveRole() async {
+    if (!_hasCreatePermission()) {
+      await AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: 'You do not have permission to create roles.',
+        type: AppMessageType.warning,
+      );
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final instituteId = context
@@ -160,6 +174,9 @@ class _NewRoleScreenState extends State<NewRoleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canCreateRoles = context
+        .watch<SelectedInstituteProvider>()
+        .canCreateModule('Roles');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -175,106 +192,112 @@ class _NewRoleScreenState extends State<NewRoleScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Role name',
-                style: TextStyle(fontSize: 12, color: AppColors.authIcon),
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  hintText: 'Enter role name',
-                  prefixIcon: const Icon(
-                    Icons.badge_outlined,
-                    color: AppColors.authIcon,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a role name';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Description (optional)',
-                style: TextStyle(fontSize: 12, color: AppColors.authIcon),
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _descriptionController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: 'Describe this role',
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Permissions',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.authHeading,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _buildPermissionTable(),
-              const SizedBox(height: 20),
-              Consumer<StaffRoleProvider>(
-                builder: (context, provider, child) {
-                  return SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: provider.isSaving ? null : _saveRole,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
+      body: !canCreateRoles
+          ? const Center(
+              child: Text('You do not have permission to create roles.'),
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Role name',
+                      style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: InputDecoration(
+                        hintText: 'Enter role name',
+                        prefixIcon: const Icon(
+                          Icons.badge_outlined,
+                          color: AppColors.authIcon,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
                         ),
                       ),
-                      child: provider.isSaving
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Save',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Please enter a role name';
+                        }
+                        return null;
+                      },
                     ),
-                  );
-                },
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Description (optional)',
+                      style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _descriptionController,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        hintText: 'Describe this role',
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Permissions',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.authHeading,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildPermissionTable(),
+                    const SizedBox(height: 20),
+                    Consumer<StaffRoleProvider>(
+                      builder: (context, provider, child) {
+                        return SizedBox(
+                          height: 44,
+                          child: ElevatedButton(
+                            onPressed: provider.isSaving ? null : _saveRole,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: provider.isSaving
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Save',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

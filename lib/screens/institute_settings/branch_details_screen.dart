@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../models/institute_branch_model.dart';
 import '../../providers/institute_branch_provider.dart';
 import '../auth/register_institute_screen.dart';
@@ -25,10 +26,19 @@ class _BranchDetailsScreenState extends State<BranchDetailsScreen> {
   }
 
   Future<void> _editBranch() async {
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => RegisterInstituteScreen(branchToEdit: _branch),
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+          ],
+          child: RegisterInstituteScreen(branchToEdit: _branch),
+        ),
       ),
     );
 

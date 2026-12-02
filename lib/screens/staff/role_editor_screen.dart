@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/constants/permission_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/staff_role_model.dart';
@@ -53,7 +54,10 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   }
 
   void _checkChanges() {
-    if (!_isEditable) return;
+    if (!_isEditable ||
+        !context.read<SelectedInstituteProvider>().canEditModule('Roles')) {
+      return;
+    }
 
     final nameChanged = _nameController.text.trim() != widget.role.name;
 
@@ -82,7 +86,10 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   }
 
   void _togglePermission(String module, String action, bool value) {
-    if (!_isEditable) return;
+    if (!_isEditable ||
+        !context.read<SelectedInstituteProvider>().canEditModule('Roles')) {
+      return;
+    }
 
     setState(() {
       _permissions[module]![action] = value;
@@ -92,7 +99,9 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   }
 
   Future<void> _saveRole() async {
-    if (!_isEditable) return;
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!_isEditable || !permissions.canEditModule('Roles')) return;
 
     if (!_formKey.currentState!.validate()) return;
 
@@ -171,7 +180,11 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
 
           TextFormField(
             controller: controller,
-            readOnly: !_isEditable,
+            readOnly:
+                !_isEditable ||
+                !context.read<SelectedInstituteProvider>().canEditModule(
+                  'Roles',
+                ),
             style: const TextStyle(fontSize: 12, color: AppColors.authHeading),
             decoration: InputDecoration(
               filled: true,
@@ -262,7 +275,11 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
                           color: AppColors.authIcon,
                           width: 1.4,
                         ),
-                        onChanged: _isEditable
+                        onChanged:
+                            _isEditable &&
+                                context
+                                    .read<SelectedInstituteProvider>()
+                                    .canEditModule('Roles')
                             ? (value) {
                                 _togglePermission(
                                   module,
@@ -284,7 +301,11 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   }
 
   Future<void> _deleteRole() async {
-    if (widget.role.isProtected) return;
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (widget.role.isProtected || !permissions.canDeleteModule('Roles')) {
+      return;
+    }
 
     final staffProvider = context.read<StaffProvider>();
     final roleProvider = context.read<StaffRoleProvider>();
@@ -364,8 +385,15 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewRoles = permissions.canViewModule('Roles');
+    final canEditRoles = permissions.canEditModule('Roles');
+    final canDeleteRoles = permissions.canDeleteModule('Roles');
+
+    final canModifyRole = _isEditable && canEditRoles;
     return PopScope(
-      canPop: !_hasChanges,
+      canPop: !canModifyRole || !_hasChanges,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
 
@@ -391,7 +419,7 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           actions: [
-            if (_isEditable)
+            if (canViewRoles && _isEditable && canDeleteRoles)
               Consumer<StaffRoleProvider>(
                 builder: (context, provider, child) {
                   return IconButton(
@@ -404,98 +432,104 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
           ],
         ),
 
-        body: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTextField(
-                        label: 'Role name',
-                        controller: _nameController,
-                        isRequired: true,
-                      ),
-
-                      _buildTextField(
-                        label: 'Description (optional)',
-                        controller: _descriptionController,
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      const Text(
-                        'Permissions',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.authHeading,
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      if (!_isEditable)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            'This role has full access and its permissions cannot be modified.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.authIcon,
+        body: !canViewRoles
+            ? const Center(
+                child: Text('You do not have permission to view roles.'),
+              )
+            : Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildTextField(
+                              label: 'Role name',
+                              controller: _nameController,
+                              isRequired: true,
                             ),
-                          ),
-                        ),
 
-                      _buildPermissionTable(),
-                    ],
-                  ),
+                            _buildTextField(
+                              label: 'Description (optional)',
+                              controller: _descriptionController,
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            const Text(
+                              'Permissions',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.authHeading,
+                              ),
+                            ),
+
+                            const SizedBox(height: 12),
+
+                            if (!_isEditable)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(
+                                  'This role has full access and its permissions cannot be modified.',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.authIcon,
+                                  ),
+                                ),
+                              ),
+
+                            _buildPermissionTable(),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    if (canModifyRole)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Consumer<StaffRoleProvider>(
+                          builder: (context, provider, child) {
+                            return SizedBox(
+                              width: double.infinity,
+                              height: 44,
+                              child: ElevatedButton(
+                                onPressed: provider.isSaving || !_hasChanges
+                                    ? null
+                                    : _saveRole,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: provider.isSaving
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Save',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
                 ),
               ),
-
-              if (_isEditable)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Consumer<StaffRoleProvider>(
-                    builder: (context, provider, child) {
-                      return SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: ElevatedButton(
-                          onPressed: provider.isSaving || !_hasChanges
-                              ? null
-                              : _saveRole,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: provider.isSaving
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Save',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

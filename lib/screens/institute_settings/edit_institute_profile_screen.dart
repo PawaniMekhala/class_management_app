@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/institute_settings_model.dart';
 import '../../providers/institute_settings_provider.dart';
@@ -218,6 +219,11 @@ class _EditInstituteProfileScreenState
   }
 
   Future<void> _save() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Institute')) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     // Check location selection before using the IDs.
@@ -272,6 +278,9 @@ class _EditInstituteProfileScreenState
 
   @override
   Widget build(BuildContext context) {
+    final canEditInstitute = context
+        .watch<SelectedInstituteProvider>()
+        .canEditModule('Institute');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -281,6 +290,13 @@ class _EditInstituteProfileScreenState
       ),
       body: Consumer<InstituteSettingsProvider>(
         builder: (context, provider, _) {
+          if (!canEditInstitute) {
+            return const Center(
+              child: Text(
+                'You do not have permission to edit institute details.',
+              ),
+            );
+          }
           return Form(
             key: _formKey,
             child: ListView(

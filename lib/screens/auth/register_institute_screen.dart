@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-
+import '../../providers/selected_institute_provider.dart';
 import '../../core/services/institute_registration_service.dart';
 import '../../models/institute_registration_model.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
@@ -398,6 +399,23 @@ class _RegisterInstituteScreenState extends State<RegisterInstituteScreen> {
   }
 
   Future<void> _saveBranch() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    final hasPermission = _isEditingBranch
+        ? permissions.canEditModule('Institute')
+        : permissions.canCreateModule('Institute');
+
+    if (!hasPermission) {
+      await AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: _isEditingBranch
+            ? 'You do not have permission to edit branches.'
+            : 'You do not have permission to add branches.',
+        type: AppMessageType.error,
+      );
+      return;
+    }
     if (_isSubmitting) return;
 
     if (!_formKey.currentState!.validate()) {

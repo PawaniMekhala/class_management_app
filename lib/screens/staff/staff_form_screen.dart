@@ -18,6 +18,14 @@ class StaffFormScreen extends StatefulWidget {
 }
 
 class _StaffFormScreenState extends State<StaffFormScreen> {
+  bool _hasFormPermission() {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    return _isEditing
+        ? permissions.canEditModule('Staff')
+        : permissions.canCreateModule('Staff');
+  }
+
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _nameController;
@@ -163,6 +171,7 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
   }
 
   Future<void> _loadRoles() async {
+    if (!_hasFormPermission()) return;
     final instituteId = context
         .read<SelectedInstituteProvider>()
         .selectedInstituteId;
@@ -251,6 +260,15 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
   }
 
   Future<void> _saveStaff() async {
+    if (!_hasFormPermission()) {
+      await AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: 'You do not have permission to save staff details.',
+        type: AppMessageType.warning,
+      );
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedRoleId == null || _selectedRoleId!.isEmpty) {
@@ -326,6 +344,11 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canAccessForm = _isEditing
+        ? permissions.canEditModule('Staff')
+        : permissions.canCreateModule('Staff');
     return Scaffold(
       backgroundColor: AppColors.authBackground,
       appBar: AppBar(
@@ -344,141 +367,150 @@ class _StaffFormScreenState extends State<StaffFormScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildTextField(
-                label: 'Full name',
-                hint: 'Enter full name',
-                icon: Icons.person_outline,
-                controller: _nameController,
-                validator: _requiredValidator,
-              ),
-              _buildTextField(
-                label: 'Mobile number',
-                hint: 'Enter mobile number',
-                icon: Icons.phone_android_outlined,
-                controller: _mobileController,
-                keyboardType: TextInputType.phone,
-                validator: _mobileValidator,
-              ),
-              _buildTextField(
-                label: 'Email',
-                hint: 'Enter email address',
-                icon: Icons.email_outlined,
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                validator: _emailValidator,
-              ),
-              if (_isEditing)
-                _buildTextField(
-                  label: 'NIC (optional)',
-                  hint: 'Enter NIC number',
-                  icon: Icons.badge_outlined,
-                  controller: _nicController,
-                ),
-              _buildLabel('Role'),
-              Consumer<StaffRoleProvider>(
-                builder: (context, roleProvider, child) {
-                  final roles = roleProvider.roles;
-
-                  final selectedValue =
-                      roles.any((role) => role.id == _selectedRoleId)
-                      ? _selectedRoleId
-                      : null;
-
-                  return DropdownButtonFormField<String>(
-                    initialValue: selectedValue,
-                    isExpanded: true,
-                    decoration: _inputDecoration(
-                      hint: 'Select role',
-                      icon: Icons.admin_panel_settings_outlined,
+      body: !canAccessForm
+          ? const Center(
+              child: Text('You do not have permission to access this form.'),
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildTextField(
+                      label: 'Full name',
+                      hint: 'Enter full name',
+                      icon: Icons.person_outline,
+                      controller: _nameController,
+                      validator: _requiredValidator,
                     ),
-                    hint: const Text(
-                      'Select role',
-                      style: TextStyle(fontSize: 12, color: AppColors.authIcon),
+                    _buildTextField(
+                      label: 'Mobile number',
+                      hint: 'Enter mobile number',
+                      icon: Icons.phone_android_outlined,
+                      controller: _mobileController,
+                      keyboardType: TextInputType.phone,
+                      validator: _mobileValidator,
                     ),
-                    items: roles.map((role) {
-                      return DropdownMenuItem<String>(
-                        value: role.id,
-                        child: Text(
-                          role.name,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.authHeading,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      final selected = roles.where((role) => role.id == value);
-
-                      if (selected.isEmpty) return;
-
-                      setState(() {
-                        _selectedRoleId = selected.first.id;
-                        _selectedRole = selected.first.name;
-                      });
-                    },
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please select a role';
-                      }
-                      return null;
-                    },
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildTextField(
-                label: 'Designation (optional)',
-                hint: 'Designation (optional)',
-                icon: Icons.work_outline,
-                controller: _designationController,
-              ),
-              const SizedBox(height: 4),
-              Consumer<StaffProvider>(
-                builder: (context, provider, child) {
-                  return SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: provider.isSaving ? null : _saveStaff,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        elevation: 0,
+                    _buildTextField(
+                      label: 'Email',
+                      hint: 'Enter email address',
+                      icon: Icons.email_outlined,
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: _emailValidator,
+                    ),
+                    if (_isEditing)
+                      _buildTextField(
+                        label: 'NIC (optional)',
+                        hint: 'Enter NIC number',
+                        icon: Icons.badge_outlined,
+                        controller: _nicController,
                       ),
-                      child: provider.isSaving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Save',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
+                    _buildLabel('Role'),
+                    Consumer<StaffRoleProvider>(
+                      builder: (context, roleProvider, child) {
+                        final roles = roleProvider.roles;
+
+                        final selectedValue =
+                            roles.any((role) => role.id == _selectedRoleId)
+                            ? _selectedRoleId
+                            : null;
+
+                        return DropdownButtonFormField<String>(
+                          initialValue: selectedValue,
+                          isExpanded: true,
+                          decoration: _inputDecoration(
+                            hint: 'Select role',
+                            icon: Icons.admin_panel_settings_outlined,
+                          ),
+                          hint: const Text(
+                            'Select role',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.authIcon,
                             ),
+                          ),
+                          items: roles.map((role) {
+                            return DropdownMenuItem<String>(
+                              value: role.id,
+                              child: Text(
+                                role.name,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.authHeading,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            final selected = roles.where(
+                              (role) => role.id == value,
+                            );
+
+                            if (selected.isEmpty) return;
+
+                            setState(() {
+                              _selectedRoleId = selected.first.id;
+                              _selectedRole = selected.first.name;
+                            });
+                          },
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Please select a role';
+                            }
+                            return null;
+                          },
+                        );
+                      },
                     ),
-                  );
-                },
+                    const SizedBox(height: 12),
+                    _buildTextField(
+                      label: 'Designation (optional)',
+                      hint: 'Designation (optional)',
+                      icon: Icons.work_outline,
+                      controller: _designationController,
+                    ),
+                    const SizedBox(height: 4),
+                    Consumer<StaffProvider>(
+                      builder: (context, provider, child) {
+                        return SizedBox(
+                          height: 44,
+                          child: ElevatedButton(
+                            onPressed: provider.isSaving ? null : _saveStaff,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: provider.isSaving
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Save',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

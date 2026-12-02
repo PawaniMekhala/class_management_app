@@ -76,10 +76,26 @@ class _InstituteBranchesTabState extends State<InstituteBranchesTab> {
                     subtitle:
                         '${branch.code} · ${branch.city}, ${branch.district}',
                     onTap: () {
+                      final selectedInstituteProvider = context
+                          .read<SelectedInstituteProvider>();
+
+                      final branchProvider = context
+                          .read<InstituteBranchProvider>();
+
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => BranchDetailsScreen(branch: branch),
+                          builder: (_) => MultiProvider(
+                            providers: [
+                              ChangeNotifierProvider<
+                                SelectedInstituteProvider
+                              >.value(value: selectedInstituteProvider),
+                              ChangeNotifierProvider<
+                                InstituteBranchProvider
+                              >.value(value: branchProvider),
+                            ],
+                            child: BranchDetailsScreen(branch: branch),
+                          ),
                         ),
                       );
                     },

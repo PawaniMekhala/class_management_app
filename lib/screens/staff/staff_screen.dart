@@ -32,10 +32,11 @@ class _StaffScreenState extends State<StaffScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      final instituteId = context
-          .read<SelectedInstituteProvider>()
-          .selectedInstituteId;
+      final permissions = context.read<SelectedInstituteProvider>();
 
+      if (!permissions.canViewModule('Staff')) return;
+
+      final instituteId = permissions.selectedInstituteId;
       context.read<StaffProvider>().loadStaff(instituteId);
     });
   }
@@ -47,6 +48,9 @@ class _StaffScreenState extends State<StaffScreen> {
   }
 
   Future<void> _openStaffDetails(StaffModel staff) async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Staff')) {
+      return;
+    }
     final staffProvider = context.read<StaffProvider>();
     final instituteProvider = context.read<SelectedInstituteProvider>();
 
@@ -70,6 +74,13 @@ class _StaffScreenState extends State<StaffScreen> {
   }
 
   Future<void> _openStaffForm({StaffModel? staff}) async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    final canOpenForm = staff == null
+        ? permissions.canCreateModule('Staff')
+        : permissions.canEditModule('Staff');
+
+    if (!canOpenForm) return;
     final staffProvider = context.read<StaffProvider>();
 
     final instituteProvider = context.read<SelectedInstituteProvider>();
@@ -203,6 +214,11 @@ class _StaffScreenState extends State<StaffScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewStaff = permissions.canViewModule('Staff');
+    final canCreateStaff = permissions.canCreateModule('Staff');
+    final canViewRoles = permissions.canViewModule('Roles');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
 
@@ -222,27 +238,34 @@ class _StaffScreenState extends State<StaffScreen> {
 
       body: Column(
         children: [
-          // Staff and Roles & Permissions tabs.
           Container(
             color: AppColors.authBackground,
             child: Row(
               children: [
-                _buildTab('Staff', 0),
-                _buildTab('Roles & Permissions', 1),
+                if (canViewStaff) _buildTab('Staff', 0),
+                if (canViewRoles) _buildTab('Roles & Permissions', 1),
               ],
             ),
           ),
 
           Expanded(
-            child: _selectedTab == 0
+            child: !canViewStaff && !canViewRoles
+                ? const Center(
+                    child: Text(
+                      'You do not have permission to view staff or roles.',
+                    ),
+                  )
+                : _selectedTab == 0 && canViewStaff
                 ? _buildStaffTab()
-                : const RolesPermissionsTab(),
+                : canViewRoles
+                ? const RolesPermissionsTab()
+                : _buildStaffTab(),
           ),
         ],
       ),
 
       // Register button only appears on Staff tab.
-      floatingActionButton: _selectedTab == 0
+      floatingActionButton: _selectedTab == 0 && canViewStaff && canCreateStaff
           ? RegisterFab(
               label: 'Register staff',
               onPressed: () {
