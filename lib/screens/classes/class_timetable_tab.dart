@@ -103,15 +103,26 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    final instituteId = context
-        .watch<SelectedInstituteProvider>()
-        .selectedInstituteId;
+    final instituteProvider = context.watch<SelectedInstituteProvider>();
+    final instituteId = instituteProvider.selectedInstituteId;
+    final canViewClasses = instituteProvider.canViewModule('Classes');
+
+    if (!canViewClasses) {
+      _loadedInstituteId = null;
+      _selectedHallId = null;
+      _halls = [];
+      _sessions = [];
+      _isLoading = false;
+      _isLoadingHalls = false;
+      return;
+    }
 
     if (_loadedInstituteId != instituteId) {
       _loadedInstituteId = instituteId;
       _selectedHallId = null;
       _halls = [];
       _sessions = [];
+      _isLoadingHalls = true;
 
       _loadHalls(instituteId);
       _loadSessions();
@@ -159,6 +170,9 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
   }
 
   Future<void> _loadSessions() async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Classes')) {
+      return;
+    }
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -173,7 +187,10 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
         hallId: _selectedHallId,
       );
 
-      if (!mounted) return;
+      if (!mounted ||
+          !context.read<SelectedInstituteProvider>().canViewModule('Classes')) {
+        return;
+      }
 
       setState(() {
         _sessions = sessions;
@@ -199,6 +216,15 @@ class _ClassTimetableTabState extends State<ClassTimetableTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canViewClasses = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Classes');
+
+    if (!canViewClasses) {
+      return const Center(
+        child: Text('You do not have permission to view the timetable.'),
+      );
+    }
     final end = _weekStart.add(const Duration(days: 6));
 
     return Column(

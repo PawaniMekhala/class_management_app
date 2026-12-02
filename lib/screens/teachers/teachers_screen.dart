@@ -80,6 +80,16 @@ class _TeachersScreenState extends State<TeachersScreen>
   }
 
   Future<void> _editTeacher(TeacherModel teacher) async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Teachers')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to edit teachers.'),
+        ),
+      );
+      return;
+    }
     final instituteId = context
         .read<SelectedInstituteProvider>()
         .selectedInstituteId;
@@ -160,25 +170,35 @@ class _TeachersScreenState extends State<TeachersScreen>
     }
   }
 
-  // void _handleTeacherMenu(String action, int teacherId)
   void _handleTeacherMenu(String action, TeacherModel teacher) async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
     switch (action) {
       case 'view':
-        // Navigate to Teacher Details screen.
+        if (!permissions.canViewModule('Teachers')) {
+          return;
+        }
         break;
 
       case 'edit':
+        if (!permissions.canEditModule('Teachers')) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('You do not have permission to edit teachers.'),
+            ),
+          );
+          return;
+        }
+
         await _editTeacher(teacher);
         break;
 
       case 'classes':
-        // Navigate to Teacher Classes screen.
+        if (!permissions.canViewModule('Teachers')) {
+          return;
+        }
         break;
     }
-
-    // ScaffoldMessenger.of(context).showSnackBar(
-    //   SnackBar(content: Text('Teacher action "$action" will be added next.')),
-    // );
   }
 
   Widget _buildTeachersTab() {
@@ -283,6 +303,12 @@ class _TeachersScreenState extends State<TeachersScreen>
                     return TeacherListTile(
                       teacher: teacher,
                       onTap: () {
+                        final permissions = context
+                            .read<SelectedInstituteProvider>();
+
+                        if (!permissions.canViewModule('Teachers')) {
+                          return;
+                        }
                         final instituteId = context
                             .read<SelectedInstituteProvider>()
                             .selectedInstituteId;
@@ -320,23 +346,22 @@ class _TeachersScreenState extends State<TeachersScreen>
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewTeachers = permissions.canViewModule('Teachers');
+    final canCreateTeachers = permissions.canCreateModule('Teachers');
+
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
 
       appBar: AppBar(
         backgroundColor: AppColors.profileBackground,
         elevation: 0,
-        // automaticallyImplyLeading: false,
         foregroundColor: AppColors.authHeading,
         title: const Text(
           'Teachers',
-          style: TextStyle(
-            // color: AppColors.authHeading,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
-
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
@@ -353,32 +378,41 @@ class _TeachersScreenState extends State<TeachersScreen>
         ),
       ),
 
-      body: TabBarView(
-        controller: _tabController,
-        children: [_buildTeachersTab(), const TeacherLeaveTab()],
-      ),
+      body: !canViewTeachers
+          ? const Center(
+              child: Text('You do not have permission to view teachers.'),
+            )
+          : TabBarView(
+              controller: _tabController,
+              children: [_buildTeachersTab(), const TeacherLeaveTab()],
+            ),
 
-      floatingActionButton: _tabController.index == 0
+      floatingActionButton:
+          canViewTeachers && canCreateTeachers && _tabController.index == 0
           ? RegisterFab(
               label: 'Register teacher',
               onPressed: () async {
                 final teacherProvider = context.read<TeacherProvider>();
 
-                final instituteId = context
-                    .read<SelectedInstituteProvider>()
-                    .selectedInstituteId;
+                final selectedInstituteProvider = context
+                    .read<SelectedInstituteProvider>();
+
+                final instituteId =
+                    selectedInstituteProvider.selectedInstituteId;
 
                 final registered = await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => FindTeacherScreen(instituteId: instituteId),
+                    builder: (_) =>
+                        ChangeNotifierProvider<SelectedInstituteProvider>.value(
+                          value: selectedInstituteProvider,
+                          child: FindTeacherScreen(instituteId: instituteId),
+                        ),
                   ),
                 );
 
-                // Check whether this screen is still active
                 if (!mounted) return;
 
-                // Reload teachers after successful registration
                 if (registered == true) {
                   await teacherProvider.loadTeachers(instituteId);
                 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/teacher_leave_model.dart';
 import '../../providers/teacher_leave_provider.dart';
@@ -126,6 +127,19 @@ class _TeacherLeaveDecisionScreenState
     TeacherLeaveModel leave,
     TeacherLeaveStatus status,
   ) async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canApproveModule('Teachers')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You do not have permission to approve or reject teacher leave requests.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final arrangements = leave.affectedClasses.map((item) {
       return _arrangements[item.id] ?? item;
     }).toList();
@@ -504,7 +518,12 @@ class _TeacherLeaveDecisionScreenState
           );
         }
 
-        final editable = leave.status == TeacherLeaveStatus.pending;
+        final canApprove = context
+            .watch<SelectedInstituteProvider>()
+            .canApproveModule('Teachers');
+
+        final editable =
+            leave.status == TeacherLeaveStatus.pending && canApprove;
 
         return Scaffold(
           backgroundColor: AppColors.profileBackground,

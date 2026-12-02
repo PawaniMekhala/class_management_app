@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/teacher_registration_service.dart';
 import '../../models/teacher_registration_model.dart';
@@ -58,6 +59,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   int _cityRequestVersion = 0;
   //  Uint8List? _profileImageBytes;
   // Uint8List? _selectedImageBytes;
+  Uint8List? _selectedImageBytes;
 
   @override
   void initState() {
@@ -131,9 +133,17 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     );
   }
 
-  Uint8List? _selectedImageBytes;
-
   Future<void> _pickPhoto() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canCreateModule('Teachers')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to register teachers.'),
+        ),
+      );
+      return;
+    }
     try {
       final photo = await _imagePicker.pickImage(
         source: ImageSource.gallery,
@@ -317,6 +327,16 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
   }
 
   Future<void> _registerTeacher() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canCreateModule('Teachers')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to register teachers.'),
+        ),
+      );
+      return;
+    }
     if (_isSubmitting) return;
 
     if (!_formKey.currentState!.validate()) return;

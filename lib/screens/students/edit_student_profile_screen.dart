@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
 import '../../widgets/common/registration_form_field.dart';
@@ -191,7 +193,14 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   }
 
   bool _validateStudentUpdate() {
-    if (!_formKey.currentState!.validate()) {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Students')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to edit students.'),
+        ),
+      );
       return false;
     }
 
@@ -201,6 +210,13 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
           content: Text('You do not have permission to edit this student.'),
         ),
       );
+      return false;
+    }
+
+    if (!_formKey.currentState!.validate()) {
+      return false;
+    }
+    if (!_formKey.currentState!.validate()) {
       return false;
     }
 
@@ -272,6 +288,19 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   }
 
   Future<void> _pickProfilePhoto() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Students') ||
+        widget.student.canEditProfile != true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You do not have permission to update this student photo.',
+          ),
+        ),
+      );
+      return;
+    }
     if (_isPickingPhoto) return;
 
     setState(() => _isPickingPhoto = true);
@@ -428,6 +457,19 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   }
 
   Future<void> _uploadSelectedPhoto() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Students') ||
+        widget.student.canEditProfile != true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You do not have permission to update this student photo.',
+          ),
+        ),
+      );
+      return;
+    }
     debugPrint('UPLOAD PHOTO BUTTON CLICKED');
 
     if (_selectedPhoto == null || _isUploadingPhoto) {

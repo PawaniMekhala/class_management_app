@@ -169,7 +169,7 @@ class ProfileService {
 
     debugPrint('========== UPLOAD PHOTO ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
-    // debugPrint(response.body);
+    debugPrint(response.body);
 
     final decoded = jsonDecode(response.body);
 

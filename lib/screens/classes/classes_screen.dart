@@ -53,15 +53,21 @@ class _ClassesScreenState extends State<ClassesScreen>
     }
   }
 
-  void _openDetails(ClassApiModel apiItem) {
+  Future<void> _openDetails(ClassApiModel apiItem) async {
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+    final classProvider = context.read<ClassProvider>();
+
     final legacyItem = ClassMapper.fromApi(apiItem);
 
-    Navigator.push(
+    final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => MultiProvider(
           providers: [
-            ChangeNotifierProvider.value(value: context.read<ClassProvider>()),
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+            ChangeNotifierProvider<ClassProvider>.value(value: classProvider),
             ChangeNotifierProvider(
               create: (_) => ClassDetailProvider()..loadClass(apiItem.id),
             ),
@@ -70,17 +76,33 @@ class _ClassesScreenState extends State<ClassesScreen>
         ),
       ),
     );
+
+    if (!mounted || result != true) return;
+
+    // Refresh the Classes list
+    await classProvider.loadApiClasses();
   }
 
   Future<void> _newClass() async {
-    final id = context.read<SelectedInstituteProvider>().selectedInstituteId;
-    final provider = context.read<ClassProvider>();
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
+    if (!selectedInstituteProvider.canCreateModule('Classes')) {
+      return;
+    }
+
+    final id = selectedInstituteProvider.selectedInstituteId;
+    final classProvider = context.read<ClassProvider>();
 
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider<ClassProvider>.value(
-          value: provider,
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+            ChangeNotifierProvider<ClassProvider>.value(value: classProvider),
+          ],
           child: ClassFormScreen(instituteId: id),
         ),
       ),
@@ -89,7 +111,7 @@ class _ClassesScreenState extends State<ClassesScreen>
     if (!mounted) return;
 
     if (result == true) {
-      await provider.loadApiClasses();
+      await classProvider.loadApiClasses();
     }
   }
 
@@ -262,6 +284,10 @@ class _ClassesScreenState extends State<ClassesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewClasses = permissions.canViewModule('Classes');
+    final canCreateClasses = permissions.canCreateModule('Classes');
+
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -276,27 +302,32 @@ class _ClassesScreenState extends State<ClassesScreen>
           ),
         ),
       ),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabs,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.authIcon,
-            indicatorColor: AppColors.primary,
-            tabs: const [
-              Tab(text: 'Classes'),
-              Tab(text: 'Timetable'),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [_classesTab(), const ClassTimetableTab()],
+      body: !canViewClasses
+          ? const Center(
+              child: Text('You do not have permission to view classes.'),
+            )
+          : Column(
+              children: [
+                TabBar(
+                  controller: _tabs,
+                  labelColor: AppColors.primary,
+                  unselectedLabelColor: AppColors.authIcon,
+                  indicatorColor: AppColors.primary,
+                  tabs: const [
+                    Tab(text: 'Classes'),
+                    Tab(text: 'Timetable'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [_classesTab(), const ClassTimetableTab()],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: _tabs.index == 0
+      floatingActionButton:
+          canViewClasses && canCreateClasses && _tabs.index == 0
           ? RegisterFab(label: 'New class', onPressed: _newClass)
           : null,
     );

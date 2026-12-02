@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/class_model.dart';
 import '../../providers/class_provider.dart';
@@ -35,6 +36,20 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   bool _isSessionsLoading = false;
   String? _sessionsError;
 
+  bool _hasClassEditPermission() {
+    return context.read<SelectedInstituteProvider>().canEditModule('Classes');
+  }
+
+  bool _hasClassDeletePermission() {
+    return context.read<SelectedInstituteProvider>().canDeleteModule('Classes');
+  }
+
+  bool _hasEnrollmentCreatePermission() {
+    return context.read<SelectedInstituteProvider>().canCreateModule(
+      'Enrollment',
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -52,15 +67,21 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
         provider.loadClass(apiClassId);
 
-        provider.loadClassEnrollments(
-          instituteId: _currentClass.instituteId,
-          classId: apiClassId,
-        );
+        final permissions = context.read<SelectedInstituteProvider>();
+
+        if (permissions.canViewModule('Enrollment')) {
+          provider.loadClassEnrollments(
+            instituteId: _currentClass.instituteId,
+            classId: apiClassId,
+          );
+        }
       }
     });
   }
 
   Future<void> _openEditClass() async {
+    if (!_hasClassEditPermission()) return;
+
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty) {
@@ -73,46 +94,31 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       return;
     }
 
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+    final classProvider = context.read<ClassProvider>();
+
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => ClassFormScreen(
-          instituteId: _currentClass.instituteId,
-          classId: apiClassId,
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+            ChangeNotifierProvider<ClassProvider>.value(value: classProvider),
+          ],
+          child: ClassFormScreen(
+            instituteId: _currentClass.instituteId,
+            classId: apiClassId,
+          ),
         ),
       ),
     );
 
     if (!mounted || result != true) return;
 
-    try {
-      await context.read<ClassProvider>().loadClasses(
-        _currentClass.instituteId,
-      );
-
-      if (!mounted) return;
-
-      final updatedClass = context.read<ClassProvider>().allClasses.where(
-        (item) => item.apiId == apiClassId,
-      );
-
-      if (updatedClass.isNotEmpty) {
-        setState(() {
-          _currentClass = updatedClass.first;
-        });
-      }
-
-      await context.read<ClassDetailProvider>().loadClass(apiClassId);
-    } catch (error) {
-      if (!mounted) return;
-
-      AppMessageDialog.show(
-        context,
-        title: 'Refresh Failed',
-        message: 'Unable to refresh class details.',
-        type: AppMessageType.error,
-      );
-    }
+    // Return directly to the Classes list screen.
+    Navigator.pop(context, true);
   }
 
   String _formatDate(DateTime date) {
@@ -204,6 +210,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _moveSession(Map<String, dynamic> session) async {
+    if (!_hasClassEditPermission()) return;
     final sessionId = session['id']?.toString();
 
     if (sessionId == null || sessionId.isEmpty) {
@@ -402,6 +409,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _cancelSession(Map<String, dynamic> session) async {
+    if (!_hasClassEditPermission()) return;
     final sessionId = session['id']?.toString();
 
     if (sessionId == null || sessionId.isEmpty) {
@@ -503,6 +511,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     required String scheduleId,
     required String currentHallId,
   }) async {
+    if (!_hasClassEditPermission()) return;
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty || scheduleId.isEmpty) {
@@ -647,6 +656,8 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _openEnrollment() async {
+    if (!_hasEnrollmentCreatePermission()) return;
+
     final apiClassId = widget.classId.trim();
 
     if (apiClassId.isEmpty) {
@@ -659,13 +670,27 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       return;
     }
 
+    // Reuse the existing providers from ClassDetailsScreen.
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
     final classProvider = context.read<ClassProvider>();
+    final detailProvider = context.read<ClassDetailProvider>();
 
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider(
-          create: (_) => EnrollmentProvider(),
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+            ChangeNotifierProvider<ClassProvider>.value(value: classProvider),
+            ChangeNotifierProvider<ClassDetailProvider>.value(
+              value: detailProvider,
+            ),
+            ChangeNotifierProvider<EnrollmentProvider>(
+              create: (_) => EnrollmentProvider(),
+            ),
+          ],
           child: EnrollStudentScreen(
             instituteId: _currentClass.instituteId,
             apiClassId: apiClassId,
@@ -679,8 +704,6 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     await classProvider.loadClasses(_currentClass.instituteId);
 
     if (!mounted) return;
-
-    final detailProvider = context.read<ClassDetailProvider>();
 
     await detailProvider.loadClass(apiClassId);
 
@@ -704,6 +727,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _assignTeacher() async {
+    if (!_hasClassEditPermission()) return;
     try {
       final teachers = await TeacherService().getTeachers(
         _currentClass.instituteId,
@@ -833,6 +857,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     required String teacherId,
     required String teacherName,
   }) async {
+    if (!_hasClassEditPermission()) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -892,6 +917,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _changeClassStatus() async {
+    if (!_hasClassEditPermission()) return;
     const statuses = ['Active', 'Completed', 'Cancelled'];
 
     String selectedStatus =
@@ -1039,6 +1065,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   }
 
   Future<void> _deleteClass() async {
+    if (!_hasClassDeletePermission()) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1083,6 +1110,17 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
       if (!mounted) return;
 
+      // Show success message and wait for OK.
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Class deleted successfully.',
+        type: AppMessageType.success,
+      );
+
+      if (!mounted) return;
+
+      // Return to Classes list after OK is tapped.
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
@@ -1119,11 +1157,25 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewEnrollments = permissions.canViewModule('Enrollment');
+    final canViewClasses = permissions.canViewModule('Classes');
+    final canEditClasses = permissions.canEditModule('Classes');
+    final canDeleteClasses = permissions.canDeleteModule('Classes');
+    final canEnrollStudents = permissions.canCreateModule('Enrollment');
     final detailProvider = context.watch<ClassDetailProvider>();
 
     final apiClass = detailProvider.classDetail;
 
     debugPrint("DETAIL PROVIDER DATA: ${detailProvider.classDetail?.name}");
+
+    if (!canViewClasses) {
+      return const Scaffold(
+        body: Center(
+          child: Text('You do not have permission to view this class.'),
+        ),
+      );
+    }
 
     if (detailProvider.isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -1147,26 +1199,30 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           style: const TextStyle(fontSize: 16),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: _openEditClass,
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
-            tooltip: 'Delete Class',
-            onPressed: _deleteClass,
-          ),
-          PopupMenuButton<String>(
-            itemBuilder: (_) => const [
-              // PopupMenuItem(value: 'history', child: Text('Class history')),
-              PopupMenuItem(value: 'status', child: Text('Change status')),
-            ],
-            onSelected: (value) {
-              if (value == 'status') {
-                _changeClassStatus();
-              }
-            },
-          ),
+          if (canEditClasses)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _openEditClass,
+            ),
+          if (canDeleteClasses)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              tooltip: 'Delete Class',
+              onPressed: _deleteClass,
+            ),
+
+          if (canEditClasses)
+            PopupMenuButton<String>(
+              itemBuilder: (_) => const [
+                // PopupMenuItem(value: 'history', child: Text('Class history')),
+                PopupMenuItem(value: 'status', child: Text('Change status')),
+              ],
+              onSelected: (value) {
+                if (value == 'status') {
+                  _changeClassStatus();
+                }
+              },
+            ),
         ],
       ),
       body: ListView(
@@ -1253,11 +1309,13 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
             ),
           ),
 
-          _sectionTitle(
-            'Students (${detailProvider.enrolledCount})',
-            action: '+ Enroll',
-            onTap: _openEnrollment,
-          ),
+          if (canViewEnrollments) ...[
+            _sectionTitle(
+              'Students (${detailProvider.enrolledCount})',
+              action: canEnrollStudents ? '+ Enroll' : null,
+              onTap: canEnrollStudents ? _openEnrollment : null,
+            ),
+          ],
 
           if (detailProvider.isEnrollmentsLoading)
             const Center(child: CircularProgressIndicator())
@@ -1332,16 +1390,22 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 subtitle: Text(slot.hallName),
-                trailing: TextButton(
-                  onPressed: () => _changeScheduleHall(
-                    scheduleId: slot.id,
-                    currentHallId: slot.hallId,
-                  ),
-                  child: const Text('Change hall'),
-                ),
+                trailing: canEditClasses
+                    ? TextButton(
+                        onPressed: () => _changeScheduleHall(
+                          scheduleId: slot.id,
+                          currentHallId: slot.hallId,
+                        ),
+                        child: const Text('Change hall'),
+                      )
+                    : null,
               ),
 
-          _sectionTitle('Teachers', action: '+ Assign', onTap: _assignTeacher),
+          _sectionTitle(
+            'Teachers',
+            action: canEditClasses ? '+ Assign' : null,
+            onTap: canEditClasses ? _assignTeacher : null,
+          ),
 
           if (apiClass == null)
             const Text(
@@ -1365,15 +1429,17 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 subtitle: Text(
                   teacher.isPrimary ? 'Primary teacher' : 'Assistant Teacher',
                 ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.primary),
-                  onPressed: () {
-                    _removeTeacher(
-                      teacherId: teacher.teacherId,
-                      teacherName: teacher.fullName,
-                    );
-                  },
-                ),
+                trailing: canEditClasses
+                    ? IconButton(
+                        icon: const Icon(Icons.close, color: AppColors.primary),
+                        onPressed: () {
+                          _removeTeacher(
+                            teacherId: teacher.teacherId,
+                            teacherName: teacher.fullName,
+                          );
+                        },
+                      )
+                    : null,
               ),
 
           _sectionTitle('Next 4 weeks (${_sessions.length} sessions)'),
@@ -1426,10 +1492,11 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 ),
 
                 trailing:
-                    [
-                      'completed',
-                      'cancelled',
-                    ].contains(session['status']?.toString().toLowerCase())
+                    !canEditClasses ||
+                        [
+                          'completed',
+                          'cancelled',
+                        ].contains(session['status']?.toString().toLowerCase())
                     ? null
                     : Row(
                         mainAxisSize: MainAxisSize.min,

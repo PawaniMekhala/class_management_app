@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/hall_service.dart';
 import '../../core/services/class_api_service.dart';
@@ -20,6 +22,14 @@ class ClassFormScreen extends StatefulWidget {
 }
 
 class _ClassFormScreenState extends State<ClassFormScreen> {
+  bool _hasFormPermission() {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    return _isEditMode
+        ? permissions.canEditModule('Classes')
+        : permissions.canCreateModule('Classes');
+  }
+
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _capacity = TextEditingController(text: '50');
@@ -467,6 +477,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 
   Future<void> _addSlot() async {
+    if (!_hasFormPermission()) return;
     final activeHalls = _halls
         .where((hall) => hall.status.toLowerCase() == 'active')
         .toList();
@@ -703,6 +714,15 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 
   Future<void> _save() async {
+    if (!_hasFormPermission()) {
+      AppMessageDialog.show(
+        context,
+        title: 'Permission Denied',
+        message: 'You do not have permission to save this class.',
+        type: AppMessageType.error,
+      );
+      return;
+    }
     if (_saving || !_formKey.currentState!.validate()) return;
 
     if (_slots.isEmpty) {
@@ -784,7 +804,8 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
       if (!mounted) return;
 
-      AppMessageDialog.show(
+      // Show success message and wait until the user taps OK.
+      await AppMessageDialog.show(
         context,
         title: 'Success',
         message: _isEditMode
@@ -793,11 +814,14 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         type: AppMessageType.success,
       );
 
+      if (!mounted) return;
+
+      // Return to the previous screen and send the success result.
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
-      AppMessageDialog.show(
+      await AppMessageDialog.show(
         context,
         title: 'Save Failed',
         message: 'Unable to save class: $error',
@@ -820,6 +844,10 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canAccessForm = _isEditMode
+        ? permissions.canEditModule('Classes')
+        : permissions.canCreateModule('Classes');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -827,195 +855,205 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 15, 20, 35),
-          children: [
-            _field('Class name', _name),
-            const SizedBox(height: 12),
-
-            _stringDropdown(
-              'Level',
-              _level,
-              _categories.keys.toList(),
-              _changeLevel,
-            ),
-            const SizedBox(height: 12),
-
-            if (_loadingReferenceData)
-              const Center(child: CircularProgressIndicator())
-            else if (_referenceError != null)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: canAccessForm
+          ? Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 15, 20, 35),
                 children: [
-                  Text(
-                    _referenceError!,
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  _field('Class name', _name),
+                  const SizedBox(height: 12),
+
+                  _stringDropdown(
+                    'Level',
+                    _level,
+                    _categories.keys.toList(),
+                    _changeLevel,
                   ),
-                  TextButton(
-                    onPressed: _loadReferenceData,
-                    child: const Text('Retry loading dropdowns'),
+                  const SizedBox(height: 12),
+
+                  if (_loadingReferenceData)
+                    const Center(child: CircularProgressIndicator())
+                  else if (_referenceError != null)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _referenceError!,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 12,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _loadReferenceData,
+                          child: const Text('Retry loading dropdowns'),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    _apiDropdown(
+                      label: 'Grade',
+                      selectedId: _selectedGradeId,
+                      options: _grades,
+                      idKey: 'id',
+                      nameKey: 'name',
+                      onChanged: (item) {
+                        setState(() {
+                          _selectedGradeId = item?['id']?.toString();
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    _apiDropdown(
+                      label: 'Subject',
+                      selectedId: _selectedSubjectId,
+                      options: _filteredSubjects,
+                      idKey: 'id',
+                      nameKey: 'name',
+                      onChanged: (item) {
+                        setState(() {
+                          _selectedSubjectId = item?['id']?.toString();
+                          _selectedTeacherId = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    _apiDropdown(
+                      label: 'Teacher',
+                      selectedId: _selectedTeacherId,
+                      options: _filteredTeachers,
+                      idKey: 'teacherId',
+                      nameKey: 'fullName',
+                      onChanged: (item) {
+                        setState(() {
+                          _selectedTeacherId = item?['teacherId']?.toString();
+                        });
+                      },
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 10, top: 5, bottom: 12),
+                      child: Text(
+                        'Teacher availability will be checked across institutes.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.authIcon,
+                        ),
+                      ),
+                    ),
+
+                    _apiDropdown(
+                      label: 'Payment plan',
+                      selectedId: _selectedPaymentPlanId,
+                      options: _paymentPlans,
+                      idKey: 'id',
+                      nameKey: 'name',
+                      onChanged: (item) {
+                        setState(() {
+                          _selectedPaymentPlanId = item?['id']?.toString();
+                        });
+                      },
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+                  _field('Maximum students', _capacity, numeric: true),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 10, top: 5),
+                    child: Text(
+                      'Assigned halls must have enough seating capacity.',
+                      style: TextStyle(fontSize: 10, color: AppColors.authIcon),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => _chooseDate(isStart: true),
+                          child: Text(
+                            'Starts: ${_startDate.day}/${_startDate.month}/${_startDate.year}',
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => _chooseDate(isStart: false),
+                          child: Text(
+                            _endDate == null
+                                ? 'Ends: Open-ended'
+                                : 'Ends: ${_endDate!.day}/${_endDate!.month}/${_endDate!.year}',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  _field(
+                    'Description (optional)',
+                    _description,
+                    requiredField: false,
+                    lines: 2,
+                  ),
+                  const SizedBox(height: 18),
+
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Weekly schedule',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.authHeading,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _loadingHalls ? null : _addSlot,
+                        icon: const Icon(Icons.add, size: 17),
+                        label: const Text('Add slot'),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Add the day, time and hall of each weekly class.',
+                    style: TextStyle(fontSize: 11, color: AppColors.authIcon),
+                  ),
+
+                  for (var i = 0; i < _slots.length; i++)
+                    ListTile(
+                      title: Text(
+                        '${_slots[i].dayOfWeek} · '
+                        '${_slots[i].startTime.substring(0, 5)} – '
+                        '${_slots[i].endTime.substring(0, 5)}',
+                        // '${_slots[i].dayOfWeek} · '
+                        // '${_slots[i].startTime} – ${_slots[i].endTime}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      subtitle: Text(_slots[i].hallName),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close, color: AppColors.primary),
+                        onPressed: () => setState(() => _slots.removeAt(i)),
+                      ),
+                    ),
+
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    text: _isEditMode ? 'Update class' : 'Save class',
+                    isLoading: _saving,
+                    onPressed: _save,
                   ),
                 ],
-              )
-            else ...[
-              _apiDropdown(
-                label: 'Grade',
-                selectedId: _selectedGradeId,
-                options: _grades,
-                idKey: 'id',
-                nameKey: 'name',
-                onChanged: (item) {
-                  setState(() {
-                    _selectedGradeId = item?['id']?.toString();
-                  });
-                },
               ),
-              const SizedBox(height: 12),
-
-              _apiDropdown(
-                label: 'Subject',
-                selectedId: _selectedSubjectId,
-                options: _filteredSubjects,
-                idKey: 'id',
-                nameKey: 'name',
-                onChanged: (item) {
-                  setState(() {
-                    _selectedSubjectId = item?['id']?.toString();
-                    _selectedTeacherId = null;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-
-              _apiDropdown(
-                label: 'Teacher',
-                selectedId: _selectedTeacherId,
-                options: _filteredTeachers,
-                idKey: 'teacherId',
-                nameKey: 'fullName',
-                onChanged: (item) {
-                  setState(() {
-                    _selectedTeacherId = item?['teacherId']?.toString();
-                  });
-                },
-              ),
-              const Padding(
-                padding: EdgeInsets.only(left: 10, top: 5, bottom: 12),
-                child: Text(
-                  'Teacher availability will be checked across institutes.',
-                  style: TextStyle(fontSize: 10, color: AppColors.authIcon),
-                ),
-              ),
-
-              _apiDropdown(
-                label: 'Payment plan',
-                selectedId: _selectedPaymentPlanId,
-                options: _paymentPlans,
-                idKey: 'id',
-                nameKey: 'name',
-                onChanged: (item) {
-                  setState(() {
-                    _selectedPaymentPlanId = item?['id']?.toString();
-                  });
-                },
-              ),
-            ],
-
-            const SizedBox(height: 12),
-            _field('Maximum students', _capacity, numeric: true),
-            const Padding(
-              padding: EdgeInsets.only(left: 10, top: 5),
-              child: Text(
-                'Assigned halls must have enough seating capacity.',
-                style: TextStyle(fontSize: 10, color: AppColors.authIcon),
-              ),
+            )
+          : const Center(
+              child: Text('You do not have permission to access this form.'),
             ),
-            const SizedBox(height: 18),
-
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => _chooseDate(isStart: true),
-                    child: Text(
-                      'Starts: ${_startDate.day}/${_startDate.month}/${_startDate.year}',
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => _chooseDate(isStart: false),
-                    child: Text(
-                      _endDate == null
-                          ? 'Ends: Open-ended'
-                          : 'Ends: ${_endDate!.day}/${_endDate!.month}/${_endDate!.year}',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            _field(
-              'Description (optional)',
-              _description,
-              requiredField: false,
-              lines: 2,
-            ),
-            const SizedBox(height: 18),
-
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Weekly schedule',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.authHeading,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _loadingHalls ? null : _addSlot,
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text('Add slot'),
-                ),
-              ],
-            ),
-            const Text(
-              'Add the day, time and hall of each weekly class.',
-              style: TextStyle(fontSize: 11, color: AppColors.authIcon),
-            ),
-
-            for (var i = 0; i < _slots.length; i++)
-              ListTile(
-                title: Text(
-                  '${_slots[i].dayOfWeek} · '
-                  '${_slots[i].startTime.substring(0, 5)} – '
-                  '${_slots[i].endTime.substring(0, 5)}',
-                  // '${_slots[i].dayOfWeek} · '
-                  // '${_slots[i].startTime} – ${_slots[i].endTime}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                subtitle: Text(_slots[i].hallName),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.primary),
-                  onPressed: () => setState(() => _slots.removeAt(i)),
-                ),
-              ),
-
-            const SizedBox(height: 18),
-            PrimaryButton(
-              text: _isEditMode ? 'Update class' : 'Save class',
-              isLoading: _saving,
-              onPressed: _save,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

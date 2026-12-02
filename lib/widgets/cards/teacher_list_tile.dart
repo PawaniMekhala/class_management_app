@@ -95,9 +95,9 @@ class TeacherListTile extends StatelessWidget {
               ),
               onSelected: onMenuSelected,
               itemBuilder: (context) => const [
-                PopupMenuItem(value: 'view', child: Text('View teacher')),
+                // PopupMenuItem(value: 'view', child: Text('View teacher')),
                 PopupMenuItem(value: 'edit', child: Text('Edit teacher')),
-                PopupMenuItem(value: 'classes', child: Text('View classes')),
+                // PopupMenuItem(value: 'classes', child: Text('View classes')),
               ],
             ),
           ],

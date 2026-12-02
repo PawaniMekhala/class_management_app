@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/services/teacher_registration_service.dart';
 import '../common/find_existing_person_screen.dart';
 import 'register_teacher_form_screen.dart';
@@ -26,11 +27,22 @@ class FindTeacherScreen extends StatelessWidget {
       onSearch: service.searchExistingTeachers,
 
       onRegisterNew: (context) async {
+        // Get the existing providers before navigating.
+        final selectedInstituteProvider = context
+            .read<SelectedInstituteProvider>();
+
         final registered = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider(
-              create: (_) => MasterSubjectProvider(),
+            builder: (_) => MultiProvider(
+              providers: [
+                ChangeNotifierProvider<SelectedInstituteProvider>.value(
+                  value: selectedInstituteProvider,
+                ),
+                ChangeNotifierProvider<MasterSubjectProvider>(
+                  create: (_) => MasterSubjectProvider(),
+                ),
+              ],
               child: RegisterTeacherFormScreen(instituteId: instituteId),
             ),
           ),
@@ -39,7 +51,6 @@ class FindTeacherScreen extends StatelessWidget {
         if (!context.mounted) return;
 
         if (registered == true) {
-          // Return to Teachers list after the demo submission.
           Navigator.pop(context, true);
         }
       },

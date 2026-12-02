@@ -421,17 +421,29 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
 
       final success = await provider.updateTeacher(body);
 
-      if (success) {
-        await _showSuccessDialog();
+      if (!success) {
+        await _showErrorDialog('Unable to update teacher. Please try again.');
         return;
       }
 
+      // Upload the photo after the profile update succeeds.
       if (_photo != null) {
-        await _profileService.uploadTeacherPhoto(
+        debugPrint('========== TEACHER PHOTO UPLOAD START ==========');
+        debugPrint('Teacher ID: ${widget.teacher.teacherId}');
+        debugPrint('Selected photo: ${_photo!.name}');
+
+        final uploadedPath = await _profileService.uploadTeacherPhoto(
           teacherId: widget.teacher.teacherId,
           image: _photo!,
         );
+
+        debugPrint('Uploaded photo path: $uploadedPath');
+        debugPrint('========== TEACHER PHOTO UPLOAD END ==========');
       }
+
+      if (!mounted) return;
+
+      await _showSuccessDialog();
 
       if (!mounted) return;
 
