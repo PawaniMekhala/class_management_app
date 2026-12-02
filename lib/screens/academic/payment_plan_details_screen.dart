@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/payment_plan_service.dart';
 import '../../models/academic_payment_plan_model.dart';
@@ -26,7 +27,6 @@ class PaymentPlanDetailsScreen extends StatefulWidget {
 class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _service = PaymentPlanService();
-
   final _name = TextEditingController();
   final _amount = TextEditingController();
   final _description = TextEditingController();
@@ -37,7 +37,6 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   final _customPeriod = TextEditingController();
   final _dueDayOfMonth = TextEditingController();
   final _teacherShare = TextEditingController(text: '70');
-
   final List<AcademicPaymentDiscountModel> _discounts = [];
   final List<TextEditingController> _installmentAmountControllers = [];
   final List<TextEditingController> _installmentDueAfterDaysControllers = [];
@@ -53,6 +52,22 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
   bool get _isNew => widget.planId == null;
   bool get _typeLocked => (_apiOriginal?.classCount ?? 0) > 0;
+
+  bool _hasScreenPermission() {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    return _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canViewModule('Academic');
+  }
+
+  bool _canModify() {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    return _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canEditModule('Academic');
+  }
 
   static const _types = {
     'one_time': 'One-time',
@@ -70,6 +85,12 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   }
 
   Future<void> _load() async {
+    if (!_hasScreenPermission()) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     try {
       if (!_isNew) {
         final plan = await _service.getAcademicPaymentPlanById(widget.planId!);
@@ -186,9 +207,11 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     bool numeric = false,
     bool integerOnly = false,
     int lines = 1,
+    bool readOnly = false,
   }) {
     return TextFormField(
       controller: controller,
+      readOnly: readOnly,
       maxLines: lines,
       keyboardType: numeric
           ? const TextInputType.numberWithOptions(decimal: true)
@@ -220,10 +243,12 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
   Widget _daysAfterEnrollmentField(
     int installmentNumber,
-    TextEditingController controller,
-  ) {
+    TextEditingController controller, {
+    bool readOnly = false,
+  }) {
     return TextFormField(
       controller: controller,
+      readOnly: readOnly,
       keyboardType: TextInputType.number,
       cursorColor: AppColors.primary,
       style: const TextStyle(color: AppColors.authHeading, fontSize: 13),
@@ -280,15 +305,18 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   Widget _dateField(
     String label,
     DateTime? date,
-    ValueChanged<DateTime?> onSelected,
-  ) {
+    ValueChanged<DateTime?> onSelected, {
+    bool enabled = true,
+  }) {
     return OutlinedButton.icon(
-      onPressed: () async {
-        final selected = await _pickDate(date);
-        if (selected != null && mounted) {
-          setState(() => onSelected(selected));
-        }
-      },
+      onPressed: enabled
+          ? () async {
+              final selected = await _pickDate(date);
+              if (selected != null && mounted) {
+                setState(() => onSelected(selected));
+              }
+            }
+          : null,
       icon: const Icon(Icons.calendar_today_outlined, size: 17),
       label: Text(
         date == null ? label : '$label: ${date.day}/${date.month}/${date.year}',
@@ -313,7 +341,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     }
   }
 
-  Widget _typeFields() {
+  Widget _typeFields(bool canModify) {
     switch (_type) {
       case 'one_time':
         return Column(
@@ -323,12 +351,14 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               _amount,
               requiredField: true,
               numeric: true,
+              readOnly: !canModify,
             ),
             const SizedBox(height: 12),
             _dateField(
               'Due date (optional)',
               _dueDate,
               (date) => _dueDate = date,
+              enabled: canModify,
             ),
           ],
         );
@@ -341,19 +371,24 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               _amount,
               requiredField: true,
               numeric: true,
+              readOnly: !canModify,
             ),
             const SizedBox(height: 12),
-            _dropdown('Period', _period, [
-              'Daily',
-              'Weekly',
-              'Monthly',
-              'Quarterly',
-              'Yearly',
-              'Custom',
-            ], (value) => setState(() => _period = value!)),
+            _dropdown(
+              'Period',
+              _period,
+              ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Custom'],
+              (value) => setState(() => _period = value!),
+              enabled: canModify,
+            ),
             if (_period == 'Custom') ...[
               const SizedBox(height: 12),
-              _field('Custom period', _customPeriod, requiredField: true),
+              _field(
+                'Custom period',
+                _customPeriod,
+                requiredField: true,
+                readOnly: !canModify,
+              ),
             ],
             const SizedBox(height: 12),
             _dropdown('Payment due', _paymentDue, [
@@ -385,6 +420,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
                   return null;
                 },
+                readOnly: !canModify,
               ),
             ],
           ],
@@ -399,9 +435,16 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               requiredField: true,
               numeric: true,
               integerOnly: true,
+              readOnly: !canModify,
             ),
             const SizedBox(height: 12),
-            _field('Fee (Rs.)', _amount, requiredField: true, numeric: true),
+            _field(
+              'Fee (Rs.)',
+              _amount,
+              requiredField: true,
+              numeric: true,
+              readOnly: !canModify,
+            ),
             const SizedBox(height: 12),
             _field(
               'Credit expiry (days)',
@@ -409,6 +452,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               requiredField: true,
               numeric: true,
               integerOnly: true,
+              readOnly: !canModify,
             ),
           ],
         );
@@ -426,6 +470,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               _amount,
               requiredField: true,
               numeric: true,
+              readOnly: !canModify,
             ),
             const SizedBox(height: 12),
             SwitchListTile(
@@ -436,13 +481,16 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               ),
               value: _equalInstallments,
               activeThumbColor: AppColors.primary,
-              onChanged: (value) => setState(() => _equalInstallments = value),
+              onChanged: canModify
+                  ? (value) => setState(() => _equalInstallments = value)
+                  : null,
             ),
             TextFormField(
               controller: _installments,
               keyboardType: TextInputType.number,
               decoration: _decoration('Number of installments'),
               onChanged: (_) => setState(() {}),
+              readOnly: !canModify,
               validator: (value) {
                 final number = int.tryParse(value ?? '');
                 if (number == null || number < 1 || number > 36) {
@@ -468,6 +516,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                   _installmentAmountControllers[i],
                   requiredField: true,
                   numeric: true,
+                  readOnly: !canModify,
                 ),
 
               if (!_equalInstallments) const SizedBox(height: 6),
@@ -475,6 +524,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               _daysAfterEnrollmentField(
                 i + 1,
                 _installmentDueAfterDaysControllers[i],
+                readOnly: !canModify,
               ),
             ],
           ],
@@ -488,9 +538,15 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               _amount,
               requiredField: true,
               numeric: true,
+              readOnly: !canModify,
             ),
             const SizedBox(height: 12),
-            _field('Reason', _reason, requiredField: true),
+            _field(
+              'Reason',
+              _reason,
+              requiredField: true,
+              readOnly: !canModify,
+            ),
             const SizedBox(height: 12),
             _dateField(
               'Due date (optional)',
@@ -509,7 +565,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               style: TextStyle(fontSize: 12, color: AppColors.authIcon),
             ),
             const SizedBox(height: 12),
-            _field('Reason / eligibility', _reason),
+            _field('Reason / eligibility', _reason, readOnly: !canModify),
           ],
         );
 
@@ -606,7 +662,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     }
   }
 
-  Widget _discountSection() {
+  Widget _discountSection(bool canModify) {
     return Column(
       children: [
         Row(
@@ -616,11 +672,12 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               'Discounts',
               style: TextStyle(fontSize: 13, color: AppColors.authHeading),
             ),
-            TextButton.icon(
-              onPressed: _addDiscount,
-              icon: const Icon(Icons.add, size: 17),
-              label: const Text('Add discount'),
-            ),
+            if (canModify)
+              TextButton.icon(
+                onPressed: _addDiscount,
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Add discount'),
+              ),
           ],
         ),
         for (var i = 0; i < _discounts.length; i++)
@@ -640,16 +697,18 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                   : 'Fixed amount · Rs. ${_discounts[i].value}',
               style: const TextStyle(fontSize: 11),
             ),
-            trailing: IconButton(
-              icon: const Icon(Icons.close, color: AppColors.primary),
-              onPressed: () => setState(() => _discounts.removeAt(i)),
-            ),
+            trailing: canModify
+                ? IconButton(
+                    icon: const Icon(Icons.close, color: AppColors.primary),
+                    onPressed: () => setState(() => _discounts.removeAt(i)),
+                  )
+                : null,
           ),
       ],
     );
   }
 
-  Widget _contributionSection() {
+  Widget _contributionSection(bool canModify) {
     final teacher = double.tryParse(_teacherShare.text) ?? 0;
     final institute = 100 - teacher;
 
@@ -683,6 +742,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                 decoration: _decoration('Teacher %'),
                 validator: _percentageValidator,
                 onChanged: (_) => setState(() {}),
+                readOnly: !canModify,
               ),
             ),
             const SizedBox(width: 10),
@@ -718,6 +778,9 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   }
 
   Future<void> _save() async {
+    if (!_canModify()) {
+      return;
+    }
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     // currently does not support Other payments.
@@ -923,6 +986,11 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
   }
 
   Future<void> _delete() async {
+    if (!context.read<SelectedInstituteProvider>().canDeleteModule(
+      'Academic',
+    )) {
+      return;
+    }
     if (_apiOriginal == null) return;
 
     final confirmed = await showDialog<bool>(
@@ -990,6 +1058,17 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canAccessScreen = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canViewModule('Academic');
+
+    final canModify = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canEditModule('Academic');
+
+    final canDelete = permissions.canDeleteModule('Academic');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -1001,7 +1080,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          if (!_isNew && _apiOriginal != null)
+          if (!_isNew && _apiOriginal != null && canDelete)
             IconButton(
               tooltip: 'Delete payment plan',
               icon: const Icon(Icons.delete_outline),
@@ -1009,7 +1088,13 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
             ),
         ],
       ),
-      body: _isLoading
+      body: !canAccessScreen
+          ? const Center(
+              child: Text(
+                'You do not have permission to access this payment plan.',
+              ),
+            )
+          : _isLoading
           ? const Center(child: CircularProgressIndicator())
           : (!_isNew && _apiOriginal == null)
           ? const Center(child: Text('Payment plan not found'))
@@ -1018,7 +1103,12 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 18, 22, 35),
                 children: [
-                  _field('Plan name', _name, requiredField: true),
+                  _field(
+                    'Plan name',
+                    _name,
+                    requiredField: true,
+                    readOnly: !canModify,
+                  ),
                   const SizedBox(height: 12),
 
                   _dropdown(
@@ -1026,7 +1116,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                     _type,
                     _types.keys.toList(),
                     (value) => setState(() => _type = value!),
-                    enabled: !_typeLocked,
+                    enabled: canModify && !_typeLocked,
                   ),
 
                   if (_typeLocked)
@@ -1043,25 +1133,31 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
                     ),
 
                   const SizedBox(height: 12),
-                  _typeFields(),
+                  _typeFields(canModify),
                   const SizedBox(height: 15),
 
-                  _field('Description (optional)', _description, lines: 2),
+                  _field(
+                    'Description (optional)',
+                    _description,
+                    lines: 2,
+                    readOnly: !canModify,
+                  ),
 
                   const SizedBox(height: 18),
-                  _discountSection(),
+                  _discountSection(canModify),
 
                   const SizedBox(height: 18),
                   const Divider(),
                   const SizedBox(height: 14),
-                  _contributionSection(),
+                  _contributionSection(canModify),
 
                   const SizedBox(height: 26),
-                  PrimaryButton(
-                    text: 'Save payment plan',
-                    isLoading: _isSaving,
-                    onPressed: _save,
-                  ),
+                  if (canModify)
+                    PrimaryButton(
+                      text: 'Save payment plan',
+                      isLoading: _isSaving,
+                      onPressed: _save,
+                    ),
                 ],
               ),
             ),

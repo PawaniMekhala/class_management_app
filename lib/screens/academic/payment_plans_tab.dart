@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/payment_plan_provider.dart';
 import 'payment_plan_details_screen.dart';
@@ -36,6 +37,11 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
   void _load() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+
+      final permissions = context.read<SelectedInstituteProvider>();
+
+      if (!permissions.canViewModule('Academic')) return;
+
       context.read<PaymentPlanProvider>().loadPlans(widget.instituteId);
     });
   }
@@ -98,6 +104,15 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canViewAcademic = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Academic');
+
+    if (!canViewAcademic) {
+      return const Center(
+        child: Text('You do not have permission to view payment plans.'),
+      );
+    }
     return Consumer<PaymentPlanProvider>(
       builder: (context, provider, _) {
         final plans = provider.plans;
@@ -191,22 +206,34 @@ class _PaymentPlansTabState extends State<PaymentPlansTab> {
                                   )
                                 : null,
                             onTap: () {
+                              if (!context
+                                  .read<SelectedInstituteProvider>()
+                                  .canViewModule('Academic')) {
+                                return;
+                              }
+
                               final paymentProvider = context
                                   .read<PaymentPlanProvider>();
+                              final selectedProvider = context
+                                  .read<SelectedInstituteProvider>();
 
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) =>
+                                  builder: (_) => MultiProvider(
+                                    providers: [
+                                      ChangeNotifierProvider<
+                                        SelectedInstituteProvider
+                                      >.value(value: selectedProvider),
                                       ChangeNotifierProvider<
                                         PaymentPlanProvider
-                                      >.value(
-                                        value: paymentProvider,
-                                        child: PaymentPlanDetailsScreen(
-                                          instituteId: widget.instituteId,
-                                          planId: plan.id,
-                                        ),
-                                      ),
+                                      >.value(value: paymentProvider),
+                                    ],
+                                    child: PaymentPlanDetailsScreen(
+                                      instituteId: widget.instituteId,
+                                      planId: plan.id,
+                                    ),
+                                  ),
                                 ),
                               );
                             },

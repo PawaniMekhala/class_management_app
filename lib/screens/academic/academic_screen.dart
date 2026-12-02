@@ -41,9 +41,13 @@ class _AcademicScreenState extends State<AcademicScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    final instituteId = context
-        .watch<SelectedInstituteProvider>()
-        .selectedInstituteId;
+    final selectedProvider = context.read<SelectedInstituteProvider>();
+    final instituteId = selectedProvider.selectedInstituteId;
+
+    if (!selectedProvider.canViewModule('Academic')) {
+      _loadedInstituteId = instituteId;
+      return;
+    }
 
     if (_loadedInstituteId != instituteId) {
       _loadedInstituteId = instituteId;
@@ -51,8 +55,11 @@ class _AcademicScreenState extends State<AcademicScreen>
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        context.read<AcademicSubjectProvider>().loadSubjects(instituteId);
 
+        final permissions = context.read<SelectedInstituteProvider>();
+        if (!permissions.canViewModule('Academic')) return;
+
+        context.read<AcademicSubjectProvider>().loadSubjects(instituteId);
         context.read<MasterSubjectProvider>().loadMasterSubjects();
       });
     }
@@ -69,16 +76,28 @@ class _AcademicScreenState extends State<AcademicScreen>
     required int instituteId,
     String? subjectId,
   }) async {
+    if (!context.read<SelectedInstituteProvider>().canViewModule('Academic')) {
+      return;
+    }
+    final selectedProvider = context.read<SelectedInstituteProvider>();
+
+    final subjectProvider = context.read<AcademicSubjectProvider>();
+
+    final masterSubjectProvider = context.read<MasterSubjectProvider>();
+
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => MultiProvider(
           providers: [
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedProvider,
+            ),
             ChangeNotifierProvider<AcademicSubjectProvider>.value(
-              value: context.read<AcademicSubjectProvider>(),
+              value: subjectProvider,
             ),
             ChangeNotifierProvider<MasterSubjectProvider>.value(
-              value: context.read<MasterSubjectProvider>(),
+              value: masterSubjectProvider,
             ),
           ],
           child: SubjectDetailsScreen(
@@ -195,6 +214,10 @@ class _AcademicScreenState extends State<AcademicScreen>
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewAcademic = permissions.canViewModule('Academic');
+    final canCreateAcademic = permissions.canCreateModule('Academic');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -211,102 +234,132 @@ class _AcademicScreenState extends State<AcademicScreen>
           ),
         ),
       ),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.authIcon,
-            indicatorColor: AppColors.primary,
-            indicatorSize: TabBarIndicatorSize.label,
-            labelStyle: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-            tabs: const [
-              Tab(text: 'Subjects & modules'),
-              Tab(text: 'Courses'),
-              Tab(text: 'Payment plans'),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
+      body: !canViewAcademic
+          ? const Center(
+              child: Text(
+                'You do not have permission to view academic information.',
+              ),
+            )
+          : Column(
               children: [
-                _buildSubjectsTab(),
-                CoursesTab(
-                  instituteId: context
-                      .watch<SelectedInstituteProvider>()
-                      .selectedInstituteId,
+                TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: AppColors.primary,
+                  unselectedLabelColor: AppColors.authIcon,
+                  indicatorColor: AppColors.primary,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  labelStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  tabs: const [
+                    Tab(text: 'Subjects & modules'),
+                    Tab(text: 'Courses'),
+                    Tab(text: 'Payment plans'),
+                  ],
                 ),
-                PaymentPlansTab(
-                  instituteId: context
-                      .watch<SelectedInstituteProvider>()
-                      .selectedInstituteId,
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildSubjectsTab(),
+                      CoursesTab(
+                        instituteId: context
+                            .watch<SelectedInstituteProvider>()
+                            .selectedInstituteId,
+                      ),
+                      PaymentPlansTab(
+                        instituteId: context
+                            .watch<SelectedInstituteProvider>()
+                            .selectedInstituteId,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: _tabController.index == 0
-          ? RegisterFab(
-              label: 'New subject',
-              onPressed: () {
-                final instituteId = context
-                    .read<SelectedInstituteProvider>()
-                    .selectedInstituteId;
+      floatingActionButton: canViewAcademic && canCreateAcademic
+          ? _tabController.index == 0
+                ? RegisterFab(
+                    label: 'New subject',
+                    onPressed: () {
+                      final instituteId = context
+                          .read<SelectedInstituteProvider>()
+                          .selectedInstituteId;
 
-                _openSubject(instituteId: instituteId);
-              },
-            )
-          : _tabController.index == 1
-          ? RegisterFab(
-              label: 'New course',
-              onPressed: () {
-                final instituteId = context
-                    .read<SelectedInstituteProvider>()
-                    .selectedInstituteId;
+                      _openSubject(instituteId: instituteId);
+                    },
+                  )
+                : _tabController.index == 1
+                ? RegisterFab(
+                    label: 'New course',
+                    onPressed: () {
+                      final instituteId = context
+                          .read<SelectedInstituteProvider>()
+                          .selectedInstituteId;
 
-                final courseProvider = context.read<AcademicCourseProvider>();
+                      final selectedProvider = context
+                          .read<SelectedInstituteProvider>();
 
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ChangeNotifierProvider<AcademicCourseProvider>.value(
-                          value: courseProvider,
-                          child: CourseDetailsScreen(instituteId: instituteId),
-                        ),
-                  ),
-                );
-              },
-            )
-          : RegisterFab(
-              label: 'New plan',
-              onPressed: () {
-                final instituteId = context
-                    .read<SelectedInstituteProvider>()
-                    .selectedInstituteId;
+                      final courseProvider = context
+                          .read<AcademicCourseProvider>();
 
-                final paymentProvider = context.read<PaymentPlanProvider>();
-
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ChangeNotifierProvider<PaymentPlanProvider>.value(
-                          value: paymentProvider,
-                          child: PaymentPlanDetailsScreen(
-                            instituteId: instituteId,
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MultiProvider(
+                            providers: [
+                              ChangeNotifierProvider<
+                                SelectedInstituteProvider
+                              >.value(value: selectedProvider),
+                              ChangeNotifierProvider<
+                                AcademicCourseProvider
+                              >.value(value: courseProvider),
+                            ],
+                            child: CourseDetailsScreen(
+                              instituteId: instituteId,
+                            ),
                           ),
                         ),
-                  ),
-                );
-              },
-            ),
+                      );
+                    },
+                  )
+                : RegisterFab(
+                    label: 'New plan',
+                    onPressed: () {
+                      final instituteId = context
+                          .read<SelectedInstituteProvider>()
+                          .selectedInstituteId;
+
+                      final selectedProvider = context
+                          .read<SelectedInstituteProvider>();
+
+                      final paymentProvider = context
+                          .read<PaymentPlanProvider>();
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MultiProvider(
+                            providers: [
+                              ChangeNotifierProvider<
+                                SelectedInstituteProvider
+                              >.value(value: selectedProvider),
+                              ChangeNotifierProvider<PaymentPlanProvider>.value(
+                                value: paymentProvider,
+                              ),
+                            ],
+                            child: PaymentPlanDetailsScreen(
+                              instituteId: instituteId,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+          : null,
     );
   }
 }

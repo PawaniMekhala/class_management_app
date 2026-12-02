@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/academic_subject_service.dart';
 import '../../models/academic_subject_model.dart';
@@ -24,6 +25,22 @@ class SubjectDetailsScreen extends StatefulWidget {
 }
 
 class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
+  bool _hasScreenPermission() {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    return _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canViewModule('Academic');
+  }
+
+  bool _canModify() {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    return _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canEditModule('Academic');
+  }
+
   final _formKey = GlobalKey<FormState>();
   final _service = AcademicSubjectService();
 
@@ -56,6 +73,7 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
   }
 
   Future<void> _loadEducationCategories() async {
+    if (!_hasScreenPermission()) return;
     final provider = context.read<AcademicSubjectProvider>();
 
     if (provider.allSubjects.isEmpty && !provider.isLoading) {
@@ -64,6 +82,12 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
   }
 
   Future<void> _loadSubject() async {
+    if (!_hasScreenPermission()) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     setState(() => _isLoading = true);
 
     try {
@@ -102,6 +126,7 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
   }
 
   Future<void> _save() async {
+    if (!_canModify()) return;
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     if (_educationCategory == null) {
@@ -161,6 +186,11 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
   }
 
   Future<void> _delete() async {
+    if (!context.read<SelectedInstituteProvider>().canDeleteModule(
+      'Academic',
+    )) {
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -220,11 +250,13 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
     required TextEditingController controller,
     bool requiredField = false,
     int maxLines = 1,
+    bool readOnly = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
       child: TextFormField(
         controller: controller,
+        readOnly: readOnly,
         maxLines: maxLines,
         cursorColor: AppColors.primary,
         style: const TextStyle(fontSize: 13, color: AppColors.authHeading),
@@ -267,6 +299,17 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canAccessScreen = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canViewModule('Academic');
+
+    final canModify = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canEditModule('Academic');
+
+    final canDelete = permissions.canDeleteModule('Academic');
     const allEducationCategories = [
       'Nursery',
       'Primary',
@@ -300,7 +343,7 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          if (!_isNew && _original != null)
+          if (!_isNew && _original != null && canDelete)
             IconButton(
               tooltip: 'Delete subject',
               onPressed: _delete,
@@ -308,7 +351,11 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
             ),
         ],
       ),
-      body: _isLoading
+      body: !canAccessScreen
+          ? const Center(
+              child: Text('You do not have permission to access this subject.'),
+            )
+          : _isLoading
           ? const Center(child: CircularProgressIndicator())
           : !_isNew && _original == null
           ? const Center(child: Text('Subject not found'))
@@ -341,7 +388,7 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                         ),
                       );
                     }).toList(),
-                    onChanged: _isNew
+                    onChanged: canModify
                         ? (value) {
                             setState(() {
                               _educationCategory = value;
@@ -374,17 +421,19 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                       value: _subjectType == 'Module',
                       activeThumbColor: AppColors.primary,
 
-                      onChanged: (value) {
-                        setState(() {
-                          _subjectType = value ? 'Module' : 'Subject';
+                      onChanged: canModify && _isNew
+                          ? (value) {
+                              setState(() {
+                                _subjectType = value ? 'Module' : 'Subject';
 
-                          if (value) {
-                            _educationCategory = 'Higher';
-                            _masterSubjectId = null;
-                            _masterSubjectName = null;
-                          }
-                        });
-                      },
+                                if (value) {
+                                  _educationCategory = 'Higher';
+                                  _masterSubjectId = null;
+                                  _masterSubjectName = null;
+                                }
+                              });
+                            }
+                          : null,
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -398,17 +447,18 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                       );
                     }).toList(),
 
-                    onChanged: (value) {
-                      final selected = masterSubjects.firstWhere(
-                        (e) => e.id == value,
-                      );
+                    onChanged: canModify
+                        ? (value) {
+                            final selected = masterSubjects.firstWhere(
+                              (e) => e.id == value,
+                            );
 
-                      setState(() {
-                        _masterSubjectId = value;
-
-                        _masterSubjectName = selected.name;
-                      });
-                    },
+                            setState(() {
+                              _masterSubjectId = value;
+                              _masterSubjectName = selected.name;
+                            });
+                          }
+                        : null,
                   ),
 
                   const Padding(
@@ -424,26 +474,30 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                     label: 'Subject name',
                     controller: _nameController,
                     requiredField: true,
+                    readOnly: !canModify,
                   ),
 
                   _textField(
                     label: 'Code (optional)',
                     controller: _codeController,
+                    readOnly: !canModify,
                   ),
 
                   _textField(
                     label: 'Description (optional)',
                     controller: _descriptionController,
                     maxLines: 3,
+                    readOnly: !canModify,
                   ),
 
                   const SizedBox(height: 5),
 
-                  PrimaryButton(
-                    text: 'Save',
-                    isLoading: _isSaving,
-                    onPressed: _save,
-                  ),
+                  if (canModify)
+                    PrimaryButton(
+                      text: 'Save',
+                      isLoading: _isSaving,
+                      onPressed: _save,
+                    ),
                 ],
               ),
             ),

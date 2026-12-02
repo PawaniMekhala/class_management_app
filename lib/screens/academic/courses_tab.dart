@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/academic_course_provider.dart';
 import '../../widgets/cards/academic_course_tile.dart';
@@ -37,6 +38,13 @@ class _CoursesTabState extends State<CoursesTab> {
   void _scheduleLoad() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+
+      if (!context.read<SelectedInstituteProvider>().canViewModule(
+        'Academic',
+      )) {
+        return;
+      }
+
       context.read<AcademicCourseProvider>().loadCourses(widget.instituteId);
     });
   }
@@ -49,6 +57,15 @@ class _CoursesTabState extends State<CoursesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canViewAcademic = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Academic');
+
+    if (!canViewAcademic) {
+      return const Center(
+        child: Text('You do not have permission to view courses.'),
+      );
+    }
     return Consumer<AcademicCourseProvider>(
       builder: (context, provider, _) {
         return Column(
@@ -106,14 +123,28 @@ class _CoursesTabState extends State<CoursesTab> {
                           return AcademicCourseTile(
                             course: course,
                             onTap: () {
+                              if (!context
+                                  .read<SelectedInstituteProvider>()
+                                  .canViewModule('Academic')) {
+                                return;
+                              }
                               final courseProvider = context
                                   .read<AcademicCourseProvider>();
+                              final selectedProvider = context
+                                  .read<SelectedInstituteProvider>();
 
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => ChangeNotifierProvider.value(
-                                    value: courseProvider,
+                                  builder: (_) => MultiProvider(
+                                    providers: [
+                                      ChangeNotifierProvider<
+                                        SelectedInstituteProvider
+                                      >.value(value: selectedProvider),
+                                      ChangeNotifierProvider<
+                                        AcademicCourseProvider
+                                      >.value(value: courseProvider),
+                                    ],
                                     child: CourseDetailsScreen(
                                       instituteId: widget.instituteId,
                                       courseId: course.id,

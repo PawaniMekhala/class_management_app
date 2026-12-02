@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/academic_course_service.dart';
 import '../../core/services/academic_subject_service.dart';
@@ -65,6 +66,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   Future<void> _loadDetails() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    final canAccess = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canViewModule('Academic');
+
+    if (!canAccess) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
     try {
       final courses = await _service.getCourses();
       final plans = await _paymentPlanService.getAcademicPaymentPlans();
@@ -121,6 +134,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   Future<void> _addModule() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    final canModify = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canEditModule('Academic');
+
+    if (!canModify) return;
     final available = _moduleNames.entries
         .where((entry) => !_moduleIds.contains(entry.key))
         .toList();
@@ -167,6 +187,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   Future<void> _saveCourse() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    final canSave = _isNew
+        ? permissions.canCreateModule('Academic')
+        : permissions.canEditModule('Academic');
+
+    if (!canSave) return;
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     final course = AcademicCourseApiModel(
@@ -211,6 +238,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   Future<void> _deleteCourse() async {
+    if (!context.read<SelectedInstituteProvider>().canDeleteModule(
+      'Academic',
+    )) {
+      return;
+    }
     if (_original == null) return;
 
     final confirmed = await showDialog<bool>(
@@ -268,11 +300,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     int maxLines = 1,
     TextInputType? keyboardType,
     bool requiredField = false,
+    bool readOnly = false,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
+      readOnly: readOnly,
       keyboardType: keyboardType,
       cursorColor: AppColors.primary,
       style: const TextStyle(fontSize: 13, color: AppColors.authHeading),
@@ -280,6 +314,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
         labelText: label,
         labelStyle: const TextStyle(fontSize: 12, color: AppColors.authIcon),
         filled: true,
+
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
@@ -291,6 +326,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           borderSide: const BorderSide(color: AppColors.profileDivider),
         ),
       ),
+
       validator:
           validator ??
           (value) {
@@ -313,6 +349,16 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+
+    final canViewAcademic = permissions.canViewModule('Academic');
+    final canCreateAcademic = permissions.canCreateModule('Academic');
+    final canEditAcademic = permissions.canEditModule('Academic');
+    final canDeleteAcademic = permissions.canDeleteModule('Academic');
+
+    final canAccessScreen = _isNew ? canCreateAcademic : canViewAcademic;
+
+    final canModifyCourse = _isNew ? canCreateAcademic : canEditAcademic;
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -325,14 +371,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         actions: [
-          if (!_isNew && _original != null)
+          if (!_isNew && _original != null && canDeleteAcademic)
             IconButton(
               icon: const Icon(Icons.delete_outline),
               onPressed: _deleteCourse,
             ),
         ],
       ),
-      body: _isLoading
+      body: !canAccessScreen
+          ? const Center(
+              child: Text('You do not have permission to access this course.'),
+            )
+          : _isLoading
           ? const Center(child: CircularProgressIndicator())
           : !_isNew && _original == null
           ? const Center(child: Text('Course not found'))
@@ -345,6 +395,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                     label: 'Course name',
                     controller: _nameController,
                     requiredField: true,
+                    readOnly: !canModifyCourse,
                   ),
                   const SizedBox(height: 12),
 
@@ -370,9 +421,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               ),
                             );
                           }).toList(),
-                          onChanged: (value) {
-                            setState(() => _category = value);
-                          },
+                          onChanged: canModifyCourse
+                              ? (value) {
+                                  setState(() => _category = value);
+                                }
+                              : null,
                           validator: (value) =>
                               value == null ? 'Select category' : null,
                         ),
@@ -383,6 +436,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           label: 'Duration (months)',
                           controller: _durationController,
                           keyboardType: TextInputType.number,
+                          readOnly: !canModifyCourse,
                           validator: (value) {
                             final months = int.tryParse(value?.trim() ?? '');
                             if (months == null || months <= 0) {
@@ -396,12 +450,17 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                   ),
 
                   const SizedBox(height: 12),
-                  _field(label: 'Code (optional)', controller: _codeController),
+                  _field(
+                    label: 'Code (optional)',
+                    controller: _codeController,
+                    readOnly: !canModifyCourse,
+                  ),
                   const SizedBox(height: 12),
                   _field(
                     label: 'Description (optional)',
                     controller: _descriptionController,
                     maxLines: 3,
+                    readOnly: !canModifyCourse,
                   ),
                   const SizedBox(height: 12),
 
@@ -430,11 +489,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         ),
                       ),
                     ],
-                    onChanged: (value) {
-                      setState(() {
-                        _paymentPlanId = value;
-                      });
-                    },
+                    onChanged: canModifyCourse
+                        ? (value) {
+                            setState(() {
+                              _paymentPlanId = value;
+                            });
+                          }
+                        : null,
                   ),
 
                   const Padding(
@@ -456,7 +517,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         ),
                       ),
                       TextButton.icon(
-                        onPressed: _addModule,
+                        onPressed: canModifyCourse ? _addModule : null,
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Add module'),
                         style: TextButton.styleFrom(
@@ -524,11 +585,12 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
                   const SizedBox(height: 24),
 
-                  PrimaryButton(
-                    text: 'Save course',
-                    isLoading: _isSaving,
-                    onPressed: _saveCourse,
-                  ),
+                  if (canModifyCourse)
+                    PrimaryButton(
+                      text: 'Save course',
+                      isLoading: _isSaving,
+                      onPressed: _saveCourse,
+                    ),
                 ],
               ),
             ),
