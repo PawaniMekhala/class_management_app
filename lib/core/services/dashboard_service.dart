@@ -8,14 +8,18 @@ import 'package:http/http.dart' as http;
 import '../../models/notice_model.dart';
 import '../config/api_config.dart';
 import 'token_storage_service.dart';
-
+import '../../models/dashboard_session_model.dart';
 import '../../models/dashboard_stat_model.dart';
 
 class DashboardService {
   final TokenStorageService _tokenStorage = TokenStorageService();
 
   Future<
-    ({Map<String, List<DashboardStatModel>> stats, List<NoticeModel> notices})
+    ({
+      Map<String, List<DashboardStatModel>> stats,
+      List<NoticeModel> notices,
+      List<DashboardSessionModel> sessions,
+    })
   >
   getDashboardData(int instituteId) async {
     try {
@@ -64,6 +68,7 @@ class DashboardService {
         throw Exception('Dashboard information is missing.');
       }
 
+      // Read dashboard cards.
       final cardsJson = data['cards'];
 
       if (cardsJson is! List) {
@@ -85,6 +90,7 @@ class DashboardService {
         groupedStats[group]!.add(card);
       }
 
+      // Read dashboard alerts.
       final alertsJson = data['alerts'];
 
       final List<NoticeModel> notices = [];
@@ -97,12 +103,27 @@ class DashboardService {
         }
       }
 
+      // Read today's class sessions.
+      final todayJson = data['today'];
+      final List<DashboardSessionModel> sessions = [];
+
+      if (todayJson is List) {
+        for (final item in todayJson) {
+          if (item is Map) {
+            sessions.add(
+              DashboardSessionModel.fromJson(Map<String, dynamic>.from(item)),
+            );
+          }
+        }
+      }
+
       debugPrint('Dashboard API loaded successfully');
       debugPrint('Number of cards: ${cardsJson.length}');
       debugPrint('Number of alerts: ${notices.length}');
+      debugPrint('Today\'s sessions: ${sessions.length}');
       debugPrint('Dashboard groups: ${groupedStats.keys.join(', ')}');
 
-      return (stats: groupedStats, notices: notices);
+      return (stats: groupedStats, notices: notices, sessions: sessions);
     } on SocketException {
       throw Exception('Unable to connect to the server.');
     } on TimeoutException {
