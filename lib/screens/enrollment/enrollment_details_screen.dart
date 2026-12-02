@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/enrollment_provider.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
@@ -21,6 +22,14 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final canView = context.read<SelectedInstituteProvider>().canViewModule(
+        'Enrollment',
+      );
+
+      if (!canView) return;
+
       context.read<EnrollmentProvider>().loadEnrollmentDetails(
         widget.enrollmentId,
       );
@@ -28,6 +37,12 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
   }
 
   Future<void> _changeStatus(BuildContext context, String status) async {
+    if (!context.read<SelectedInstituteProvider>().canEditModule(
+      'Enrollment',
+    )) {
+      return;
+    }
+
     final provider = context.read<EnrollmentProvider>();
     final record = provider.selectedEnrollment;
 
@@ -221,6 +236,14 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canViewEnrollment = context
+        .watch<SelectedInstituteProvider>()
+        .canViewModule('Enrollment');
+
+    final canEditEnrollment = context
+        .watch<SelectedInstituteProvider>()
+        .canEditModule('Enrollment');
+
     final provider = context.watch<EnrollmentProvider>();
 
     if (provider.isDetailsLoading) {
@@ -246,117 +269,123 @@ class _EnrollmentDetailsScreenState extends State<EnrollmentDetailsScreen> {
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Manage enrollment',
-            onSelected: (status) => _changeStatus(context, status),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'Enrolled', child: Text('Set enrolled')),
-              PopupMenuItem(value: 'Suspended', child: Text('Suspend')),
-              PopupMenuItem(value: 'Dropped', child: Text('Drop')),
-              PopupMenuItem(value: 'Completed', child: Text('Complete')),
-            ],
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        record.className,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.authHeading,
-                        ),
-                      ),
-                    ),
-                    Chip(label: Text(record.status)),
-                  ],
-                ),
-                Text(
-                  '${record.classCode} · ${record.subjectName} · '
-                  '${record.teacherName}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.authIcon,
-                  ),
-                ),
-                const Divider(height: 24),
-                Text(
-                  '${record.studentName} · ${record.studentCode}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                Text(
-                  'Student No: ${record.studentNo}',
-                  style: const TextStyle(fontSize: 11),
-                ),
-                Text(
-                  'Mobile: ${record.studentMobile ?? '—'}',
-                  style: const TextStyle(fontSize: 11),
-                ),
-                Text(
-                  'Enrolled: ${record.enrolledDate}',
-                  style: const TextStyle(fontSize: 11),
-                ),
-                Text(
-                  'Plan: ${record.paymentPlanName}',
-                  style: const TextStyle(fontSize: 11),
-                ),
-                if (record.discountName != null &&
-                    record.discountName!.isNotEmpty)
-                  Text(
-                    'Discount: ${record.discountName}',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                Text(
-                  'Origin: ${record.origin}',
-                  style: const TextStyle(fontSize: 11),
-                ),
+          if (canEditEnrollment)
+            PopupMenuButton<String>(
+              tooltip: 'Manage enrollment',
+              onSelected: (status) => _changeStatus(context, status),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'Enrolled', child: Text('Set enrolled')),
+                PopupMenuItem(value: 'Suspended', child: Text('Suspend')),
+                PopupMenuItem(value: 'Dropped', child: Text('Drop')),
+                PopupMenuItem(value: 'Completed', child: Text('Complete')),
               ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _amount('Charged', record.totalCharged),
-              const SizedBox(width: 3),
-              _amount('Paid', record.totalPaid),
-              const SizedBox(width: 3),
-              _amount('Balance', record.balance, red: true),
-            ],
-          ),
-          const SizedBox(height: 22),
-          _sectionTitle('Weekly schedule'),
-          const SizedBox(height: 8),
-          if (record.schedules.isEmpty)
-            const Text(
-              'No schedule available',
-              style: TextStyle(color: AppColors.authIcon),
-            ),
-          for (final schedule in record.schedules) _scheduleTile(schedule),
-          const SizedBox(height: 20),
-          _sectionTitle('Charges'),
-          const SizedBox(height: 10),
-          if (record.fees.isEmpty)
-            const Text(
-              'No fee records available',
-              style: TextStyle(fontSize: 11, color: AppColors.authIcon),
-            ),
-          for (final fee in record.fees) _feeCard(fee),
         ],
       ),
+      body: !canViewEnrollment
+          ? const Center(
+              child: Text('You do not have permission to view enrollments.'),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              record.className,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.authHeading,
+                              ),
+                            ),
+                          ),
+                          Chip(label: Text(record.status)),
+                        ],
+                      ),
+                      Text(
+                        '${record.classCode} · ${record.subjectName} · '
+                        '${record.teacherName}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.authIcon,
+                        ),
+                      ),
+                      const Divider(height: 24),
+                      Text(
+                        '${record.studentName} · ${record.studentCode}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        'Student No: ${record.studentNo}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      Text(
+                        'Mobile: ${record.studentMobile ?? '—'}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      Text(
+                        'Enrolled: ${record.enrolledDate}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      Text(
+                        'Plan: ${record.paymentPlanName}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      if (record.discountName != null &&
+                          record.discountName!.isNotEmpty)
+                        Text(
+                          'Discount: ${record.discountName}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      Text(
+                        'Origin: ${record.origin}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _amount('Charged', record.totalCharged),
+                    const SizedBox(width: 3),
+                    _amount('Paid', record.totalPaid),
+                    const SizedBox(width: 3),
+                    _amount('Balance', record.balance, red: true),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle('Weekly schedule'),
+                const SizedBox(height: 8),
+                if (record.schedules.isEmpty)
+                  const Text(
+                    'No schedule available',
+                    style: TextStyle(color: AppColors.authIcon),
+                  ),
+                for (final schedule in record.schedules)
+                  _scheduleTile(schedule),
+                const SizedBox(height: 20),
+                _sectionTitle('Charges'),
+                const SizedBox(height: 10),
+                if (record.fees.isEmpty)
+                  const Text(
+                    'No fee records available',
+                    style: TextStyle(fontSize: 11, color: AppColors.authIcon),
+                  ),
+                for (final fee in record.fees) _feeCard(fee),
+              ],
+            ),
     );
   }
 }

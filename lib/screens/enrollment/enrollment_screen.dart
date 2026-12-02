@@ -22,8 +22,12 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final selectedProvider = context.read<SelectedInstituteProvider>();
 
-    final id = context.watch<SelectedInstituteProvider>().selectedInstituteId;
+    if (!selectedProvider.canViewModule('Enrollment')) {
+      return;
+    }
+    final id = selectedProvider.selectedInstituteId;
 
     if (_loadedInstituteId != id) {
       _loadedInstituteId = id;
@@ -36,11 +40,26 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
   }
 
   void _openDetails(EnrollmentModel record) {
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
+    if (!selectedInstituteProvider.canViewModule('Enrollment')) {
+      return;
+    }
+
+    final enrollmentProvider = context.read<EnrollmentProvider>();
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider<EnrollmentProvider>.value(
-          value: context.read<EnrollmentProvider>(),
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+            ChangeNotifierProvider<EnrollmentProvider>.value(
+              value: enrollmentProvider,
+            ),
+          ],
           child: EnrollmentDetailsScreen(enrollmentId: record.id),
         ),
       ),
@@ -48,16 +67,27 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
   }
 
   void _openEnroll() {
-    final provider = context.read<EnrollmentProvider>();
-    final instituteId = context
-        .read<SelectedInstituteProvider>()
-        .selectedInstituteId;
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
+    if (!selectedInstituteProvider.canCreateModule('Enrollment')) {
+      return;
+    }
+
+    final enrollmentProvider = context.read<EnrollmentProvider>();
+    final instituteId = selectedInstituteProvider.selectedInstituteId;
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider<EnrollmentProvider>.value(
-          value: provider,
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<EnrollmentProvider>.value(
+              value: enrollmentProvider,
+            ),
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+          ],
           child: EnrollStudentScreen(instituteId: instituteId),
         ),
       ),
@@ -124,6 +154,9 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<SelectedInstituteProvider>();
+    final canViewEnrollments = permissions.canViewModule('Enrollment');
+    final canCreateEnrollment = permissions.canCreateModule('Enrollment');
     return Scaffold(
       backgroundColor: AppColors.profileBackground,
       appBar: AppBar(
@@ -138,89 +171,92 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
           ),
         ),
       ),
-      body: Consumer<EnrollmentProvider>(
-        builder: (context, provider, _) {
-          return Column(
-            children: [
-              SizedBox(
-                height: 52,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+      body: !canViewEnrollments
+          ? const Center(
+              child: Text('You do not have permission to view enrollments.'),
+            )
+          : Consumer<EnrollmentProvider>(
+              builder: (context, provider, _) {
+                return Column(
                   children: [
-                    for (final status in [
-                      'enrolled',
-                      'suspended',
-                      'dropped',
-                      'completed',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          selected: provider.selectedStatus == status,
-                          selectedColor: AppColors.moduleIconBackground,
-                          label: Text(
-                            '${status[0].toUpperCase()}${status.substring(1)}',
-                            style: const TextStyle(fontSize: 11),
+                    SizedBox(
+                      height: 52,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
+                          for (final status in [
+                            'enrolled',
+                            'suspended',
+                            'dropped',
+                            'completed',
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                selected: provider.selectedStatus == status,
+                                selectedColor: AppColors.moduleIconBackground,
+                                label: Text(
+                                  '${status[0].toUpperCase()}${status.substring(1)}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                onSelected: (_) => provider.setStatus(status),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+                      child: TextField(
+                        onChanged: provider.search,
+                        cursorColor: AppColors.primary,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.authHeading,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Search student, class, number, phone',
+                          hintStyle: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.authIcon,
                           ),
-                          onSelected: (_) => provider.setStatus(status),
+                          prefixIcon: const Icon(Icons.search),
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
+                    ),
+                    Expanded(
+                      child: provider.isLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : provider.errorMessage != null
+                          ? Center(child: Text(provider.errorMessage!))
+                          : provider.enrollments.isEmpty
+                          ? const Center(child: Text('No enrollments found'))
+                          : ListView.separated(
+                              padding: const EdgeInsets.only(bottom: 95),
+                              itemCount: provider.enrollments.length,
+                              separatorBuilder: (_, _) => const Divider(
+                                height: 1,
+                                color: AppColors.profileDivider,
+                              ),
+                              itemBuilder: (context, index) {
+                                return _recordTile(provider.enrollments[index]);
+                              },
+                            ),
+                    ),
                   ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
-                child: TextField(
-                  onChanged: provider.search,
-                  cursorColor: AppColors.primary,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.authHeading,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Search student, class, number, phone',
-                    hintStyle: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.authIcon,
-                    ),
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: provider.isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : provider.errorMessage != null
-                    ? Center(child: Text(provider.errorMessage!))
-                    : provider.enrollments.isEmpty
-                    ? const Center(child: Text('No enrollments found'))
-                    : ListView.separated(
-                        padding: const EdgeInsets.only(bottom: 95),
-                        itemCount: provider.enrollments.length,
-                        separatorBuilder: (_, _) => const Divider(
-                          height: 1,
-                          color: AppColors.profileDivider,
-                        ),
-                        itemBuilder: (context, index) {
-                          return _recordTile(provider.enrollments[index]);
-                        },
-                      ),
-              ),
-            ],
-          );
-        },
-      ),
-      floatingActionButton: RegisterFab(
-        label: 'Enroll student',
-        onPressed: _openEnroll,
-      ),
+                );
+              },
+            ),
+      floatingActionButton: canViewEnrollments && canCreateEnrollment
+          ? RegisterFab(label: 'Enroll student', onPressed: _openEnroll)
+          : null,
     );
   }
 }

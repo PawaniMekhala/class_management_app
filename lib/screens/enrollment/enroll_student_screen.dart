@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/student_service.dart';
 import '../../core/services/class_api_service.dart';
@@ -50,6 +51,14 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   }
 
   Future<void> _loadOptions() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Enrollment',
+    )) {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+      return;
+    }
     try {
       final students = await StudentService().getStudents(widget.instituteId);
       final classes = await ClassApiService().getClasses();
@@ -106,6 +115,11 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   }
 
   Future<void> _chooseStudent() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Enrollment',
+    )) {
+      return;
+    }
     final searchController = TextEditingController();
     String query = '';
 
@@ -340,6 +354,11 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   }
 
   Future<void> _enroll() async {
+    if (!context.read<SelectedInstituteProvider>().canCreateModule(
+      'Enrollment',
+    )) {
+      return;
+    }
     final student = _student;
     final selectedClass = _selectedClass;
     final paymentPlan = _selectedPaymentPlan;
@@ -443,6 +462,9 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canCreateEnrollment = context
+        .watch<SelectedInstituteProvider>()
+        .canCreateModule('Enrollment');
     final seatsLeft = _selectedClass == null
         ? 0
         : _selectedClass!.maxStudents - _selectedClass!.enrolledCount;
@@ -474,7 +496,11 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
         backgroundColor: AppColors.profileBackground,
         foregroundColor: AppColors.authHeading,
       ),
-      body: _loading
+      body: !canCreateEnrollment
+          ? const Center(
+              child: Text('You do not have permission to enroll students.'),
+            )
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : Consumer<EnrollmentProvider>(
               builder: (context, provider, _) {
