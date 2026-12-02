@@ -228,7 +228,7 @@ class PaymentService {
     }
   }
 
-  // Load outstanding fees from the backend API.
+  // Load outstanding fees
   Future<List<PaymentOutstandingItem>> getApiOutstanding({
     bool overdueOnly = false,
     String? search,
@@ -435,7 +435,6 @@ class PaymentService {
         .toList();
   }
 
-  // GET /api/institutes/{instituteId}/payments
   Future<List<StudentPayment>> getPayments(int instituteId) async {
     return _payments
         .where((payment) => payment.instituteId == instituteId)
@@ -455,7 +454,6 @@ class PaymentService {
     _charges.add(charge);
   }
 
-  // POST /api/institutes/{instituteId}/payments
   Future<StudentPayment> collectPayment({
     required int instituteId,
     required int studentId,
@@ -535,39 +533,6 @@ class PaymentService {
 
   void _initializeDemoCharges() {
     if (_demoChargesInitialized) return;
-
-    // _charges.addAll([
-    //   PaymentCharge(
-    //     id: 1,
-    //     instituteId: 1,
-    //     studentId: 9,
-    //     enrollmentId: 0, // Demo only; replace with real enrollment ID.
-    //     classId: 4,
-    //     className: '2026 A/L Biology (Revision)',
-    //     description: 'October 2026 · A/L monthly fee',
-    //     dueDate: DateTime(2026, 10, 7),
-    //     originalAmount: 3000,
-    //     discountAmount: 300,
-    //     paidAmount: 0,
-    //     discountDescription: 'Sibling discount (10%)',
-    //     tuteDescription: 'Biology — Unit 4',
-    //   ),
-    //   PaymentCharge(
-    //     id: 2,
-    //     instituteId: 1,
-    //     studentId: 9,
-    //     enrollmentId: 0, // Demo only.
-    //     classId: 3,
-    //     className: '2026 A/L Chemistry (Revision)',
-    //     description: 'October 2026 · A/L monthly fee',
-    //     dueDate: DateTime(2026, 10, 7),
-    //     originalAmount: 3000,
-    //     discountAmount: 0,
-    //     paidAmount: 0,
-    //     tuteDescription: 'Chemistry — Unit 04',
-    //   ),
-    // ]);
-
     _demoChargesInitialized = true;
   }
 }

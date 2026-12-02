@@ -271,17 +271,12 @@ class PaymentPlanService {
   ];
 
   Future<List<PaymentPlanModel>> getPlans(int instituteId) async {
-    // TO DO BACKEND:
-    // GET /api/institutes/{instituteId}/payment-plans
     await Future.delayed(const Duration(milliseconds: 250));
 
     return _plans.where((p) => p.instituteId == instituteId).toList();
   }
 
   Future<PaymentPlanModel> savePlan(PaymentPlanModel plan) async {
-    // TO DO BACKEND:
-    // POST /api/institutes/{instituteId}/payment-plans
-    // PATCH /api/institutes/{instituteId}/payment-plans/{planId}
     await Future.delayed(const Duration(milliseconds: 300));
 
     if (plan.id == 0) {
@@ -328,8 +323,6 @@ class PaymentPlanService {
   }
 
   Future<void> deletePlan(int instituteId, int planId) async {
-    // TO DO BACKEND:
-    // DELETE /api/institutes/{instituteId}/payment-plans/{planId}
     final index = _plans.indexWhere(
       (p) => p.id == planId && p.instituteId == instituteId,
     );

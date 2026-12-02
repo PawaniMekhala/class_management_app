@@ -2,18 +2,37 @@ import 'package:flutter/material.dart';
 
 import '../../models/notice_model.dart';
 
-class NoticeCard extends StatefulWidget {
+class NoticeCard extends StatelessWidget {
   final NoticeModel notice;
   final VoidCallback onTap;
 
   const NoticeCard({super.key, required this.notice, required this.onTap});
 
-  @override
-  State<NoticeCard> createState() => _NoticeCardState();
-}
+  Color get alertColor {
+    switch (notice.tone.toLowerCase()) {
+      case 'good':
+        return Colors.green;
+      case 'warn':
+        return const Color(0xFFF5A623);
+      case 'bad':
+        return Colors.red;
+      default:
+        return const Color(0xFF526184);
+    }
+  }
 
-class _NoticeCardState extends State<NoticeCard> {
-  bool _isRead = false;
+  IconData get alertIcon {
+    switch (notice.tone.toLowerCase()) {
+      case 'good':
+        return Icons.check_circle_outline;
+      case 'warn':
+        return Icons.warning_amber_rounded;
+      case 'bad':
+        return Icons.error_outline;
+      default:
+        return Icons.info_outline;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,31 +41,16 @@ class _NoticeCardState extends State<NoticeCard> {
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          setState(() {
-            _isRead = true;
-          });
-
-          widget.onTap();
-        },
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              // Show information icon only if unread
-              if (!_isRead) ...[
-                const Icon(
-                  Icons.info_outline,
-                  color: Color(0xFFF5A623),
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-              ],
-
-              // Notice message
+              Icon(alertIcon, color: alertColor, size: 20),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  widget.notice.message,
+                  notice.text,
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF44547F),
@@ -54,10 +58,7 @@ class _NoticeCardState extends State<NoticeCard> {
                   ),
                 ),
               ),
-
               const SizedBox(width: 8),
-
-              // Right arrow
               const Icon(
                 Icons.chevron_right,
                 color: Color(0xFF3D5AFE),

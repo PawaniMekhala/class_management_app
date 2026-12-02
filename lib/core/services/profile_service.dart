@@ -346,8 +346,6 @@ class ProfileService {
   }
 
   Future<void> requestStudentPhotoChange(String filePath) async {
-    // TO DO: Connect the student photo approval API.
-    // Students must not directly replace their profile photo.
     throw UnsupportedError('Student photo approval API is not connected yet.');
   }
 }

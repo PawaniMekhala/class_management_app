@@ -1,22 +1,19 @@
 class NoticeModel {
-  final int id;
-  final String type;
-  final String message;
-  final int count;
+  final String text;
+  final String tone;
+  final String module;
 
   const NoticeModel({
-    required this.id,
-    required this.type,
-    required this.message,
-    required this.count,
+    required this.text,
+    required this.tone,
+    required this.module,
   });
 
   factory NoticeModel.fromJson(Map<String, dynamic> json) {
     return NoticeModel(
-      id: json['id'] as int,
-      type: json['type'] as String,
-      message: json['message'] as String,
-      count: json['count'] as int,
+      text: json['text']?.toString() ?? '',
+      tone: json['tone']?.toString() ?? 'normal',
+      module: json['module']?.toString() ?? '',
     );
   }
 }

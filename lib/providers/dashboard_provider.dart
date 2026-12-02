@@ -25,11 +25,14 @@ class DashboardProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      stats = await _service.getDashboardStats(instituteId);
+      final dashboardData = await _service.getDashboardData(instituteId);
 
-      notices = [];
+      stats = dashboardData.stats;
+      notices = dashboardData.notices;
 
       debugPrint('Dashboard Provider loaded successfully');
+      debugPrint('Loaded ${stats.length} dashboard groups');
+      debugPrint('Loaded ${notices.length} dashboard alerts');
     } catch (e) {
       errorMessage = 'Failed to load dashboard data.';
       debugPrint('Dashboard error: $e');

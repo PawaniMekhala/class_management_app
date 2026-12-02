@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../models/notice_model.dart';
 import '../config/api_config.dart';
 import 'token_storage_service.dart';
 
@@ -13,9 +14,10 @@ import '../../models/dashboard_stat_model.dart';
 class DashboardService {
   final TokenStorageService _tokenStorage = TokenStorageService();
 
-  Future<Map<String, List<DashboardStatModel>>> getDashboardStats(
-    int instituteId,
-  ) async {
+  Future<
+    ({Map<String, List<DashboardStatModel>> stats, List<NoticeModel> notices})
+  >
+  getDashboardData(int instituteId) async {
     try {
       final accessToken = await _tokenStorage.getAccessToken();
 
@@ -83,11 +85,24 @@ class DashboardService {
         groupedStats[group]!.add(card);
       }
 
+      final alertsJson = data['alerts'];
+
+      final List<NoticeModel> notices = [];
+
+      if (alertsJson is List) {
+        for (final item in alertsJson) {
+          if (item is Map) {
+            notices.add(NoticeModel.fromJson(Map<String, dynamic>.from(item)));
+          }
+        }
+      }
+
       debugPrint('Dashboard API loaded successfully');
       debugPrint('Number of cards: ${cardsJson.length}');
+      debugPrint('Number of alerts: ${notices.length}');
       debugPrint('Dashboard groups: ${groupedStats.keys.join(', ')}');
 
-      return groupedStats;
+      return (stats: groupedStats, notices: notices);
     } on SocketException {
       throw Exception('Unable to connect to the server.');
     } on TimeoutException {

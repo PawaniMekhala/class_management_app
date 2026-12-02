@@ -47,6 +47,15 @@ class InstituteDashboardScreen extends StatelessWidget {
     final dashboard = context.watch<DashboardProvider>();
     final today = DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now());
 
+    final sectionOrder = [
+      'Totals',
+      'Today',
+      'Attendance',
+      'Money',
+      'Tutes',
+      'Finance',
+    ];
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F5FC),
 
@@ -194,7 +203,7 @@ class InstituteDashboardScreen extends StatelessWidget {
                     (notice) => Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: NoticeCard(
-                        key: ValueKey(notice.id),
+                        key: ValueKey('${notice.module}_${notice.text}'),
                         notice: notice,
                         onTap: () {
                           // Navigate to approval screens later.
@@ -205,50 +214,66 @@ class InstituteDashboardScreen extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
-                  // Totals
-                  DashboardSection(
-                    title: 'Totals',
-                    stats: dashboard.stats['Totals'] ?? [],
-                  ),
+                  // Dynamically display dashboard sections returned by the API.
+                  ...sectionOrder
+                      .where(
+                        (section) =>
+                            dashboard.stats[section]?.isNotEmpty == true,
+                      )
+                      .map(
+                        (section) => Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: DashboardSection(
+                            title: section,
+                            stats: dashboard.stats[section]!,
+                          ),
+                        ),
+                      ),
 
-                  const SizedBox(height: 24),
-
-                  // Today
-                  DashboardSection(
-                    title: 'Today',
-                    stats: dashboard.stats['Today'] ?? [],
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Attendance
+                  // // Totals
                   // DashboardSection(
-                  //   title: 'Attendance',
-                  //   stats: dashboard.stats['Attendance'] ?? [],
+                  //   title: 'Totals',
+                  //   stats: dashboard.stats['Totals'] ?? [],
                   // ),
+
                   // const SizedBox(height: 24),
 
-                  // Money
-                  DashboardSection(
-                    title: 'Money',
-                    stats: dashboard.stats['Money'] ?? [],
-                  ),
+                  // // Today
+                  // DashboardSection(
+                  //   title: 'Today',
+                  //   stats: dashboard.stats['Today'] ?? [],
+                  // ),
 
-                  const SizedBox(height: 20),
+                  // const SizedBox(height: 24),
 
-                  // Tutes
-                  DashboardSection(
-                    title: 'Tutes',
-                    stats: dashboard.stats['Tutes'] ?? [],
-                  ),
+                  // // Attendance
+                  // // DashboardSection(
+                  // //   title: 'Attendance',
+                  // //   stats: dashboard.stats['Attendance'] ?? [],
+                  // // ),
+                  // // const SizedBox(height: 24),
 
-                  const SizedBox(height: 20),
+                  // // Money
+                  // DashboardSection(
+                  //   title: 'Money',
+                  //   stats: dashboard.stats['Money'] ?? [],
+                  // ),
+
+                  // const SizedBox(height: 20),
+
+                  // // Tutes
+                  // DashboardSection(
+                  //   title: 'Tutes',
+                  //   stats: dashboard.stats['Tutes'] ?? [],
+                  // ),
+
+                  // const SizedBox(height: 20),
 
                   // finance
-                  DashboardSection(
-                    title: 'Finance',
-                    stats: dashboard.stats['Finance'] ?? [],
-                  ),
+                  // DashboardSection(
+                  //   title: 'Finance',
+                  //   stats: dashboard.stats['Finance'] ?? [],
+                  // ),
                 ],
               ),
             ),

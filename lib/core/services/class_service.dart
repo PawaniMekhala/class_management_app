@@ -125,8 +125,6 @@ class ClassService {
   ];
 
   Future<List<InstituteClass>> getClasses(int instituteId) async {
-    // TO DO BACKEND:
-    // GET /api/institutes/{instituteId}/classes
     await Future.delayed(const Duration(milliseconds: 250));
     return _classes.where((item) => item.instituteId == instituteId).toList();
   }
@@ -201,10 +199,6 @@ class ClassService {
   }
 
   Future<InstituteClass> createClass(InstituteClass item) async {
-    // TO DO BACKEND:
-    // POST /api/institutes/{item.instituteId}/classes
-    // Backend must validate hall/teacher schedule conflicts.
-
     await Future.delayed(const Duration(milliseconds: 250));
 
     if (item.endDate != null && item.endDate!.isBefore(item.startDate)) {
@@ -252,17 +246,12 @@ class ClassService {
   }
 
   Future<InstituteClass> getClass(int instituteId, int classId) async {
-    // TO DO BACKEND:
-    // GET /api/institutes/{instituteId}/classes/{classId}
     return _classes.firstWhere(
       (item) => item.instituteId == instituteId && item.id == classId,
     );
   }
 
   Future<InstituteClass> updateClass(InstituteClass updatedClass) async {
-    // TO DO BACKEND:
-    // PUT /api/institutes/{updatedClass.instituteId}/classes/{updatedClass.id}
-
     await Future.delayed(const Duration(milliseconds: 250));
 
     // Find the existing class.
@@ -286,9 +275,6 @@ class ClassService {
     InstituteClass classItem,
     ClassStudent student,
   ) async {
-    // TO DO BACKEND:
-    // POST /api/institutes/{classItem.instituteId}/classes/{classItem.id}/enrollments
-
     // Always retrieve the latest class data.
     final currentClass = await getClass(classItem.instituteId, classItem.id);
 
