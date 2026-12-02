@@ -249,4 +249,18 @@ class ApiConfig {
 
   static const String studentReviewProfileChange =
       '${baseUrl}Student/ReviewProfileChange';
+
+  // Institute notifications
+  static const String notifications = '${baseUrl}Portal/Notifications';
+
+  static const String unreadCount = '${baseUrl}Portal/UnreadCount';
+
+  static const String markRead = '${baseUrl}Portal/MarkRead';
+
+  // Account-level notifications
+  static const String myNotifications = '${baseUrl}Portal/MyNotifications';
+
+  static const String myUnreadCount = '${baseUrl}Portal/MyUnreadCount';
+
+  static const String myMarkRead = '${baseUrl}Portal/MyMarkRead';
 }
