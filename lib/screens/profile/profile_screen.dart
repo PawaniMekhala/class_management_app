@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../auth/forgot_password_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/profile_provider.dart';
 import '../../widgets/common/profile_avatar.dart';
 import '../../widgets/common/app_bottom_nav_bar.dart';
-import '../auth/change_password_screen.dart';
+// import '../auth/change_password_screen.dart';
 import '../../core/navigation/logout_handler.dart';
 
 // import '../../core/config/api_config.dart';
@@ -363,13 +364,27 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.password_outlined,
                   title: 'Change password',
                   onTap: () {
+                    final username = context
+                        .read<ProfileProvider>()
+                        .profile
+                        ?.username;
+
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const ChangePasswordScreen(),
+                        builder: (_) =>
+                            ForgotPasswordScreen(initialUsername: username),
                       ),
                     );
                   },
+                  // onTap: () {
+                  //   Navigator.push(
+                  //     context,
+                  //     MaterialPageRoute(
+                  //       builder: (_) => const ForgotPasswordScreen(),
+                  //     ),
+                  //   );
+                  // },
                 ),
 
                 const Divider(color: AppColors.profileDivider),
