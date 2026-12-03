@@ -29,6 +29,7 @@ class _TeachersScreenState extends State<TeachersScreen>
   final TextEditingController _searchController = TextEditingController();
 
   late final TabController _tabController;
+  static const bool _showTeacherLeaveTab = false;
 
   @override
   void initState() {
@@ -40,7 +41,12 @@ class _TeachersScreenState extends State<TeachersScreen>
       );
     });
 
-    _tabController = TabController(length: 2, vsync: this);
+    // _tabController = TabController(length: 2, vsync: this);
+
+    _tabController = TabController(
+      length: _showTeacherLeaveTab ? 2 : 1,
+      vsync: this,
+    );
 
     _tabController.addListener(() {
       if (mounted) setState(() {});
@@ -373,7 +379,7 @@ class _TeachersScreenState extends State<TeachersScreen>
           ),
           tabs: const [
             Tab(text: 'Teachers'),
-            Tab(text: 'Teacher Leave'),
+            if (_showTeacherLeaveTab) Tab(text: 'Teacher Leave'),
           ],
         ),
       ),
@@ -384,7 +390,11 @@ class _TeachersScreenState extends State<TeachersScreen>
             )
           : TabBarView(
               controller: _tabController,
-              children: [_buildTeachersTab(), const TeacherLeaveTab()],
+              // children: [_buildTeachersTab(), const TeacherLeaveTab()],
+              children: [
+                _buildTeachersTab(),
+                if (_showTeacherLeaveTab) const TeacherLeaveTab(),
+              ],
             ),
 
       floatingActionButton:
