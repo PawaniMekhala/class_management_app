@@ -16,6 +16,19 @@ import 'modules_screen.dart';
 import '../../providers/profile_provider.dart';
 import '../profile/profile_screen.dart';
 
+import '../../providers/student_provider.dart';
+import '../../providers/class_provider.dart';
+import '../../providers/enrollment_provider.dart';
+import '../../providers/attendance_provider.dart';
+import '../../providers/payment_provider.dart';
+import '../../providers/outstanding_provider.dart';
+import '../../providers/refund_provider.dart';
+import '../../providers/tute_provider.dart';
+
+import '../attendance/attendance_screen.dart';
+import '../payments/payments_screen.dart';
+import '../tutes/tutes_screen.dart';
+
 class InstituteDashboardScreen extends StatelessWidget {
   final InstituteModel institute;
   final String userName;
@@ -194,6 +207,203 @@ class InstituteDashboardScreen extends StatelessWidget {
                       fontSize: 12,
                       color: Color(0xFF75809C),
                     ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Dashboard quick access buttons
+                  Builder(
+                    builder: (context) {
+                      final instituteProvider = context
+                          .read<SelectedInstituteProvider>();
+
+                      final canViewAttendance = instituteProvider.canViewModule(
+                        'Attendance',
+                      );
+                      final canViewPayments = instituteProvider.canViewModule(
+                        'Payments',
+                      );
+                      final canViewTutes = instituteProvider.canViewModule(
+                        'Materials',
+                      );
+
+                      final shortcuts = [
+                        if (canViewAttendance)
+                          {
+                            'title': 'Attendance',
+                            'icon': Icons.fact_check_outlined,
+                            'color': const Color(0xFF4F6BED),
+                            'onTap': () {
+                              final provider = context
+                                  .read<SelectedInstituteProvider>();
+
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => MultiProvider(
+                                    providers: [
+                                      ChangeNotifierProvider<
+                                        SelectedInstituteProvider
+                                      >.value(value: provider),
+                                      ChangeNotifierProvider<StudentProvider>(
+                                        create: (_) => StudentProvider(),
+                                      ),
+                                      ChangeNotifierProvider<ClassProvider>(
+                                        create: (_) => ClassProvider(),
+                                      ),
+                                      ChangeNotifierProvider<
+                                        EnrollmentProvider
+                                      >(create: (_) => EnrollmentProvider()),
+                                      ChangeNotifierProvider<
+                                        AttendanceProvider
+                                      >(create: (_) => AttendanceProvider()),
+                                    ],
+                                    child: const AttendanceScreen(),
+                                  ),
+                                ),
+                              );
+                            },
+                          },
+                        if (canViewPayments)
+                          {
+                            'title': 'Payments',
+                            'icon': Icons.payments_outlined,
+                            'color': const Color(0xFF16A085),
+                            'onTap': () {
+                              final provider = context
+                                  .read<SelectedInstituteProvider>();
+
+                              final instituteId = provider.selectedInstituteId;
+
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => MultiProvider(
+                                    providers: [
+                                      ChangeNotifierProvider<
+                                        SelectedInstituteProvider
+                                      >.value(value: provider),
+                                      ChangeNotifierProvider<PaymentProvider>(
+                                        create: (_) => PaymentProvider(),
+                                      ),
+                                      ChangeNotifierProvider<
+                                        OutstandingProvider
+                                      >(create: (_) => OutstandingProvider()),
+                                      ChangeNotifierProvider<RefundProvider>(
+                                        create: (_) => RefundProvider(),
+                                      ),
+                                    ],
+                                    child: PaymentsScreen(
+                                      instituteId: instituteId,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          },
+                        if (canViewTutes)
+                          {
+                            'title': 'Tutes',
+                            'icon': Icons.menu_book_outlined,
+                            'color': const Color(0xFFE59A35),
+                            'onTap': () {
+                              final instituteProvider = context
+                                  .read<SelectedInstituteProvider>();
+
+                              final profileProvider = context
+                                  .read<ProfileProvider>();
+
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => MultiProvider(
+                                    providers: [
+                                      ChangeNotifierProvider<
+                                        SelectedInstituteProvider
+                                      >.value(value: instituteProvider),
+                                      ChangeNotifierProvider<
+                                        ProfileProvider
+                                      >.value(value: profileProvider),
+                                      ChangeNotifierProvider<TuteProvider>(
+                                        create: (_) => TuteProvider(),
+                                      ),
+                                      ChangeNotifierProvider<ClassProvider>(
+                                        create: (_) => ClassProvider(),
+                                      ),
+                                      ChangeNotifierProvider<
+                                        EnrollmentProvider
+                                      >(create: (_) => EnrollmentProvider()),
+                                      ChangeNotifierProvider<
+                                        AttendanceProvider
+                                      >(create: (_) => AttendanceProvider()),
+                                      ChangeNotifierProvider<StudentProvider>(
+                                        create: (_) => StudentProvider(),
+                                      ),
+                                    ],
+                                    child: const TutesScreen(),
+                                  ),
+                                ),
+                              );
+                            },
+                          },
+                      ];
+
+                      if (shortcuts.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return Row(
+                        children: shortcuts.map((shortcut) {
+                          final color = shortcut['color'] as Color;
+
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: shortcut['onTap'] as VoidCallback,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.04,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        shortcut['icon'] as IconData,
+                                        color: color,
+                                        size: 27,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        shortcut['title'] as String,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF293B78),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 20),
