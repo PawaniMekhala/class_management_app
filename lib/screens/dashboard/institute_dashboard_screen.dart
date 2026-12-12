@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-
+import '../contact_us_screen.dart';
 import '../../models/institute_model.dart';
 import '../../providers/dashboard_provider.dart';
 import '../../widgets/cards/notice_card.dart';
@@ -87,6 +87,22 @@ class InstituteDashboardScreen extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          // Contact Us
+          IconButton(
+            tooltip: 'Contact Us',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ContactUsScreen()),
+              );
+            },
+            icon: const Icon(
+              Icons.support_agent_outlined,
+              color: AppColors.authHeading,
+            ),
+          ),
+
+          // Notifications
           Consumer<NotificationProvider>(
             builder: (context, notifications, child) {
               return Stack(

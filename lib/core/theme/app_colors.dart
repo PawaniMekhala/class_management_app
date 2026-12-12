@@ -4,10 +4,7 @@ class AppColors {
   AppColors._();
 
   static const Color primary = Color(0xFF3D5AFE);
-  static const Color secondary = Color(0xFF2196F3);
 
-  static const Color primaryDark = Color(0xFF64B5F6);
-  static const Color primaryLight = Color(0xFF11A2AB);
   static const Color accent = Color(0xFF6DC775);
 
   static const Color background = Color(0xFFF4F8F7);
@@ -21,17 +18,6 @@ class AppColors {
   static const Color error = Color(0xFFEF4444);
   static const Color success = Color(0xFF2E9E5B);
   static const Color warning = Color(0xFFF59E0B);
-
-  static const LinearGradient brandGradient = LinearGradient(
-    colors: [
-      Color(0xFF0F7A8D),
-      Color(0xFF11A2AB),
-      Color(0xFF3EB393),
-      Color(0xFF6DC775),
-    ],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
 
   static const Color authBackground = Color(0xFFF4F5FC);
   static const Color authFieldBackground = Color(0xFFFFFFFF);
