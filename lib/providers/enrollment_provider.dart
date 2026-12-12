@@ -11,6 +11,13 @@ class EnrollmentProvider extends ChangeNotifier {
 
   EnrollmentModel? get selectedEnrollment => _selectedEnrollment;
 
+  List<EnrollmentModel> _studentEnrollments = [];
+
+  List<EnrollmentModel> get studentEnrollments => _studentEnrollments;
+
+  bool isStudentEnrollmentsLoading = false;
+  String? studentEnrollmentsError;
+
   bool isDetailsLoading = false;
   String? detailsError;
 
@@ -84,6 +91,32 @@ class EnrollmentProvider extends ChangeNotifier {
         isLoading = false;
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> loadStudentEnrollments({
+    required int instituteId,
+    required String studentId,
+  }) async {
+    isStudentEnrollmentsLoading = true;
+    studentEnrollmentsError = null;
+    _studentEnrollments = [];
+
+    notifyListeners();
+
+    try {
+      final result = await _service.getEnrollments(
+        instituteId,
+        studentId: studentId,
+      );
+
+      _studentEnrollments = result;
+    } catch (e) {
+      studentEnrollmentsError = 'Unable to load student enrollments.';
+      debugPrint('Load student enrollments error: $e');
+    } finally {
+      isStudentEnrollmentsLoading = false;
+      notifyListeners();
     }
   }
 

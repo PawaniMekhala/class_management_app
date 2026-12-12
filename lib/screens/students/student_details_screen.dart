@@ -12,6 +12,7 @@ import '../../providers/selected_institute_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/student_detail_model.dart';
 import '../../models/student_model.dart';
+import '../../models/enrollment_model.dart';
 import '../../providers/student_detail_provider.dart';
 import '../../widgets/cards/student_enrolled_class_tile.dart';
 import '../../widgets/cards/student_qr_card.dart';
@@ -19,6 +20,7 @@ import '../../providers/enrollment_provider.dart';
 import '../enrollment/enroll_student_screen.dart';
 import 'edit_student_profile_screen.dart';
 import '../../widgets/dialogs/manage_student_status_dialog.dart';
+import '../enrollment/enrollment_details_screen.dart';
 
 class StudentDetailsScreen extends StatelessWidget {
   final StudentModel student;
@@ -40,13 +42,24 @@ class StudentDetailsScreen extends StatelessWidget {
       );
     }
 
-    return ChangeNotifierProvider(
-      create: (_) => StudentDetailProvider()
-        ..loadStudent(
-          instituteId: instituteId,
-          localId: student.id,
-          studentId: studentUuid,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => StudentDetailProvider()
+            ..loadStudent(
+              instituteId: instituteId,
+              localId: student.id,
+              studentId: studentUuid,
+            ),
         ),
+        ChangeNotifierProvider(
+          create: (_) => EnrollmentProvider()
+            ..loadStudentEnrollments(
+              instituteId: instituteId,
+              studentId: studentUuid,
+            ),
+        ),
+      ],
       child: const _StudentDetailsView(),
     );
   }
@@ -200,10 +213,44 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
     );
   }
 
+  Future<void> _openEnrollmentDetails(EnrollmentModel enrollment) async {
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
+    if (!selectedInstituteProvider.canViewModule('Enrollment')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You do not have permission to view enrollment details.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final enrollmentProvider = context.read<EnrollmentProvider>();
+
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<EnrollmentProvider>.value(
+              value: enrollmentProvider,
+            ),
+            ChangeNotifierProvider<SelectedInstituteProvider>.value(
+              value: selectedInstituteProvider,
+            ),
+          ],
+          child: EnrollmentDetailsScreen(enrollmentId: enrollment.id),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openClassEnrollment(StudentDetailModel student) async {
-    if (!context.read<SelectedInstituteProvider>().canCreateModule(
-      'Enrollment',
-    )) {
+    final selectedInstituteProvider = context.read<SelectedInstituteProvider>();
+
+    if (!selectedInstituteProvider.canCreateModule('Enrollment')) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('You do not have permission to enroll students.'),
@@ -211,14 +258,22 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
       );
       return;
     }
+
     final enrollmentProvider = EnrollmentProvider();
 
     try {
       final enrolled = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (_) => ChangeNotifierProvider<EnrollmentProvider>.value(
-            value: enrollmentProvider,
+          builder: (_) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider<EnrollmentProvider>.value(
+                value: enrollmentProvider,
+              ),
+              ChangeNotifierProvider<SelectedInstituteProvider>.value(
+                value: selectedInstituteProvider,
+              ),
+            ],
             child: EnrollStudentScreen(
               instituteId: student.instituteId,
               studentId: student.id,
@@ -230,11 +285,15 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
       if (!mounted) return;
 
       if (enrolled == true) {
-        final detailProvider = context.read<StudentDetailProvider>();
-
-        await detailProvider.loadStudent(
+        await context.read<StudentDetailProvider>().loadStudent(
           instituteId: student.instituteId,
           localId: student.id,
+          studentId: student.studentUuid,
+        );
+        if (!mounted) return;
+
+        await context.read<EnrollmentProvider>().loadStudentEnrollments(
+          instituteId: student.instituteId,
           studentId: student.studentUuid,
         );
 
@@ -425,6 +484,7 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
     StudentDetailModel student, {
     required bool canCreateEnrollment,
   }) {
+    final enrollmentProvider = context.watch<EnrollmentProvider>();
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
       child: Column(
@@ -532,8 +592,7 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             children: [
               Expanded(
                 child: Text(
-                  // 'Classes (${student.classes.length})',
-                  'Classes',
+                  'Classes (${enrollmentProvider.studentEnrollments.length})',
                   style: const TextStyle(
                     color: AppColors.authHeading,
                     fontSize: 12,
@@ -541,7 +600,6 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
                   ),
                 ),
               ),
-
               TextButton.icon(
                 onPressed: () => _openClassEnrollment(student),
                 icon: const Icon(Icons.person_add_alt_1, size: 16),
@@ -551,19 +609,45 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
             ],
           ),
 
-          if (student.classes.isEmpty)
+          if (enrollmentProvider.isStudentEnrollmentsLoading)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (enrollmentProvider.studentEnrollmentsError != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Text(
+                    enrollmentProvider.studentEnrollmentsError!,
+                    style: const TextStyle(fontSize: 11, color: Colors.red),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      enrollmentProvider.loadStudentEnrollments(
+                        instituteId: student.instituteId,
+                        studentId: student.studentUuid,
+                      );
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          else if (enrollmentProvider.studentEnrollments.isEmpty)
             const Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'Enrolled classes are not loaded yet.',
+                'This student is not enrolled in any classes.',
                 style: TextStyle(fontSize: 11, color: AppColors.authIcon),
               ),
             )
           else
-            ...student.classes.map(
-              (enrolledClass) => StudentEnrolledClassTile(
-                enrolledClass: enrolledClass,
-                onTap: () {},
+            ...enrollmentProvider.studentEnrollments.map(
+              (enrollment) => StudentEnrolledClassTile.fromEnrollment(
+                enrollment: enrollment,
+                onTap: () => _openEnrollmentDetails(enrollment),
               ),
             ),
         ],
