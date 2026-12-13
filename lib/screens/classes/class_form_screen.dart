@@ -529,11 +529,16 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: selectedHallId,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Hall'),
                     items: activeHalls.map((hall) {
                       return DropdownMenuItem<String>(
                         value: hall.id,
-                        child: Text(hall.name),
+                        child: Text(
+                          hall.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       );
                     }).toList(),
                     onChanged: (value) {

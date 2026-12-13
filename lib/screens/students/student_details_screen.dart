@@ -308,6 +308,108 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
     }
   }
 
+  //   Future<void> _downloadQrCard(StudentDetailModel student) async {
+  //     if (_isSharing) return;
+
+  //     if (student.qrValue.trim().isEmpty) {
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         const SnackBar(content: Text('QR code is not available.')),
+  //       );
+  //       return;
+  //     }
+
+  //     setState(() => _isSharing = true);
+
+  //     try {
+  //       // Generate a QR image
+  //       // final qrPainter = QrPainter(
+  //       //   data: student.qrValue,
+  //       //   version: QrVersions.auto,
+  //       //   errorCorrectionLevel: QrErrorCorrectLevel.M,
+  //       //   // color: Colors.black,
+  //       //   // emptyColor: Colors.white,
+  //       //   eyeStyle: const QrEyeStyle(
+  //       //     eyeShape: QrEyeShape.square,
+  //       //     color: Colors.black,
+  //       //   ),
+  //       //   dataModuleStyle: const QrDataModuleStyle(
+  //       //     dataModuleShape: QrDataModuleShape.square,
+  //       //     color: Colors.black,
+  //       //   ),
+  //       // );
+
+  // // Capture the complete StudentQrCard widget.
+  // final Uint8List? capturedImage =
+  //     await _screenshotController.capture(
+  //   pixelRatio: 3.0,
+  // );
+
+  // if (capturedImage == null) {
+  //   throw Exception('Failed to capture student QR card.');
+  // }
+
+  // final Uint8List bytes = capturedImage;
+
+  //       // Create a high-resolution QR PNG with a white border.
+  //       // final ui.Image qrImage = await qrPainter.toImage(1024);
+
+  //       // final byteData = await qrImage.toByteData(format: ui.ImageByteFormat.png);
+
+  //       // qrImage.dispose();
+
+  //       // if (byteData == null) {
+  //       //   throw Exception('Failed to generate QR image.');
+  //       // }
+
+  //       // final Uint8List bytes = byteData.buffer.asUint8List();
+
+  //       // Create a safe file name.
+  //       final safeCode = student.studentCode.replaceAll(
+  //         RegExp(r'[^a-zA-Z0-9_-]'),
+  //         '_',
+  //       );
+
+  //       // Download only the QR code.
+  //       // await FileSaver.instance.saveFile(
+  //       //   name: 'student_qr_$safeCode',
+  //       //   bytes: bytes,
+  //       //   fileExtension: 'png',
+  //       //   mimeType: MimeType.png,
+  //       // );
+  //       final savedUri = await FileSaver.instance.saveToDownloads(
+  //         name: 'student_qr_$safeCode',
+  //         bytes: bytes,
+  //         fileExtension: 'png',
+  //         mimeType: MimeType.png,
+  //       );
+
+  //       if (savedUri == null || savedUri.isEmpty) {
+  //         throw Exception('Failed to save QR code to Downloads.');
+  //       }
+
+  //       if (!mounted) return;
+
+  //       await _showQrDownloadDialog(
+  //         isSuccess: true,
+  //         message: 'Student QR code saved successfully in your Downloads folder.',
+  //       );
+  //     } catch (e, stackTrace) {
+  //       debugPrint('QR download error: $e');
+  //       debugPrintStack(stackTrace: stackTrace);
+
+  //       if (!mounted) return;
+
+  //       await _showQrDownloadDialog(
+  //         isSuccess: false,
+  //         message: 'Unable to download the QR code. Please try again.',
+  //       );
+  //     } finally {
+  //       if (mounted) {
+  //         setState(() => _isSharing = false);
+  //       }
+  //     }
+  //   }
+
   Future<void> _downloadQrCard(StudentDetailModel student) async {
     if (_isSharing) return;
 
@@ -321,13 +423,11 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
     setState(() => _isSharing = true);
 
     try {
-      // Generate a QR image
+      // Generate QR code with black modules.
       final qrPainter = QrPainter(
         data: student.qrValue,
         version: QrVersions.auto,
         errorCorrectionLevel: QrErrorCorrectLevel.M,
-        // color: Colors.black,
-        // emptyColor: Colors.white,
         eyeStyle: const QrEyeStyle(
           eyeShape: QrEyeShape.square,
           color: Colors.black,
@@ -338,8 +438,8 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
         ),
       );
 
-      // Create a high-resolution QR PNG with a white border.
-      final ui.Image qrImage = await qrPainter.toImage(1024);
+      // Generate high-resolution QR.
+      final ui.Image qrImage = await qrPainter.toImage(900);
 
       final byteData = await qrImage.toByteData(format: ui.ImageByteFormat.png);
 
@@ -349,27 +449,79 @@ class _StudentDetailsViewState extends State<_StudentDetailsView> {
         throw Exception('Failed to generate QR image.');
       }
 
-      final Uint8List bytes = byteData.buffer.asUint8List();
+      // Original QR image.
+      final Uint8List qrBytes = byteData.buffer.asUint8List();
 
-      // Create a safe file name.
+      // Add a white border around the QR image.
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+
+      const double padding = 100;
+      const double qrSize = 900;
+      const double totalSize = qrSize + (padding * 2);
+
+      final backgroundPaint = Paint()..color = Colors.white;
+
+      final borderPaint = Paint()
+        ..color = const Color(0xFFE5EAF0)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4;
+
+      final rect = Rect.fromLTWH(0, 0, totalSize, totalSize);
+
+      final cardRect = RRect.fromRectAndRadius(rect, const Radius.circular(45));
+
+      canvas.drawRRect(cardRect, backgroundPaint);
+      canvas.drawRRect(cardRect, borderPaint);
+
+      final codec = await ui.instantiateImageCodec(qrBytes);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+
+      canvas.drawImage(image, const Offset(padding, padding), Paint());
+
+      image.dispose();
+      codec.dispose();
+
+      final picture = recorder.endRecording();
+      final finalImage = await picture.toImage(
+        totalSize.toInt(),
+        totalSize.toInt(),
+      );
+
+      final finalData = await finalImage.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+
+      finalImage.dispose();
+
+      if (finalData == null) {
+        throw Exception('Failed to create bordered QR image.');
+      }
+
+      final Uint8List bytes = finalData.buffer.asUint8List();
+
       final safeCode = student.studentCode.replaceAll(
         RegExp(r'[^a-zA-Z0-9_-]'),
         '_',
       );
 
-      // Download only the QR code.
-      await FileSaver.instance.saveFile(
+      final savedUri = await FileSaver.instance.saveToDownloads(
         name: 'student_qr_$safeCode',
         bytes: bytes,
         fileExtension: 'png',
         mimeType: MimeType.png,
       );
 
+      if (savedUri == null || savedUri.isEmpty) {
+        throw Exception('Failed to save QR code.');
+      }
+
       if (!mounted) return;
 
       await _showQrDownloadDialog(
         isSuccess: true,
-        message: 'Student QR code has been downloaded successfully.',
+        message: 'Student QR code saved successfully in your Downloads folder.',
       );
     } catch (e, stackTrace) {
       debugPrint('QR download error: $e');

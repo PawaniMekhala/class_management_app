@@ -1164,7 +1164,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     final canDeleteClasses = permissions.canDeleteModule('Classes');
     final canEnrollStudents = permissions.canCreateModule('Enrollment');
     final detailProvider = context.watch<ClassDetailProvider>();
-
+    final enrolledStudents = detailProvider.enrollments
+        .where((e) => e.status.trim().toLowerCase() == 'enrolled')
+        .toList();
     final apiClass = detailProvider.classDetail;
 
     debugPrint("DETAIL PROVIDER DATA: ${detailProvider.classDetail?.name}");
@@ -1265,7 +1267,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 const SizedBox(height: 10),
 
                 Text(
-                  '${apiClass?.enrolledCount ?? detailProvider.enrolledCount} / '
+                  '${detailProvider.enrolledCount} / '
                   '${apiClass?.maxStudents ?? _currentClass.maxStudents} students',
                   style: const TextStyle(fontSize: 12),
                 ),
@@ -1276,8 +1278,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   value:
                       (apiClass?.maxStudents ?? _currentClass.maxStudents) == 0
                       ? 0
-                      : ((apiClass?.enrolledCount ??
-                                    detailProvider.enrolledCount) /
+                      : (detailProvider.enrolledCount /
                                 (apiClass?.maxStudents ??
                                     _currentClass.maxStudents))
                             .clamp(0.0, 1.0),
@@ -1324,13 +1325,13 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
               'Unable to load students: ${detailProvider.enrollmentError}',
               style: const TextStyle(color: Colors.red, fontSize: 12),
             )
-          else if (detailProvider.enrollments.isEmpty)
+          else if (enrolledStudents.isEmpty)
             const Text(
-              'No enrollment records found.',
+              'No enrolled students found.',
               style: TextStyle(fontSize: 12, color: AppColors.authIcon),
             )
           else
-            for (final enrollment in detailProvider.enrollments)
+            for (final enrollment in enrolledStudents)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(

@@ -61,12 +61,34 @@ class ClassDetailProvider extends ChangeNotifier {
         classId: classId,
       );
 
-      debugPrint("CLASS ENROLLMENTS LOADED: ${enrollments.length}");
-      debugPrint("CURRENTLY ENROLLED: $enrolledCount");
-    } catch (e) {
+      // Filter only enrolled students.
+      final enrolledStudents = enrollments
+          .where((e) => e.status.trim().toLowerCase() == 'enrolled')
+          .toList();
+
+      debugPrint('');
+      debugPrint('========== CLASS ENROLLMENT SUMMARY ==========');
+      debugPrint('Class ID: $classId');
+      debugPrint('Total enrollment records: ${enrollments.length}');
+      debugPrint('Total enrolled students: ${enrolledStudents.length}');
+      debugPrint('==============================================');
+
+      for (int i = 0; i < enrolledStudents.length; i++) {
+        final student = enrolledStudents[i];
+
+        debugPrint(
+          '${i + 1}. Student Name: ${student.studentName} | '
+          'Student ID: ${student.studentId}',
+        );
+      }
+
+      debugPrint('========== END OF STUDENT LIST ===============');
+      debugPrint('');
+    } catch (e, stackTrace) {
       enrollmentError = e.toString();
 
       debugPrint("CLASS ENROLLMENT ERROR: $e");
+      debugPrintStack(stackTrace: stackTrace);
     }
 
     isEnrollmentsLoading = false;
