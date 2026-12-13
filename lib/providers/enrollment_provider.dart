@@ -179,12 +179,28 @@ class EnrollmentProvider extends ChangeNotifier {
       reason: reason,
     );
 
+    // Update the enrollment list.
     final index = _records.indexWhere((r) => r.id == updated.id);
 
     if (index != -1) {
       _records[index] = updated;
-      notifyListeners();
     }
+
+    // Update the currently opened enrollment details.
+    if (_selectedEnrollment?.id == updated.id) {
+      _selectedEnrollment = updated;
+    }
+
+    // Update student enrollment records if present.
+    final studentIndex = _studentEnrollments.indexWhere(
+      (r) => r.id == updated.id,
+    );
+
+    if (studentIndex != -1) {
+      _studentEnrollments[studentIndex] = updated;
+    }
+
+    notifyListeners();
   }
 
   Future<void> _refreshRecords() async {

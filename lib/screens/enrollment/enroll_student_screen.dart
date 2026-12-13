@@ -7,7 +7,7 @@ import '../../core/services/student_service.dart';
 import '../../core/services/class_api_service.dart';
 import '../../core/services/payment_plan_service.dart';
 import '../../models/student_model.dart';
-import '../../models/class_model.dart';
+import '../../models/class_api_model.dart';
 import '../../models/academic_payment_plan_model.dart';
 import '../../providers/enrollment_provider.dart';
 import '../../widgets/buttons/primary_button.dart';
@@ -35,12 +35,12 @@ class EnrollStudentScreen extends StatefulWidget {
 
 class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   StudentModel? _student;
-  InstituteClass? _selectedClass;
+  ClassApiModel? _selectedClass;
   AcademicPaymentPlanModel? _selectedPaymentPlan;
 
   List<AcademicPaymentPlanModel> _availablePaymentPlans = [];
   List<StudentModel> _students = [];
-  List<InstituteClass> _classes = [];
+  List<ClassApiModel> _classes = [];
 
   bool _loading = true;
 
@@ -61,7 +61,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     }
     try {
       final students = await StudentService().getStudents(widget.instituteId);
-      final classes = await ClassApiService().getClasses();
+      final classes = await ClassApiService().getApiClasses();
       final paymentPlans = await PaymentPlanService().getAcademicPaymentPlans();
 
       if (!mounted) return;
@@ -79,17 +79,9 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
             }
           }
         }
-
         if (widget.apiClassId != null) {
           for (final item in classes) {
-            if (item.apiId == widget.apiClassId) {
-              _selectedClass = item;
-              break;
-            }
-          }
-        } else if (widget.classId != null) {
-          for (final item in classes) {
-            if (item.id == widget.classId) {
+            if (item.id == widget.apiClassId) {
               _selectedClass = item;
               break;
             }
@@ -221,7 +213,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
   }
 
   Future<void> _chooseClass() async {
-    final chosen = await showModalBottomSheet<InstituteClass>(
+    final chosen = await showModalBottomSheet<ClassApiModel>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
@@ -252,7 +244,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                   ListTile(
                     title: Text(item.name),
                     subtitle: Text(
-                      '${item.code} · ${item.grade} · '
+                      '${item.classCode} · ${item.gradeName} · '
                       '${item.enrolledCount}/${item.maxStudents} students',
                     ),
                     onTap: () => Navigator.pop(sheetContext, item),
@@ -368,7 +360,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
     }
 
     final studentGuid = student.studentId?.trim();
-    final classGuid = selectedClass.apiId?.trim();
+    final classGuid = selectedClass.id.trim();
 
     if (studentGuid == null || studentGuid.isEmpty) {
       await AppMessageDialog.show(
@@ -380,7 +372,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
       return;
     }
 
-    if (classGuid == null || classGuid.isEmpty) {
+    if (classGuid.isEmpty) {
       await AppMessageDialog.show(
         context,
         title: 'Invalid Class',
@@ -473,14 +465,13 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
         _student != null &&
         _selectedClass != null &&
         _student!.grade.trim().toLowerCase() !=
-            _selectedClass!.grade.trim().toLowerCase();
+            _selectedClass!.gradeName.trim().toLowerCase();
 
     final hasStudentGuid =
         _student?.studentId != null && _student!.studentId!.trim().isNotEmpty;
 
     final hasClassGuid =
-        _selectedClass?.apiId != null &&
-        _selectedClass!.apiId!.trim().isNotEmpty;
+        _selectedClass != null && _selectedClass!.id.trim().isNotEmpty;
 
     final canEnroll =
         _student != null &&
@@ -557,7 +548,7 @@ class _EnrollStudentScreenState extends State<EnrollStudentScreen> {
                             if (gradeMismatch)
                               Text(
                                 'Grade warning: The class is for '
-                                '${_selectedClass!.grade}; the student '
+                                '${_selectedClass!.gradeName}; the student '
                                 'is in ${_student!.grade}.',
                                 style: const TextStyle(fontSize: 11),
                               ),
