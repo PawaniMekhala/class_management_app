@@ -229,66 +229,11 @@ class _OutstandingTabState extends State<OutstandingTab> {
       );
       return;
     }
-    final reasonController = TextEditingController();
 
     final reason = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Waive Fee'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Student: ${item.studentName}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Fee: ${item.description}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Outstanding: Rs. ${_money(item.balance)}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: reasonController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for waiving',
-                  hintText: 'Enter the approval or waiver reason',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final value = reasonController.text.trim();
-                if (value.isNotEmpty) {
-                  Navigator.pop(dialogContext, value);
-                }
-              },
-              child: const Text('Waive Fee'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => _WaiveFeeDialog(item: item, moneyFormatter: _money),
     );
-
-    reasonController.dispose();
 
     if (reason == null || reason.isEmpty || !mounted) return;
 
@@ -493,6 +438,81 @@ class _OutstandingTabState extends State<OutstandingTab> {
           ),
         );
       },
+    );
+  }
+}
+
+class _WaiveFeeDialog extends StatefulWidget {
+  final PaymentOutstandingItem item;
+  final String Function(double) moneyFormatter;
+
+  const _WaiveFeeDialog({required this.item, required this.moneyFormatter});
+
+  @override
+  State<_WaiveFeeDialog> createState() => _WaiveFeeDialogState();
+}
+
+class _WaiveFeeDialogState extends State<_WaiveFeeDialog> {
+  final TextEditingController _reasonController = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+
+    return AlertDialog(
+      title: const Text('Waive Fee'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Student: ${item.studentName}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Fee: ${item.description}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Outstanding: Rs. ${widget.moneyFormatter(item.balance)}',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _reasonController,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Reason for waiving',
+              hintText: 'Enter the approval or waiver reason',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final value = _reasonController.text.trim();
+
+            if (value.isNotEmpty) {
+              Navigator.pop(context, value);
+            }
+          },
+          child: const Text('Waive Fee'),
+        ),
+      ],
     );
   }
 }

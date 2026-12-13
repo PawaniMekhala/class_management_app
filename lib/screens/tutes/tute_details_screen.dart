@@ -6,6 +6,8 @@ import '../../providers/selected_institute_provider.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../widgets/buttons/primary_button.dart';
+
 import 'package:file_saver/file_saver.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -105,7 +107,11 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
 
     // Return directly to the main Tutes screen after a successful edit.
     if (!mounted) return;
-    Navigator.pop(context, true);
+    Navigator.pop(context, {
+      'action': 'edited',
+      'success': true,
+      'message': 'Tute updated successfully.',
+    });
   }
 
   Future<void> _deleteTute() async {
@@ -155,7 +161,11 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop(context, {
+        'action': 'deleted',
+        'success': true,
+        'message': 'Tute deleted successfully.',
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -463,18 +473,18 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _isFileBusy
-                                    ? null
-                                    : () => _handleTuteFile(openFile: true),
-                                icon: const Icon(
-                                  Icons.visibility_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('View file'),
-                              ),
-                            ),
+                            // Expanded(
+                            //   child: OutlinedButton.icon(
+                            //     onPressed: _isFileBusy
+                            //         ? null
+                            //         : () => _handleTuteFile(openFile: true),
+                            //     icon: const Icon(
+                            //       Icons.visibility_outlined,
+                            //       size: 18,
+                            //     ),
+                            //     label: const Text('View file'),
+                            //   ),
+                            // ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: OutlinedButton.icon(
@@ -536,20 +546,11 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
 
                 if (canCreate) ...[
                   const SizedBox(height: 22),
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      onPressed: _isDeleting ? null : _openBulkDistribution,
-                      icon: const Icon(Icons.groups_outlined),
-                      label: const Text('Bulk Distribute'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
+
+                  PrimaryButton(
+                    text: 'Bulk Distribute',
+                    icon: Icons.groups_outlined,
+                    onPressed: _isDeleting ? null : _openBulkDistribution,
                   ),
                 ],
               ],

@@ -55,25 +55,84 @@ class SelectedInstituteProvider extends ChangeNotifier {
     return false;
   }
 
+  // bool canViewModule(String moduleName) {
+  //   return _hasPermission(moduleName, (p) => p.canView);
+  // }
+
   bool canViewModule(String moduleName) {
+    if (selectedInstitute.roleCode?.toUpperCase() == 'OWNER' ||
+        selectedInstitute.accessType?.toLowerCase() == 'owner') {
+      if (moduleName.toLowerCase() == 'expenses' ||
+          moduleName.toLowerCase() == 'expense categories') {
+        return true;
+      }
+    }
+
     return _hasPermission(moduleName, (p) => p.canView);
   }
 
+  // bool canCreateModule(String moduleName) {
+  //   return _hasPermission(moduleName, (p) => p.canCreate);
+  // }
+
   bool canCreateModule(String moduleName) {
+    if (selectedInstitute.roleCode?.toUpperCase() == 'OWNER' ||
+        selectedInstitute.accessType?.toLowerCase() == 'owner') {
+      if (moduleName.toLowerCase() == 'expenses' ||
+          moduleName.toLowerCase() == 'expense categories') {
+        return true;
+      }
+    }
+
     return _hasPermission(moduleName, (p) => p.canCreate);
   }
 
   bool canEditModule(String moduleName) {
+    if (selectedInstitute.roleCode?.toUpperCase() == 'OWNER' ||
+        selectedInstitute.accessType?.toLowerCase() == 'owner') {
+      if (moduleName.toLowerCase() == 'expenses' ||
+          moduleName.toLowerCase() == 'expense categories') {
+        return true;
+      }
+    }
+
     return _hasPermission(moduleName, (p) => p.canEdit);
   }
 
   bool canDeleteModule(String moduleName) {
+    if (selectedInstitute.roleCode?.toUpperCase() == 'OWNER' ||
+        selectedInstitute.accessType?.toLowerCase() == 'owner') {
+      if (moduleName.toLowerCase() == 'expenses' ||
+          moduleName.toLowerCase() == 'expense categories') {
+        return true;
+      }
+    }
+
     return _hasPermission(moduleName, (p) => p.canDelete);
   }
 
   bool canApproveModule(String moduleName) {
+    if (selectedInstitute.roleCode?.toUpperCase() == 'OWNER' ||
+        selectedInstitute.accessType?.toLowerCase() == 'owner') {
+      if (moduleName.toLowerCase() == 'expenses' ||
+          moduleName.toLowerCase() == 'expense categories') {
+        return true;
+      }
+    }
     return _hasPermission(moduleName, (p) => p.canApprove);
   }
+
+  // bool canEditModule(String moduleName) {
+  //   return _hasPermission(moduleName, (p) => p.canEdit);
+  // }
+
+  // bool canDeleteModule(String moduleName) {
+  //   return _hasPermission(moduleName, (p) => p.canDelete);
+  // }
+
+  // bool canApproveModule(String moduleName) {
+  //   return _hasPermission(moduleName, (p) => p.canApprove);
+  // }
 
   void selectInstitute(InstituteModel institute) {
     final isAllowed = institutes.any(

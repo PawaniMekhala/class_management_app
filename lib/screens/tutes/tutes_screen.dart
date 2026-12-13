@@ -387,6 +387,13 @@ class _TutesScreenState extends State<TutesScreen> {
 
                         if (!mounted) return;
 
+                        // Delete and edit already display their own messages.
+                        if (result['action'] == 'deleted' ||
+                            result['action'] == 'edited') {
+                          return;
+                        }
+
+                        // Keep the existing bulk distribution result handling.
                         final success = result['success'] == true;
                         final message =
                             result['message']?.toString() ??

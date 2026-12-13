@@ -96,6 +96,53 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
+  // Future<void> _downloadUserGuide() async {
+  //   if (_isDownloadingGuide) return;
+
+  //   setState(() {
+  //     _isDownloadingGuide = true;
+  //   });
+
+  //   try {
+  //     // Read the PDF from Flutter assets.
+  //     final data = await rootBundle.load('assets/docs/user_guide.pdf');
+
+  //     final bytes = data.buffer.asUint8List();
+
+  //     // Save the PDF to the device.
+  //     await FileSaver.instance.saveFile(
+  //       name: 'The_Class_User_Guide',
+  //       bytes: bytes,
+  //       fileExtension: 'pdf',
+  //       mimeType: MimeType.pdf,
+  //     );
+
+  //     if (!mounted) return;
+
+  //     await _showMessage(
+  //       'The User Guide has been saved successfully.',
+  //       title: 'Download Complete',
+  //       type: AppMessageType.success,
+  //     );
+  //   } catch (error) {
+  //     debugPrint('USER GUIDE DOWNLOAD ERROR: $error');
+
+  //     if (!mounted) return;
+
+  //     await _showMessage(
+  //       'Unable to download the User Guide. Please try again.',
+  //       title: 'Download Failed',
+  //       type: AppMessageType.error,
+  //     );
+  //   } finally {
+  //     if (mounted) {
+  //       setState(() {
+  //         _isDownloadingGuide = false;
+  //       });
+  //     }
+  //   }
+  // }
+
   Future<void> _downloadUserGuide() async {
     if (_isDownloadingGuide) return;
 
@@ -104,28 +151,37 @@ class _SignInScreenState extends State<SignInScreen> {
     });
 
     try {
-      // Read the PDF from Flutter assets.
+      // Load PDF from Flutter assets.
       final data = await rootBundle.load('assets/docs/user_guide.pdf');
 
       final bytes = data.buffer.asUint8List();
 
-      // Save the PDF to the device.
-      await FileSaver.instance.saveFile(
+      if (bytes.isEmpty) {
+        throw Exception('The User Guide PDF is empty.');
+      }
+
+      // Save PDF to Android Downloads folder.
+      final savedUri = await FileSaver.instance.saveToDownloads(
         name: 'The_Class_User_Guide',
         bytes: bytes,
         fileExtension: 'pdf',
         mimeType: MimeType.pdf,
       );
 
+      if (savedUri == null || savedUri.isEmpty) {
+        throw Exception('Unable to save PDF to Downloads.');
+      }
+
       if (!mounted) return;
 
       await _showMessage(
-        'The User Guide has been saved successfully.',
+        'The User Guide has been saved successfully in your Downloads folder.',
         title: 'Download Complete',
         type: AppMessageType.success,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
       debugPrint('USER GUIDE DOWNLOAD ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
 
@@ -152,9 +208,9 @@ class _SignInScreenState extends State<SignInScreen> {
       width: 66,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(9),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -164,7 +220,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 label,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.caption.copyWith(
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
                 ),
@@ -458,8 +514,8 @@ class _SignInScreenState extends State<SignInScreen> {
                           'assets/images/class_logo.png',
                           // width: logoSize,
                           // height: logoSize,
-                          width: 150,
-                          height: 150,
+                          width: 200,
+                          height: 200,
                           fit: BoxFit.contain,
                         ),
 
@@ -710,9 +766,9 @@ class _SignInScreenState extends State<SignInScreen> {
                         const SizedBox(height: 12),
 
                         Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
+                          alignment: WrapAlignment.start,
+                          spacing: 2,
+                          runSpacing: 2,
                           children: [
                             _buildSupportAction(
                               icon: const FaIcon(
@@ -760,7 +816,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                 size: 24,
                                 color: Color(0xFF7047C6),
                               ),
-                              label: 'Website',
+                              label: 'Web',
                               // label: '',
                               onTap: _openWebsite,
                             ),

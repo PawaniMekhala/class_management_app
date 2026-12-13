@@ -133,6 +133,23 @@ class _SelectInstituteScreenState extends State<SelectInstituteScreen> {
                   // Store permissions returned by Select Institute API.
                   provider.setPermissions(result.permissions);
 
+                  debugPrint('========== OWNER PERMISSIONS ==========');
+                  debugPrint('Role: ${institute.role}');
+                  debugPrint('Access Type: ${institute.accessType}');
+                  debugPrint('Role Code: ${institute.roleCode}');
+
+                  for (final permission in result.permissions) {
+                    debugPrint(
+                      'Module: ${permission.module} | '
+                      'View: ${permission.canView} | '
+                      'Create: ${permission.canCreate} | '
+                      'Edit: ${permission.canEdit} | '
+                      'Delete: ${permission.canDelete}',
+                    );
+                  }
+
+                  debugPrint('=======================================');
+
                   debugPrint(
                     'Module permissions loaded: ${result.permissions.length}',
                   );

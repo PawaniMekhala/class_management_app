@@ -7,6 +7,7 @@ import '../../providers/class_provider.dart';
 import '../../providers/tute_provider.dart';
 import '../../models/tute_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../widgets/buttons/primary_button.dart';
 
 import 'dart:typed_data';
 
@@ -555,34 +556,13 @@ class _NewTuteScreenState extends State<NewTuteScreen> {
             _buildAttachmentSection(),
             const SizedBox(height: 16),
 
-            SizedBox(
-              height: 46,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _saveTute,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Save tute',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-              ),
+            PrimaryButton(
+              text: widget.isEditing ? 'Update Tute' : 'Save Tute',
+              icon: widget.isEditing
+                  ? Icons.edit_outlined
+                  : Icons.save_outlined,
+              isLoading: _isSaving,
+              onPressed: _saveTute,
             ),
           ],
         ),
