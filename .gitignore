@@ -52,3 +52,6 @@ app.*.map.json
 # /lib/core/services/select_institute_service.dart
 # /lib/test_data.dart
 /lib/screens/teacher_app/
+/lib/screens/student_app/
+/test/
+/lib/screens/expenses/
