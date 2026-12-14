@@ -245,18 +245,38 @@ class _TuteDetailsScreenState extends State<TuteDetailsScreen> {
 
         await OpenFilex.open(file.path);
       } else {
-        await FileSaver.instance.saveFile(
+        debugPrint('========== TUTE DOWNLOAD DEBUG ==========');
+        debugPrint('FILE SIZE: ${bytes.length} bytes');
+        debugPrint('FILE EXTENSION: $extension');
+        debugPrint('FILE NAME: $fileName');
+
+        if (bytes.isEmpty) {
+          throw Exception('Downloaded tute file is empty.');
+        }
+
+        final savedUri = await FileSaver.instance.saveToDownloads(
           name: fileName.replaceFirst(RegExp(r'\.$extension$'), ''),
           bytes: bytes,
-          // ext: extension,
+          fileExtension: extension,
+          mimeType: extension == 'pdf'
+              ? MimeType.pdf
+              : extension == 'png'
+              ? MimeType.png
+              : MimeType.jpeg,
         );
+
+        debugPrint('SAVED TUTE URI: $savedUri');
+
+        if (savedUri == null || savedUri.isEmpty) {
+          throw Exception('Unable to save tute to Downloads.');
+        }
 
         if (!mounted) return;
 
         await AppMessageDialog.show(
           context,
           title: 'Download Successful',
-          message: 'Tute downloaded successfully.',
+          message: 'Tute downloaded successfully to your Downloads folder.',
           type: AppMessageType.success,
         );
       }

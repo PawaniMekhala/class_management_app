@@ -191,13 +191,41 @@ class ReceiptDetailsScreen extends StatelessWidget {
         '_',
       );
 
-      await FileSaver.instance.saveAs(
+      // await FileSaver.instance.saveAs(
+      //   name: 'Receipt_$receiptName',
+      //   bytes: await pdf.save(),
+      //   fileExtension: 'pdf',
+      //   mimeType: MimeType.pdf,
+      //   dialogTitle: 'Save Payment Receipt',
+      // );
+
+      final pdfBytes = await pdf.save();
+
+      debugPrint('========== RECEIPT PDF DEBUG ==========');
+      debugPrint('PDF SIZE: ${pdfBytes.length} bytes');
+      debugPrint('PDF HEADER: ${String.fromCharCodes(pdfBytes.take(5))}');
+      debugPrint('RECEIPT NAME: $receiptName');
+
+      if (pdfBytes.isEmpty) {
+        throw Exception('Generated receipt PDF is empty.');
+      }
+
+      if (String.fromCharCodes(pdfBytes.take(5)) != '%PDF-') {
+        throw Exception('Generated file is not a valid PDF.');
+      }
+
+      final savedUri = await FileSaver.instance.saveToDownloads(
         name: 'Receipt_$receiptName',
-        bytes: await pdf.save(),
+        bytes: pdfBytes,
         fileExtension: 'pdf',
         mimeType: MimeType.pdf,
-        dialogTitle: 'Save Payment Receipt',
       );
+
+      debugPrint('SAVED RECEIPT URI: $savedUri');
+
+      if (savedUri == null || savedUri.isEmpty) {
+        throw Exception('Unable to save receipt to Downloads.');
+      }
 
       if (!context.mounted) return;
 
