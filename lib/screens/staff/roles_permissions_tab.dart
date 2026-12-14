@@ -109,9 +109,11 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
     if (!context.read<SelectedInstituteProvider>().canViewModule('Roles')) {
       return;
     }
+
     final roleProvider = context.read<StaffRoleProvider>();
     final staffProvider = context.read<StaffProvider>();
     final instituteProvider = context.read<SelectedInstituteProvider>();
+
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -139,6 +141,8 @@ class _RolesPermissionsTabState extends State<RolesPermissionsTab> {
         message: 'Role details and permissions were updated successfully.',
         type: AppMessageType.success,
       );
+    } else if (result == 'failed') {
+      roleProvider.clearError();
     } else if (result == 'deleted') {
       await AppMessageDialog.show(
         context,

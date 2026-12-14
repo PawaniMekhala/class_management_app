@@ -115,19 +115,38 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
       permissions: PermissionConstants.copyPermissions(_permissions),
     );
 
-    final success = await provider.updateRole(updatedRole);
+    try {
+      final success = await provider.updateRole(updatedRole);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (success) {
-      Navigator.pop(context, 'updated');
-    } else {
+      if (success) {
+        Navigator.pop(context, 'updated');
+      } else {
+        await AppMessageDialog.show(
+          context,
+          title: 'Update failed',
+          message: provider.errorMessage ?? 'Unable to save role.',
+          type: AppMessageType.error,
+        );
+
+        if (!mounted) return;
+
+        Navigator.pop(context, 'failed');
+      }
+    } catch (error) {
+      if (!mounted) return;
+
       await AppMessageDialog.show(
         context,
         title: 'Update failed',
-        message: provider.errorMessage ?? 'Unable to save role.',
+        message: error.toString(),
         type: AppMessageType.error,
       );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, 'failed');
     }
   }
 
@@ -399,13 +418,15 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
 
         final shouldDiscard = await _confirmDiscardChanges();
 
-        if (!shouldDiscard || !mounted) return;
+        if (!shouldDiscard) return;
+
+        if (!mounted) return;
 
         setState(() {
           _hasChanges = false;
         });
 
-        Navigator.of(this.context).pop();
+        Navigator.of(this.context).pop('discarded');
       },
       child: Scaffold(
         backgroundColor: AppColors.authBackground,

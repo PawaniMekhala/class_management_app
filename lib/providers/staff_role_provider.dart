@@ -14,6 +14,11 @@ class StaffRoleProvider extends ChangeNotifier {
 
   String _searchQuery = '';
 
+  void clearError() {
+    errorMessage = null;
+    notifyListeners();
+  }
+
   List<StaffRoleModel> get roles {
     final query = _searchQuery.trim().toLowerCase();
 

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import 'dart:io';
+
+import 'package:device_info_plus/device_info_plus.dart';
 // import 'package:provider/provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 // import 'package:google_sign_in/google_sign_in.dart';
@@ -7,7 +11,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:file_saver/file_saver.dart';
 
 import '../contact_us_screen.dart';
+
 // import '../../providers/theme_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/text_styles.dart';
@@ -151,10 +157,35 @@ class _SignInScreenState extends State<SignInScreen> {
     });
 
     try {
+      // Request storage permission on Android 9 and below.
+      if (Platform.isAndroid) {
+        final androidInfo = await DeviceInfoPlugin().androidInfo;
+
+        if (androidInfo.version.sdkInt <= 28) {
+          final permission = await Permission.storage.request();
+
+          if (!permission.isGranted) {
+            if (!mounted) return;
+
+            await _showMessage(
+              'Storage permission is required to download the User Guide. '
+              'Please grant storage permission in your app settings.',
+              title: 'Permission Required',
+              type: AppMessageType.error,
+            );
+
+            return;
+          }
+        }
+      }
+
       // Load PDF from Flutter assets.
       final data = await rootBundle.load('assets/docs/user_guide.pdf');
 
       final bytes = data.buffer.asUint8List();
+
+      debugPrint('USER GUIDE SIZE: ${bytes.length}');
+      debugPrint('PDF HEADER: ${String.fromCharCodes(bytes.take(5))}');
 
       if (bytes.isEmpty) {
         throw Exception('The User Guide PDF is empty.');

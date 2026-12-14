@@ -439,14 +439,26 @@ class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
                   ],
                   DropdownButtonFormField<String>(
                     initialValue: _masterSubjectId,
-
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Master subject',
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     items: masterSubjects.map((subject) {
-                      return DropdownMenuItem(
+                      return DropdownMenuItem<String>(
                         value: subject.id,
-                        child: Text(subject.name),
+                        child: Text(
+                          subject.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       );
                     }).toList(),
-
                     onChanged: canModify
                         ? (value) {
                             final selected = masterSubjects.firstWhere(

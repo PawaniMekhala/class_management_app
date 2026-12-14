@@ -37,6 +37,10 @@ class PaymentPlanService {
 
       final Map<String, dynamic> body = jsonDecode(response.body);
 
+      debugPrint("========== PAYMENT PLAN GET ALL ==========");
+      debugPrint("HTTP Status: ${response.statusCode}");
+      debugPrint(response.body);
+
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception(
           body['message']?.toString() ?? 'Unable to load payment plans.',
@@ -73,6 +77,10 @@ class PaymentPlanService {
       final response = await http.get(uri, headers: await _getApiHeaders());
 
       final Map<String, dynamic> body = jsonDecode(response.body);
+
+      debugPrint("========== PAYMENT PLAN GET BY ID ==========");
+      debugPrint("HTTP Status: ${response.statusCode}");
+      debugPrint(response.body);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception(

@@ -20,6 +20,8 @@ class PermissionConstants {
     'Enrollment',
     'Attendance',
     'Payments',
+    'Expenses',
+    'Expense Categories',
     'Materials',
     'Notifications',
     'Reports',

@@ -37,9 +37,12 @@ import '../../providers/staff_role_provider.dart';
 import '../institute_settings/institute_settings_screen.dart';
 import '../../providers/teacher_leave_provider.dart';
 import '../../widgets/dialogs/app_message_dialog.dart';
+import '../expenses/expenses_screen.dart';
 
 class ModulesScreen extends StatelessWidget {
-  const ModulesScreen({super.key});
+  final String userName;
+
+  const ModulesScreen({super.key, required this.userName});
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +308,29 @@ class ModulesScreen extends StatelessWidget {
                       ],
                       child: PaymentsScreen(instituteId: selectedInstituteId),
                     ),
+                  ),
+                );
+              },
+            ),
+
+          // Expenses module card
+          if (instituteProvider.canViewModule('Expenses'))
+            ModuleCard(
+              title: 'Expenses',
+              description: 'Record and manage institute expenses.',
+              icon: Icons.account_balance_wallet_outlined,
+              onTap: () {
+                final selectedInstituteProvider = context
+                    .read<SelectedInstituteProvider>();
+
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ChangeNotifierProvider<SelectedInstituteProvider>.value(
+                          value: selectedInstituteProvider,
+                          child: ExpensesScreen(userName: userName),
+                        ),
                   ),
                 );
               },

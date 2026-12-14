@@ -638,7 +638,7 @@ class InstituteDashboardScreen extends StatelessWidget {
                     ChangeNotifierProvider.value(value: instituteProvider),
                     ChangeNotifierProvider.value(value: profileProvider),
                   ],
-                  child: const ModulesScreen(),
+                  child: ModulesScreen(userName: userName),
                 ),
               ),
             );

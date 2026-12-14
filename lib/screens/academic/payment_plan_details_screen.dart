@@ -991,6 +991,7 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
     )) {
       return;
     }
+
     if (_apiOriginal == null) return;
 
     final confirmed = await showDialog<bool>(
@@ -1022,7 +1023,16 @@ class _PaymentPlanDetailsScreenState extends State<PaymentPlanDetailsScreen> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context, true);
+
+      await AppMessageDialog.show(
+        context,
+        title: 'Success',
+        message: 'Payment plan deleted successfully.',
+        type: AppMessageType.success,
+        onPressed: () {
+          Navigator.pop(context, true);
+        },
+      );
     } catch (error) {
       if (!mounted) return;
 

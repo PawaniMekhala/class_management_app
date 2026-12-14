@@ -15,7 +15,20 @@ class AcademicSubjectTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isModule = subject.subjectType.toLowerCase() == 'Module';
+    final isModule = subject.subjectType.toLowerCase() == 'module';
+
+    final classLabel =
+        '${subject.classCount} ${subject.classCount == 1 ? 'class' : 'classes'}';
+
+    final courseLabel =
+        '${subject.courseCount} ${subject.courseCount == 1 ? 'course' : 'courses'}';
+
+    final details = [
+      subject.educationCategory,
+      if (subject.code.isNotEmpty) subject.code,
+      classLabel,
+      courseLabel,
+    ].join(' · ');
 
     return InkWell(
       onTap: onTap,
@@ -51,9 +64,7 @@ class AcademicSubjectTile extends StatelessWidget {
                   const SizedBox(height: 3),
 
                   Text(
-                    '${subject.educationCategory} · '
-                    '${subject.code} · '
-                    '${subject.classCount} classes',
+                    details,
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.authIcon,

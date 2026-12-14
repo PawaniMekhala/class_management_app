@@ -66,7 +66,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
             fontSize: 13,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         TextFormField(
           controller: controller,
           maxLines: maxLines,
@@ -261,7 +261,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                               size: 40,
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 8),
                           Text(
                             'How can we help you?',
                             textAlign: TextAlign.center,
@@ -271,7 +271,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                               color: AppColors.authHeading,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 4),
                           Text(
                             'Have a question or need assistance? '
                             'Send us a message and our support team '
@@ -287,7 +287,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 15),
 
                     // Message form
                     _buildCard(
@@ -301,7 +301,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 3),
                           Text(
                             'Fill in the details below to contact us.',
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -309,7 +309,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 12),
 
                           _buildTextField(
                             label: 'Your name',
@@ -318,7 +318,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                             icon: Icons.person_outline,
                           ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 10),
 
                           _buildTextField(
                             label: 'Email address',
@@ -328,7 +328,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                             keyboardType: TextInputType.emailAddress,
                           ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 10),
 
                           _buildTextField(
                             label: 'Subject',
@@ -337,7 +337,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                             icon: Icons.subject_outlined,
                           ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 10),
 
                           _buildTextField(
                             label: 'Your message',
@@ -347,7 +347,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                             maxLines: 5,
                           ),
 
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 12),
 
                           PrimaryButton(
                             text: 'Send Message',
@@ -359,7 +359,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
 
                     // Contact information
                     _buildCard(
@@ -373,7 +373,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 4),
                           Text(
                             'You can also reach us through the following channels.',
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -382,7 +382,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                               height: 1.5,
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 4),
 
                           _buildContactInfo(
                             icon: Icons.phone_outlined,
@@ -409,7 +409,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 14),
 
                     Center(
                       child: Text(
@@ -421,7 +421,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 12),
+                    // const SizedBox(height: 7),
                   ],
                 ),
               ),

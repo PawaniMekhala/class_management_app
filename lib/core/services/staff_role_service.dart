@@ -62,6 +62,7 @@ class StaffRoleService {
 
     debugPrint('========== ROLE GET ALL ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint('HTTP RESPONSE: ${response.body}');
 
     final body = _decodeResponse(response, 'Unable to load roles.');
     final result = body['data']?['data'];
@@ -94,6 +95,10 @@ class StaffRoleService {
 
     final body = _decodeResponse(response, 'Unable to load role details.');
     final result = body['data']?['data'];
+
+    debugPrint('========== ROLE GET BY ID ==========');
+    debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint('HTTP RESPONSE: ${response.body}');
 
     if (result is! Map) {
       throw Exception('Invalid role details response.');
@@ -188,6 +193,7 @@ class StaffRoleService {
 
     debugPrint('========== ROLE UPDATE ==========');
     debugPrint('HTTP Status: ${response.statusCode}');
+    debugPrint('HTTP RESPONSE: ${response.body}');
 
     _decodeResponse(response, 'Unable to update role.');
 

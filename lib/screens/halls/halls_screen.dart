@@ -52,6 +52,7 @@ class _HallsScreenState extends State<HallsScreen> {
     if (!context.read<SelectedInstituteProvider>().canEditModule('Halls')) {
       return;
     }
+
     try {
       await context.read<HallProvider>().changeStatus(hall, status);
 
@@ -72,6 +73,15 @@ class _HallsScreenState extends State<HallsScreen> {
         message: 'Unable to update hall status: $error',
         type: AppMessageType.error,
       );
+
+      // Reload the hall list after the error dialog is closed.
+      if (!mounted) return;
+
+      final instituteId = context
+          .read<SelectedInstituteProvider>()
+          .selectedInstituteId;
+
+      await context.read<HallProvider>().loadHalls(instituteId);
     }
   }
 
