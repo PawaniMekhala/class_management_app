@@ -53,5 +53,5 @@ app.*.map.json
 # /lib/test_data.dart
 /lib/screens/teacher_app/
 /lib/screens/student_app/
-/test/
+/test/widget_test.dart/
 /lib/screens/expenses/
