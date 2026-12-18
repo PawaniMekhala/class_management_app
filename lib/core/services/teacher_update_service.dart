@@ -70,7 +70,7 @@ class TeacherUpdateService {
 
     debugPrint('========== GET TEACHER BY ID ==========');
     debugPrint('Status: ${response.statusCode}');
-    // debugPrint(response.body);
+    debugPrint(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('Unable to load teacher details.');

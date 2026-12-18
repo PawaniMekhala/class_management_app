@@ -124,7 +124,6 @@ class _EditTeacherScreenState extends State<EditTeacherScreen> {
             TextButton(
               onPressed: () {
                 Navigator.pop(context); // close dialog
-                Navigator.pop(context, true); // go back to teacher list
               },
               child: const Text('OK'),
             ),

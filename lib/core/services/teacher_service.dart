@@ -43,6 +43,7 @@ class TeacherService {
 
       debugPrint('========== TEACHERS GET ALL API ==========');
       debugPrint('HTTP Status: ${response.statusCode}');
+      // debugPrint('HTTP Status: ${response.body}');
       //  debugPrint('Teachers API loaded successfully');
       // debugPrint('Number of teachers: ${teachers.length}');
 

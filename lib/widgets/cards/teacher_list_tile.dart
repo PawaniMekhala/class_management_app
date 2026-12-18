@@ -7,13 +7,11 @@ import '../common/authenticated_photo.dart';
 class TeacherListTile extends StatelessWidget {
   final TeacherModel teacher;
   final VoidCallback onTap;
-  final ValueChanged<String> onMenuSelected;
 
   const TeacherListTile({
     super.key,
     required this.teacher,
     required this.onTap,
-    required this.onMenuSelected,
   });
 
   String get _initials {
@@ -84,21 +82,6 @@ class TeacherListTile extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-
-            PopupMenuButton<String>(
-              tooltip: 'Teacher options',
-              icon: const Icon(
-                Icons.more_vert,
-                size: 20,
-                color: AppColors.primary,
-              ),
-              onSelected: onMenuSelected,
-              itemBuilder: (context) => const [
-                // PopupMenuItem(value: 'view', child: Text('View teacher')),
-                PopupMenuItem(value: 'edit', child: Text('Edit teacher')),
-                // PopupMenuItem(value: 'classes', child: Text('View classes')),
-              ],
             ),
           ],
         ),

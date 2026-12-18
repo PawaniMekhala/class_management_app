@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/selected_institute_provider.dart';
+import '../../providers/teacher_update_provider.dart';
+import '../../providers/master_subject_provider.dart';
+import 'edit_teacher_screen.dart';
+import '../../providers/teacher_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/teacher_model.dart';
 import '../../models/teacher_detail_model.dart';
@@ -27,19 +32,103 @@ class TeacherDetailsScreen extends StatelessWidget {
           // localId: teacher.id,
           selectedTeacher: teacher,
         ),
-      child: const _TeacherDetailsView(),
+      child: _TeacherDetailsView(teacher: teacher, instituteId: instituteId),
     );
   }
 }
 
 class _TeacherDetailsView extends StatefulWidget {
-  const _TeacherDetailsView();
+  final TeacherModel teacher;
+  final int instituteId;
+
+  const _TeacherDetailsView({required this.teacher, required this.instituteId});
 
   @override
   State<_TeacherDetailsView> createState() => _TeacherDetailsViewState();
 }
 
 class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
+  Future<void> _openEditTeacher() async {
+    final permissions = context.read<SelectedInstituteProvider>();
+
+    if (!permissions.canEditModule('Teachers')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You do not have permission to edit teachers.'),
+        ),
+      );
+      return;
+    }
+
+    final updateProvider = TeacherUpdateProvider();
+
+    // bool loadingDialogOpen = false;
+
+    try {
+      final loadingDialog = showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: true,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      final teacherDetails = await updateProvider.getTeacherById(
+        teacherId: widget.teacher.teacherId,
+        instituteId: widget.instituteId,
+        localId: widget.teacher.id,
+      );
+
+      if (!mounted) return;
+
+      Navigator.of(context, rootNavigator: true).pop();
+      await loadingDialog;
+      if (!mounted) return;
+
+      if (teacherDetails == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              updateProvider.errorMessage ?? 'Unable to load teacher.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final updated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: updateProvider),
+              ChangeNotifierProvider(create: (_) => MasterSubjectProvider()),
+            ],
+            child: EditTeacherScreen(teacher: teacherDetails),
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (updated == true) {
+        await context.read<TeacherProvider>().loadTeachers(widget.instituteId);
+
+        if (!mounted) return;
+
+        await context.read<TeacherDetailProvider>().loadTeacher(
+          instituteId: widget.instituteId,
+          selectedTeacher: widget.teacher,
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to edit teacher: $error')));
+    }
+  }
+
   Widget _buildProfilePhoto(TeacherDetailModel teacher) {
     return Column(
       children: [
@@ -339,6 +428,10 @@ class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
       builder: (context, provider, child) {
         final teacher = provider.teacher;
 
+        final canEdit = context
+            .watch<SelectedInstituteProvider>()
+            .canEditModule('Teachers');
+
         return Scaffold(
           backgroundColor: AppColors.profileBackground,
           appBar: AppBar(
@@ -349,6 +442,14 @@ class _TeacherDetailsViewState extends State<_TeacherDetailsView> {
               teacher?.name ?? 'Teacher details',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
+            actions: [
+              if (canEdit)
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: 'Edit teacher',
+                  onPressed: _openEditTeacher,
+                ),
+            ],
           ),
           body: provider.isLoading
               ? const Center(child: CircularProgressIndicator())

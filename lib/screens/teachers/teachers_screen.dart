@@ -11,10 +11,6 @@ import 'find_teacher_screen.dart';
 import '../../providers/teacher_leave_provider.dart';
 import 'teacher_leave_tab.dart';
 import '../../providers/hall_provider.dart';
-import '../teachers/edit_teacher_screen.dart';
-import '../../providers/master_subject_provider.dart';
-import '../../models/teacher_model.dart';
-import '../../providers/teacher_update_provider.dart';
 
 class TeachersScreen extends StatefulWidget {
   const TeachersScreen({super.key});
@@ -40,8 +36,6 @@ class _TeachersScreenState extends State<TeachersScreen>
         context.read<SelectedInstituteProvider>().selectedInstitute.id,
       );
     });
-
-    // _tabController = TabController(length: 2, vsync: this);
 
     _tabController = TabController(
       length: _showTeacherLeaveTab ? 2 : 1,
@@ -85,128 +79,6 @@ class _TeachersScreenState extends State<TeachersScreen>
     super.dispose();
   }
 
-  Future<void> _editTeacher(TeacherModel teacher) async {
-    final permissions = context.read<SelectedInstituteProvider>();
-
-    if (!permissions.canEditModule('Teachers')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('You do not have permission to edit teachers.'),
-        ),
-      );
-      return;
-    }
-    final instituteId = context
-        .read<SelectedInstituteProvider>()
-        .selectedInstituteId;
-
-    final teacherProvider = context.read<TeacherProvider>();
-
-    bool loadingShown = false;
-
-    try {
-      // Show loading indicator while fetching details.
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) {
-          loadingShown = true;
-          return const Center(child: CircularProgressIndicator());
-        },
-        // builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
-
-      // Create provider for fetching teacher details.
-      final updateProvider = TeacherUpdateProvider();
-
-      final teacherDetails = await updateProvider.getTeacherById(
-        teacherId: teacher.teacherId,
-        instituteId: instituteId,
-        localId: teacher.id,
-      );
-
-      if (!mounted) return;
-
-      // Close loading dialog.
-      // Navigator.pop(context);
-      if (loadingShown) {
-        Navigator.pop(context);
-      }
-
-      if (teacherDetails == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              updateProvider.errorMessage ?? 'Unable to load teacher.',
-            ),
-          ),
-        );
-        return;
-      }
-
-      // Navigate to edit screen.
-      final updated = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider.value(value: updateProvider),
-
-              ChangeNotifierProvider(create: (_) => MasterSubjectProvider()),
-            ],
-            child: EditTeacherScreen(teacher: teacherDetails),
-          ),
-        ),
-      );
-
-      if (!mounted) return;
-
-      // Refresh teacher list after successful update.
-      if (updated == true) {
-        await teacherProvider.loadTeachers(instituteId);
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      // Close loading dialog if it is still displayed.
-      Navigator.pop(context);
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Unable to edit teacher: $e')));
-    }
-  }
-
-  void _handleTeacherMenu(String action, TeacherModel teacher) async {
-    final permissions = context.read<SelectedInstituteProvider>();
-
-    switch (action) {
-      case 'view':
-        if (!permissions.canViewModule('Teachers')) {
-          return;
-        }
-        break;
-
-      case 'edit':
-        if (!permissions.canEditModule('Teachers')) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('You do not have permission to edit teachers.'),
-            ),
-          );
-          return;
-        }
-
-        await _editTeacher(teacher);
-        break;
-
-      case 'classes':
-        if (!permissions.canViewModule('Teachers')) {
-          return;
-        }
-        break;
-    }
-  }
-
   Widget _buildTeachersTab() {
     return Column(
       children: [
@@ -217,7 +89,6 @@ class _TeachersScreenState extends State<TeachersScreen>
             builder: (context, provider, child) {
               return TextField(
                 controller: _searchController,
-                // onChanged: provider.searchTeachers,
                 onChanged: (value) {
                   provider.searchTeachers(value);
                 },
@@ -326,18 +197,30 @@ class _TeachersScreenState extends State<TeachersScreen>
                         debugPrint('Code: ${teacher.teacherCode}');
                         debugPrint('=====================================');
 
+                        final selectedInstituteProvider = context
+                            .read<SelectedInstituteProvider>();
+
+                        final teacherProvider = context.read<TeacherProvider>();
+
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => TeacherDetailsScreen(
-                              teacher: teacher,
-                              instituteId: instituteId,
+                            builder: (_) => MultiProvider(
+                              providers: [
+                                ChangeNotifierProvider<
+                                  SelectedInstituteProvider
+                                >.value(value: selectedInstituteProvider),
+                                ChangeNotifierProvider<TeacherProvider>.value(
+                                  value: teacherProvider,
+                                ),
+                              ],
+                              child: TeacherDetailsScreen(
+                                teacher: teacher,
+                                instituteId: instituteId,
+                              ),
                             ),
                           ),
                         );
-                      },
-                      onMenuSelected: (action) {
-                        _handleTeacherMenu(action, teacher);
                       },
                     );
                   },
@@ -390,7 +273,7 @@ class _TeachersScreenState extends State<TeachersScreen>
             )
           : TabBarView(
               controller: _tabController,
-              // children: [_buildTeachersTab(), const TeacherLeaveTab()],
+
               children: [
                 _buildTeachersTab(),
                 if (_showTeacherLeaveTab) const TeacherLeaveTab(),

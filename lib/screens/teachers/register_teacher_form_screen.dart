@@ -85,25 +85,60 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
     super.dispose();
   }
 
-  Future<void> _showSuccessDialog() async {
+  Future<void> _showSuccessDialog({
+    required String username,
+    required String temporaryPassword,
+  }) async {
+    final credentials =
+        'Username: $username\n'
+        'Temporary Password: $temporaryPassword';
+
     await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
           icon: const Icon(Icons.check_circle, color: Colors.green, size: 60),
           title: const Text('Teacher Registered'),
-          content: const Text('The teacher has been registered successfully.'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('The teacher has been registered successfully.'),
+              const SizedBox(height: 18),
+              const Text(
+                'Login credentials',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              SelectableText('Username: $username'),
+              const SizedBox(height: 8),
+              SelectableText('Temporary Password: $temporaryPassword'),
+            ],
+          ),
           actions: [
+            TextButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: credentials));
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Credentials copied successfully.'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy credentials'),
+            ),
             TextButton(
               onPressed: () {
-                Navigator.pop(context); // close dialog
-                Navigator.pop(context, true); // go back to teacher list
+                Navigator.pop(dialogContext); // Close dialog.
+                Navigator.pop(context, true); // Return to FindTeacherScreen.
               },
-              child: const Text('OK'),
+              child: const Text('Done'),
             ),
           ],
         );
@@ -337,6 +372,7 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
       );
       return;
     }
+
     if (_isSubmitting) return;
 
     if (!_formKey.currentState!.validate()) return;
@@ -350,42 +386,35 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
 
     final input = TeacherRegistrationModel(
       instituteId: widget.instituteId,
-
       fullName: _nameController.text.trim(),
-
       nic: _nicController.text.trim(),
-
       mobile: _mobileController.text.trim(),
-
       email: _emailController.text.trim(),
-
       qualifications: _qualificationsController.text.trim(),
-
       bio: _aboutController.text.trim(),
-
       address: _addressController.text.trim(),
-
       postalCode: _postalCodeController.text.trim(),
-
       districtId: _districtId!,
-
       cityId: _cityId!,
-
       publishMobile: _publishMobile,
-
       publishAddress: _publishAddress,
-
       masterSubjectIds: _selectedSubjects.map((e) => e.id).toList(),
-
       sendCredentialsBySms: _sendLoginSms,
-
       profileImagePath: _photo?.path,
     );
 
     setState(() => _isSubmitting = true);
 
     try {
-      final teacherId = await _service.registerTeacher(input);
+      final result = await _service.registerTeacher(input);
+
+      final teacherId = result['id']?.toString() ?? '';
+      final username = result['username']?.toString() ?? '';
+      final temporaryPassword = result['temporaryPassword']?.toString() ?? '';
+
+      if (teacherId.isEmpty) {
+        throw Exception('Teacher ID was not returned.');
+      }
 
       if (_photo != null) {
         await _profileService.uploadTeacherPhoto(
@@ -396,9 +425,14 @@ class _RegisterTeacherFormScreenState extends State<RegisterTeacherFormScreen> {
 
       if (!mounted) return;
 
-      await _showSuccessDialog();
-    } catch (_) {
+      await _showSuccessDialog(
+        username: username,
+        temporaryPassword: temporaryPassword,
+      );
+    } catch (error) {
       if (!mounted) return;
+
+      debugPrint('Teacher registration error: $error');
 
       await _showErrorDialog('Unable to register teacher. Please try again.');
     } finally {
