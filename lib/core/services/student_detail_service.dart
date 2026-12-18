@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -40,6 +41,9 @@ class StudentDetailService {
       if (decoded is! Map<String, dynamic>) {
         throw Exception('Invalid server response.');
       }
+
+      debugPrint('========== STUDENT GET BY ID ==========');
+      debugPrint('HTTP Status: ${response.body}');
 
       if (response.statusCode != 200 || decoded['isSuccess'] != true) {
         throw Exception(

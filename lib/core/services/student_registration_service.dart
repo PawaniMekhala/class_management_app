@@ -132,6 +132,9 @@ class StudentRegistrationService {
         throw Exception('Unexpected response format from the server.');
       }
 
+      debugPrint('========== STUDENT CREATED ==========');
+      debugPrint('HTTP Status: ${response.body}');
+
       if (response.statusCode < 200 ||
           response.statusCode >= 300 ||
           decoded['isSuccess'] != true) {

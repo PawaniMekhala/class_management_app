@@ -10,7 +10,21 @@ class ApiConfig {
 
   static const String login = '${baseUrl}Auth/Login';
 
+  static const String googleLogin = '${baseUrl}Auth/GoogleLogin';
+
   static const String logout = '${baseUrl}Auth/Logout';
+
+  static const String forgotpassword = '${baseUrl}Auth/ForgotPassword';
+  static const String resetpassword = '${baseUrl}Auth/ResetPassword';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
+  // static const String logout = '${baseUrl}Auth/Logout';
 
   static const String myInstitutes = '${baseUrl}Auth/MyInstitutes';
 

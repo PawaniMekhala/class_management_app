@@ -93,7 +93,7 @@ class AuthService {
     try {
       final response = await http
           .post(
-            Uri.parse('https://mcleapi.dtl.lk/api/IMS/Auth/GoogleLogin'),
+            Uri.parse(ApiConfig.googleLogin),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
@@ -164,7 +164,7 @@ class AuthService {
     try {
       final response = await http
           .post(
-            Uri.parse('https://mcleapi.dtl.lk/api/IMS/Auth/ForgotPassword'),
+            Uri.parse(ApiConfig.forgotpassword),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
@@ -215,7 +215,7 @@ class AuthService {
     try {
       final response = await http
           .post(
-            Uri.parse('https://mcleapi.dtl.lk/api/IMS/Auth/ResetPassword'),
+            Uri.parse(ApiConfig.resetpassword),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
