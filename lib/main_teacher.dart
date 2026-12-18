@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'app/teacher_app.dart';
+import 'core/services/download_notification_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await DownloadNotificationService.initialize();
+
   runApp(const TeacherApp());
 }
