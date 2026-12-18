@@ -102,8 +102,11 @@ class NotificationService {
     }
 
     final data = decoded['data'];
+
     final count = data is Map
-        ? data['count']
+        ? data['data'] is Map
+              ? data['data']['count']
+              : data['count']
         : data is num
         ? data
         : decoded['count'];

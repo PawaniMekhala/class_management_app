@@ -36,7 +36,6 @@ import '../staff/staff_screen.dart';
 import '../../providers/staff_role_provider.dart';
 import '../institute_settings/institute_settings_screen.dart';
 import '../../providers/teacher_leave_provider.dart';
-import '../../widgets/dialogs/app_message_dialog.dart';
 import '../expenses/expenses_screen.dart';
 
 class ModulesScreen extends StatelessWidget {
@@ -79,22 +78,9 @@ class ModulesScreen extends StatelessWidget {
             selectedInstitute: instituteProvider.selectedInstitute,
             institutes: instituteProvider.institutes,
             onChanged: (institute) {
-              if (institute.apiInstituteId ==
-                      instituteProvider.selectedInstitute.apiInstituteId &&
-                  institute.accessType ==
-                      instituteProvider.selectedInstitute.accessType &&
-                  institute.roleCode ==
-                      instituteProvider.selectedInstitute.roleCode) {
-                return;
-              }
-
-              AppMessageDialog.show(
+              Navigator.of(
                 context,
-                title: 'Switch Institute',
-                message:
-                    'Please use Switch Institute to change your institute.',
-                type: AppMessageType.info,
-              );
+              ).popUntil((route) => route.settings.name == '/select-institute');
             },
           ),
 
